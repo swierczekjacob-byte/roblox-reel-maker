@@ -15,7 +15,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 
 local player = Players.LocalPlayer
-local cam = workspace.CurrentCamera
+-- our own camera: the game's scripts keep writing to the camera they captured at join (the Intro cutscene drove it
+-- from a RenderStepped connection for the first seconds of every take), so the reel renders through a fresh one
+local cam = Instance.new("Camera")
+cam.Name = "ReelCamera"
+cam.CameraType = Enum.CameraType.Scriptable
+cam.Parent = workspace
+workspace.CurrentCamera = cam
 local SEGMENT: number = script:GetAttribute("Segment") or 1
 local MODE: string = script:GetAttribute("Mode") or "film" -- "film" or "stills" (each shot held STILL_HOLD s at its middle)
 local SEG_MAX = 26.5 -- the Studio MCP video capture stops at 30 s: 1 s READY wait + LEAD_IN + segment must fit
@@ -1061,12 +1067,12 @@ local function applyLook(name: string)
 	end
 end
 
--- ============================================================ props (built here, local, CanQuery off)
+-- ============================================================ props (built here, local; queryable so the lens and clip gates see them)
 local function part(props: { [string]: any }): BasePart
 	local p = Instance.new(props.Class or "Part") :: any
 	p.Anchored = true
 	p.CanCollide = false
-	p.CanQuery = false
+	p.CanQuery = true -- lane 5 run 2: the lens gate missed our own trophy table / sign; ground rays exclude the set
 	p.CanTouch = false
 	p.CastShadow = true
 	p.TopSurface = Enum.SurfaceType.Smooth
@@ -1405,7 +1411,8 @@ local function resolveTarget(s: any, x: any, lt: number, dist: number): (Vector3
 		return actorPoint(s, x, part, lt) - (part == "head" and UP * 0.1 or Vector3.zero), cf.LookVector
 	elseif type(x) == "table" and x.actor then -- a.head(t) / chest / feet
 		local cf = actorCF(s, x.actor, 0)
-		return actorPoint(s, x.actor, x.part, x.t or lt), cf.LookVector
+		local lift = (x.part == "chest" and dist <= 4.2) and UP * 0.6 or Vector3.zero -- inserts keep the chin in frame
+		return actorPoint(s, x.actor, x.part, x.t or lt) + lift, cf.LookVector
 	elseif type(x) == "table" and x.kind and x.moves then -- a prop
 		local m = s._propModels and s._propModels[x.n]
 		local p = m and m.PrimaryPart and m.PrimaryPart.Position or xzWorld(s, x.pos)
@@ -1433,7 +1440,7 @@ end
 -- pushed out so a CU holds head + shoulders and a chest insert never fills the frame with a shirt
 local function lensDist(d: number): number
 	if d <= 4.2 then
-		return math.max(d * 1.25, 3.7)
+		return math.max(d * 1.5, 4.6) -- lane 5 run 2: CU at 4.0 still read as a face filling the frame
 	end
 	return d
 end
@@ -1765,7 +1772,10 @@ RunService:BindToRenderStep("ReelCam", Enum.RenderPriority.Last.Value + 50, func
 			g.Enabled = false
 		end
 	end
-	local c = workspace.CurrentCamera
+	if workspace.CurrentCamera ~= cam then
+		workspace.CurrentCamera = cam
+	end
+	local c = cam
 	if camWant then
 		c.CameraType = Enum.CameraType.Scriptable
 		c.FieldOfView = camWant.fov
@@ -1840,6 +1850,12 @@ local function lensBad(s: any, lt: number, yawFix: number): string?
 		if p.Transparency < 0.5 and p.LocalTransparencyModifier < 0.5 and not p:IsA("Terrain") then
 			return "inside " .. p:GetFullName()
 		end
+	end
+	-- anything solid right in front of the lens, actors included (a coat or a hat brim filling the frame)
+	lineP.FilterDescendantsInstances = lensIgnore()
+	local near = workspace:Raycast(pos, (aim - pos).Unit * math.min(1.8, (aim - pos).Magnitude - 0.8), lineP)
+	if near and near.Instance:IsA("BasePart") and near.Instance.Transparency < 0.5 and near.Instance.LocalTransparencyModifier < 0.5 then
+		return "close to " .. near.Instance:GetFullName()
 	end
 	-- line to the subject: walls, houses, hills and our dressing/props block it (actors are the HIDDEN gate's job)
 	local ex = lensIgnore()
@@ -1963,6 +1979,15 @@ for i = a, b do
 	checkShot(SHOTS[i])
 end
 log("checks done")
+do
+	local w0 = os.clock()
+	task.wait(2) -- the join cutscene starts a moment after spawn
+	while (player:GetAttribute("Cutscene") or player:GetAttribute("LoadingScene") or player:GetAttribute("Loading")) and os.clock() - w0 < 12 do
+		task.wait(0.2)
+	end
+	log("game intro clear after", string.format("%.1f s", os.clock() - w0))
+	task.wait(0.5)
+end
 local t0, t1 = SHOTS[a].t0, SHOTS[b].t1
 curShot = 0
 frame(t0)

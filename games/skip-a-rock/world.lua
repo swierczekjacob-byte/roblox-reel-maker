@@ -163,12 +163,12 @@ local function applyLook(name: string)
 	end
 end
 
--- ============================================================ props (built here, local, CanQuery off)
+-- ============================================================ props (built here, local; queryable so the lens and clip gates see them)
 local function part(props: { [string]: any }): BasePart
 	local p = Instance.new(props.Class or "Part") :: any
 	p.Anchored = true
 	p.CanCollide = false
-	p.CanQuery = false
+	p.CanQuery = true -- lane 5 run 2: the lens gate missed our own trophy table / sign; ground rays exclude the set
 	p.CanTouch = false
 	p.CastShadow = true
 	p.TopSurface = Enum.SurfaceType.Smooth

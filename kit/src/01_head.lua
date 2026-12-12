@@ -15,7 +15,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 
 local player = Players.LocalPlayer
-local cam = workspace.CurrentCamera
+-- our own camera: the game's scripts keep writing to the camera they captured at join (the Intro cutscene drove it
+-- from a RenderStepped connection for the first seconds of every take), so the reel renders through a fresh one
+local cam = Instance.new("Camera")
+cam.Name = "ReelCamera"
+cam.CameraType = Enum.CameraType.Scriptable
+cam.Parent = workspace
+workspace.CurrentCamera = cam
 local SEGMENT: number = script:GetAttribute("Segment") or 1
 local MODE: string = script:GetAttribute("Mode") or "film" -- "film" or "stills" (each shot held STILL_HOLD s at its middle)
 local SEG_MAX = 26.5 -- the Studio MCP video capture stops at 30 s: 1 s READY wait + LEAD_IN + segment must fit
