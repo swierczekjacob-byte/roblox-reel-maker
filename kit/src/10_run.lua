@@ -535,6 +535,7 @@ local function frame(t: number)
 		log("shot", s.id, string.format("%.2f", s.t0))
 	end
 	local lt = math.max(0, t - s.t0)
+	applyLook(s.look or REC.look)
 	for _, A in ipairs(s.actors) do
 		applyActor(s, A, lt)
 	end
@@ -610,7 +611,7 @@ local function lensBad(s: any, lt: number, yawFix: number): string?
 	local r = workspace:Raycast(aim, pos - aim, lineP)
 	if r then
 		local h = r.Instance
-		local soft = h:IsA("BasePart") and (h.Transparency > 0.5 or h.LocalTransparencyModifier > 0.5 or h.Material == Enum.Material.Glass or h.Material == Enum.Material.Grass or h.Material == Enum.Material.LeafyGrass or h.Material == Enum.Material.Leaves)
+		local soft = h:IsA("BasePart") and (h.Transparency > 0.5 or h.LocalTransparencyModifier > 0.5 or h.Material == Enum.Material.Glass or h.Material == Enum.Material.Grass or h.Material == Enum.Material.LeafyGrass)
 		if h:IsA("Terrain") or not soft then
 			return "blocked by " .. h:GetFullName()
 		end

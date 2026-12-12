@@ -131,10 +131,10 @@ local LOOKS = {
 	flash = { clock = 15.4, bright = 3.0, amb = Color3.fromRGB(160, 145, 130), sat = -0.15, con = 0.18, tint = Color3.fromRGB(255, 222, 180), expo = 0.2, dens = 0.25, haze = 1.2, atmoC = Color3.fromRGB(235, 220, 200) },
 }
 local curLook = ""
+-- called every frame: the game's own lake-look / weather scripts write Lighting too (lane 5 run 3: plaza shots of
+-- the throw night came out in daylight), so the look is re-asserted each frame; the post-effect sweep runs on change
 local function applyLook(name: string)
-	if name == curLook then
-		return
-	end
+	local changed = name ~= curLook
 	curLook = name
 	local L = LOOKS[name] or LOOKS.day
 	Lighting.ClockTime = L.clock
@@ -142,10 +142,12 @@ local function applyLook(name: string)
 	Lighting.OutdoorAmbient = L.amb
 	Lighting.Ambient = L.amb:Lerp(Color3.new(0, 0, 0), 0.5)
 	Lighting.ExposureCompensation = L.expo
-	for _, root in ipairs({ Lighting, cam } :: { Instance }) do
-		for _, e in ipairs(root:GetDescendants()) do
-			if e:IsA("PostEffect") and not ours[e] then
-				e.Enabled = false -- stray blur / depth of field makes the characters soft
+	if changed then
+		for _, root in ipairs({ Lighting, cam } :: { Instance }) do
+			for _, e in ipairs(root:GetDescendants()) do
+				if e:IsA("PostEffect") and not ours[e] then
+					e.Enabled = false -- stray blur / depth of field makes the characters soft
+				end
 			end
 		end
 	end
