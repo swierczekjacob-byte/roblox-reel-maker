@@ -985,8 +985,10 @@ local function findBeach(): Vector3
 	return (ground(DOCK - OUT * 10 + SIDE * 24))
 end
 local BEACH = findBeach()
-local PLAZA = (ground(Towns.plazaPoint(pond)))
-local toDock = flat(DOCK - PLAZA)
+local WELL = (ground(Towns.plazaPoint(pond)))
+local toDock = flat(DOCK - WELL)
+-- the plaza point is the well: stand 8 studs toward the docks (open paving), the well and houses behind the actors
+local PLAZA = (ground(WELL + toDock * 8 + UP * 2))
 local SETS: { [string]: CFrame } = {
 	-- each set: origin on the ground, LookVector = the way the actors face by default (toward the camera)
 	dock = CFrame.lookAt(dockEnd - OUT * 3, dockEnd - OUT * 4), -- on the planks, backs to the lake
@@ -1427,6 +1429,14 @@ end
 local function fovFor(d: number): number
 	return d <= 4.2 and 45 or (d <= 8 and 55 or 64)
 end
+-- portrait frames are narrow (vertical FOV 45 at close range shows only 2 x d x 0.41 studs): close distances are
+-- pushed out so a CU holds head + shoulders and a chest insert never fills the frame with a shirt
+local function lensDist(d: number): number
+	if d <= 4.2 then
+		return math.max(d * 1.25, 3.7)
+	end
+	return d
+end
 local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, number)
 	local c = s.camMove
 	local u = smooth(lt / math.max(s.dur, 0.01))
@@ -1441,7 +1451,7 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 		local aim, front = resolveTarget(s, c.target, lt, d)
 		local yaw = math.rad((o.yaw or 25) * side + yawFix)
 		local dir = CFrame.Angles(0, yaw, 0) * front
-		return aim + dir * d + UP * (o.h or heightFor(d)), aim, o.fov or fovFor(d)
+		return aim + dir * (lensDist(d) * (s._distFix or 1)) + UP * (o.h or heightFor(d)), aim, o.fov or fovFor(d)
 	elseif c.kind == "orbit" then
 		local d = o.dist or 6.5
 		local aim, front = resolveTarget(s, c.target, lt, d)
@@ -1457,9 +1467,17 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 		local b = actorPoint(s, c.b, "head", lt)
 		local mid = (a + b) / 2 - UP * 0.9
 		local ab = flat(b - a)
-		local perp = Vector3.new(-ab.Z, 0, ab.X) * side
+		local perp = Vector3.new(-ab.Z, 0, ab.X)
+		local facing = actorCF(s, c.a, lt).LookVector + actorCF(s, c.b, lt).LookVector
+		if facing.Magnitude < 0.2 then
+			facing = setCF(s).LookVector
+		end
+		if perp:Dot(facing) < 0 then
+			perp = -perp
+		end
+		perp = CFrame.Angles(0, math.rad(side < 0 and -20 or 0), 0) * perp
 		perp = CFrame.Angles(0, math.rad(yawFix), 0) * perp
-		local d = c.dist or math.max(6, (a - b).Magnitude * 1.8 + 3)
+		local d = (c.dist or math.max(6, (a - b).Magnitude * 1.8 + 3)) * (s._distFix or 1)
 		return mid + perp * d + UP * (o.h or heightFor(d)), mid, o.fov or fovFor(d)
 	elseif c.kind == "glide" then
 		local b = setCF(s)
@@ -1740,6 +1758,20 @@ local function shotAt(t: number): number
 	end
 	return #SHOTS
 end
+local camWant: any = nil
+RunService:BindToRenderStep("ReelCam", Enum.RenderPriority.Last.Value + 50, function()
+	for _, g in ipairs(pg:GetChildren()) do
+		if g:IsA("ScreenGui") and g.Enabled and string.sub(g.Name, 1, 4) ~= "Reel" then
+			g.Enabled = false
+		end
+	end
+	local c = workspace.CurrentCamera
+	if camWant then
+		c.CameraType = Enum.CameraType.Scriptable
+		c.FieldOfView = camWant.fov
+		c.CFrame = camWant.cf
+	end
+end)
 local function frame(t: number)
 	local idx = shotAt(t)
 	local s = SHOTS[idx]
@@ -1770,6 +1802,7 @@ local function frame(t: number)
 	cardLabel.Visible = card ~= nil
 	cardLabel.Text = card or ""
 	local cf, fov, focus = camAt(s, lt)
+	camWant = { cf = cf, fov = fov }
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.FieldOfView = fov
 	cam.CFrame = cf
@@ -1784,20 +1817,43 @@ end
 -- ============================================================ code checks before filming
 local lensO = OverlapParams.new()
 lensO.FilterType = Enum.RaycastFilterType.Exclude
+local function lensIgnore(): { Instance }
+	local l: { Instance } = { char }
+	local npcs = workspace:FindFirstChild("NPCs", true)
+	if npcs then
+		table.insert(l, npcs)
+	end
+	return l
+end
+local lineP = RaycastParams.new()
+lineP.FilterType = Enum.RaycastFilterType.Exclude
+lineP.IgnoreWater = true
 local function lensBad(s: any, lt: number, yawFix: number): string?
 	local pos, aim = camRaw(s, lt, yawFix)
 	local g = ground(pos)
 	if pos.Y < g.Y + 1.2 then
 		return "low"
 	end
-	lensO.FilterDescendantsInstances = ignoreList()
-	for _, p in ipairs(workspace:GetPartBoundsInRadius(pos, 0.4, lensO)) do
+	-- lens inside or touching anything solid, our own actors and dressing included (a shirt filling the frame)
+	lensO.FilterDescendantsInstances = lensIgnore()
+	for _, p in ipairs(workspace:GetPartBoundsInRadius(pos, 0.7, lensO)) do
 		if p.Transparency < 0.5 and p.LocalTransparencyModifier < 0.5 and not p:IsA("Terrain") then
 			return "inside " .. p:GetFullName()
 		end
 	end
-	if not clearLine(pos, aim, {}) then
-		return "blocked"
+	-- line to the subject: walls, houses, hills and our dressing/props block it (actors are the HIDDEN gate's job)
+	local ex = lensIgnore()
+	for _, c in pairs(CAST) do
+		table.insert(ex, c.rig)
+	end
+	lineP.FilterDescendantsInstances = ex
+	local r = workspace:Raycast(aim, pos - aim, lineP)
+	if r then
+		local h = r.Instance
+		local soft = h:IsA("BasePart") and (h.Transparency > 0.5 or h.LocalTransparencyModifier > 0.5 or h.Material == Enum.Material.Glass or h.Material == Enum.Material.Grass or h.Material == Enum.Material.LeafyGrass or h.Material == Enum.Material.Leaves)
+		if h:IsA("Terrain") or not soft then
+			return "blocked by " .. h:GetFullName()
+		end
 	end
 	return nil
 end
@@ -1808,21 +1864,35 @@ local function checkShot(s: any)
 	setupShot(s)
 	local kind = s.camMove and s.camMove.kind
 	local endT = math.max(s.dur - 0.02, 0)
-	local why0, why1 = lensBad(s, 0, 0), lensBad(s, endT, 0)
-	if why0 or why1 then
+	local function bad(y: number): string?
+		return lensBad(s, 0, y) or lensBad(s, s.dur * 0.5, y) or lensBad(s, endT, y)
+	end
+	frame(s.t0 + s.dur * 0.5) -- actors and props stand where they will be, so the lens check sees them
+	local why = bad(0)
+	if why then
 		local fixed = false
 		if kind == "push" or kind == "orbit" or kind == "drone" or kind == "track" then
-			for _, y in ipairs(TRIES) do
-				if y ~= 0 and not lensBad(s, 0, y) and not lensBad(s, endT, y) then
-					s._yawFix = y
-					log("gate CAM", s.id, "start/end", tostring(why0 or why1), "-> moved", y, "deg")
-					fixed = true
+			for _, df in ipairs({ 1, 0.85, 1.2, 0.7 }) do
+				s._distFix = df
+				for _, y in ipairs(TRIES) do
+					if (y ~= 0 or df ~= 1) and not bad(y) then
+						s._yawFix = y
+						log("gate CAM", s.id, why, "-> moved", y, "deg, distance x" .. df)
+						fixed = true
+						break
+					end
+				end
+				if fixed then
 					break
 				end
 			end
+			if not fixed then
+				s._distFix = nil
+				s._yawFix = nil
+			end
 		end
 		if not fixed then
-			log("gate CAM", s.id, "NOT FIXED", tostring(why0), tostring(why1))
+			log("gate CAM", s.id, "NOT FIXED", why)
 		end
 	end
 	-- actors at the middle of the shot: facing the camera side, not hidden, not inside anything

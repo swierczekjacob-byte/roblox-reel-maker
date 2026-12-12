@@ -87,8 +87,10 @@ local function findBeach(): Vector3
 	return (ground(DOCK - OUT * 10 + SIDE * 24))
 end
 local BEACH = findBeach()
-local PLAZA = (ground(Towns.plazaPoint(pond)))
-local toDock = flat(DOCK - PLAZA)
+local WELL = (ground(Towns.plazaPoint(pond)))
+local toDock = flat(DOCK - WELL)
+-- the plaza point is the well: stand 8 studs toward the docks (open paving), the well and houses behind the actors
+local PLAZA = (ground(WELL + toDock * 8 + UP * 2))
 local SETS: { [string]: CFrame } = {
 	-- each set: origin on the ground, LookVector = the way the actors face by default (toward the camera)
 	dock = CFrame.lookAt(dockEnd - OUT * 3, dockEnd - OUT * 4), -- on the planks, backs to the lake
