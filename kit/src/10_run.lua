@@ -622,11 +622,12 @@ local SEGS: { { number } } = {}
 do
 	local a, len = 1, 0
 	for i, s in ipairs(SHOTS) do
-		if len + s.dur > SEG_MAX and i > a then
+		local d = (MODE == "stills") and STILL_HOLD or s.dur
+		if len + d > SEG_MAX - (MODE == "stills" and 2 or 0) and i > a then
 			table.insert(SEGS, { a, i - 1 })
 			a, len = i, 0
 		end
-		len += s.dur
+		len += d
 	end
 	table.insert(SEGS, { a, #SHOTS })
 end
@@ -649,16 +650,16 @@ curShot = 0
 frame(t0)
 task.wait(1)
 log("READY", "segment", SEGMENT, MODE, "start capture now")
-task.wait(LEAD_IN)
+task.wait(MODE == "stills" and 1 or LEAD_IN)
 log("ROLL")
 black.Visible = false
-if MODE == "stills" then -- each shot held 1.5 s at its middle (the cloud pulls one frame per shot)
+if MODE == "stills" then -- each shot held STILL_HOLD s at its middle (the cloud pulls one frame per shot)
 	for i = a, b do
 		local s = SHOTS[i]
 		frame(s.t0 + s.dur * 0.5)
 		log("STILL", s.id)
 		local h0 = os.clock()
-		while os.clock() - h0 < 1.5 do
+		while os.clock() - h0 < STILL_HOLD do
 			frame(s.t0 + s.dur * 0.5)
 			RunService.RenderStepped:Wait()
 		end

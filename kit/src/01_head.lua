@@ -17,9 +17,10 @@ local StarterGui = game:GetService("StarterGui")
 local player = Players.LocalPlayer
 local cam = workspace.CurrentCamera
 local SEGMENT: number = script:GetAttribute("Segment") or 1
-local MODE: string = script:GetAttribute("Mode") or "film" -- "film" or "stills" (each shot held 1.5 s at its middle)
+local MODE: string = script:GetAttribute("Mode") or "film" -- "film" or "stills" (each shot held STILL_HOLD s at its middle)
 local SEG_MAX = 27 -- the Studio MCP video capture stops at 30 s
 local LEAD_IN = 3
+local STILL_HOLD = 1.0 -- stills mode: seconds per shot (1 s lead-in + 23 cast-sheet stills + 1 s tail fits one 30 s capture)
 
 local function log(...: any)
 	print("[Reel]", ...)
