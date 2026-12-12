@@ -1,0 +1,325 @@
+-- ============================================================ the Pond: sets from the game's own lake maths
+local Worlds = require(ReplicatedStorage:WaitForChild("Worlds"))
+local LakeLayout = require(ReplicatedStorage:WaitForChild("LakeLayout"))
+local Towns = require(ReplicatedStorage:WaitForChild("Towns"))
+local GameConfig = require(ReplicatedStorage:WaitForChild("GameConfig"))
+local pond = Worlds.List[1]
+local char = player.Character or player.CharacterAdded:Wait()
+local castFolder = ReplicatedStorage:WaitForChild("ReelCast", 120) :: Folder
+if not castFolder then
+	warn("[Reel] no ReelCast folder: is KitCast in ServerScriptService?")
+	return
+end
+task.wait(3) -- let the lake and town stream in
+
+for _, g in ipairs(pg:GetChildren()) do
+	hideGui(g)
+end
+pg.ChildAdded:Connect(hideGui)
+for _, d in ipairs(workspace:GetDescendants()) do
+	hideWorld(d)
+end
+workspace.DescendantAdded:Connect(hideWorld)
+for _, p in ipairs(char:GetDescendants()) do
+	if p:IsA("BasePart") or p:IsA("Decal") then
+		(p :: any).LocalTransparencyModifier = 1
+	end
+end
+local myRoot = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+if myRoot then
+	myRoot.Anchored = true
+end
+set.Parent = workspace
+
+local W = GameConfig.WaterLevel
+local DOCK = LakeLayout.dockOrigin(pond, 1) + Vector3.new(0, W, 0)
+local OUT = LakeLayout.dir(pond, 1)
+local SIDE = LakeLayout.right(pond, 1)
+local UP = Vector3.new(0, 1, 0)
+local rayP = RaycastParams.new()
+rayP.FilterType = Enum.RaycastFilterType.Exclude
+rayP.IgnoreWater = false
+local actorsByName: { [string]: Model } = {}
+local function ignoreList(): { Instance }
+	local l: { Instance } = { char, set }
+	for _, r in pairs(actorsByName) do
+		table.insert(l, r)
+	end
+	local npcs = workspace:FindFirstChild("NPCs", true)
+	if npcs then
+		table.insert(l, npcs)
+	end
+	return l
+end
+-- ground under p: (point, isWater)
+local function ground(p: Vector3): (Vector3, boolean)
+	rayP.FilterDescendantsInstances = ignoreList()
+	local r = workspace:Raycast(Vector3.new(p.X, p.Y + 40, p.Z), Vector3.new(0, -120, 0), rayP)
+	if not r then
+		return Vector3.new(p.X, W, p.Z), true
+	end
+	return r.Position, r.Material == Enum.Material.Water
+end
+local function flat(v: Vector3): Vector3
+	local f = Vector3.new(v.X, 0, v.Z)
+	return f.Magnitude > 1e-4 and f.Unit or Vector3.new(0, 0, -1)
+end
+-- the dock's far end: walk out along the lane while there are planks under us
+local dockEnd = DOCK
+for i = 2, 60 do
+	local g, wet = ground(DOCK + OUT * (i * 2) + UP * 3)
+	if wet or g.Y < W + 0.3 then
+		break
+	end
+	dockEnd = g
+end
+local function findBeach(): Vector3
+	for _, dist in ipairs({ 22, 28, 34, 16, 42 }) do
+		for _, sg in ipairs({ -1, 1 }) do
+			for along = 16, -30, -2 do
+				local g, wet = ground(DOCK + SIDE * sg * dist + OUT * along)
+				if not wet and g.Y > W + 0.2 then
+					return g - OUT * 2
+				end
+			end
+		end
+	end
+	return (ground(DOCK - OUT * 10 + SIDE * 24))
+end
+local BEACH = findBeach()
+local PLAZA = (ground(Towns.plazaPoint(pond)))
+local toDock = flat(DOCK - PLAZA)
+local SETS: { [string]: CFrame } = {
+	-- each set: origin on the ground, LookVector = the way the actors face by default (toward the camera)
+	dock = CFrame.lookAt(dockEnd - OUT * 3, dockEnd - OUT * 4), -- on the planks, backs to the lake
+	dockout = CFrame.lookAt(dockEnd - OUT * 3, dockEnd - OUT * 2), -- on the planks, facing the lake
+	beach = CFrame.lookAt(BEACH, BEACH - OUT), -- backs to the lake
+	beachland = CFrame.lookAt(BEACH, BEACH + OUT), -- facing the lake (town behind)
+	plaza = CFrame.lookAt(PLAZA, PLAZA + toDock),
+	street = CFrame.lookAt(PLAZA:Lerp(DOCK, 0.55), PLAZA:Lerp(DOCK, 0.55) + flat(SIDE)),
+	underdock = CFrame.lookAt(DOCK + OUT * 3 + SIDE * 3, DOCK + OUT * 3), -- beside the dock, facing it
+}
+for k, v in pairs(REC.sets) do -- a part may add sets as offsets from these: { from = "beach", x, z, yaw }
+	local base = SETS[v.from]
+	if base then
+		local p = base * CFrame.new(v.x or 0, 0, -(v.z or 0))
+		SETS[k] = CFrame.new((ground(p.Position))) * (base - base.Position) * CFrame.Angles(0, math.rad(v.yaw or 0), 0)
+	end
+end
+log("sets", "dockEnd", dockEnd, "beach", BEACH, "plaza", PLAZA)
+
+-- ============================================================ look (light presets) + post effects
+local cc = Instance.new("ColorCorrectionEffect")
+cc.Name = "ReelCC"
+cc.Parent = Lighting
+local bloom = Instance.new("BloomEffect")
+bloom.Name = "ReelBloom"
+bloom.Parent = Lighting
+local dof = Instance.new("DepthOfFieldEffect")
+dof.Name = "ReelDof"
+dof.Parent = Lighting
+for _, e in ipairs({ cc, bloom, dof }) do
+	ours[e] = true
+end
+local LOOKS = {
+	day = { clock = 15.6, bright = 3.0, amb = Color3.fromRGB(150, 140, 130), sat = 0.18, con = 0.1, tint = Color3.fromRGB(255, 240, 222), expo = 0.15, dens = 0.22, haze = 0.8, atmoC = Color3.fromRGB(210, 220, 240) },
+	gold = { clock = 17.3, bright = 2.8, amb = Color3.fromRGB(160, 130, 115), sat = 0.2, con = 0.12, tint = Color3.fromRGB(255, 226, 196), expo = 0.2, dens = 0.28, haze = 1.4, atmoC = Color3.fromRGB(255, 210, 170) },
+	night = { clock = 0.3, bright = 1.4, amb = Color3.fromRGB(80, 95, 140), sat = 0.12, con = 0.14, tint = Color3.fromRGB(205, 215, 255), expo = 1.4, dens = 0.32, haze = 1, atmoC = Color3.fromRGB(40, 50, 80) },
+	morning = { clock = 7.6, bright = 2.6, amb = Color3.fromRGB(140, 150, 170), sat = 0.1, con = 0.08, tint = Color3.fromRGB(238, 244, 255), expo = 0.2, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(220, 230, 245) },
+	flash = { clock = 15.4, bright = 3.0, amb = Color3.fromRGB(160, 145, 130), sat = -0.15, con = 0.18, tint = Color3.fromRGB(255, 222, 180), expo = 0.2, dens = 0.25, haze = 1.2, atmoC = Color3.fromRGB(235, 220, 200) },
+}
+local curLook = ""
+local function applyLook(name: string)
+	if name == curLook then
+		return
+	end
+	curLook = name
+	local L = LOOKS[name] or LOOKS.day
+	Lighting.ClockTime = L.clock
+	Lighting.Brightness = L.bright
+	Lighting.OutdoorAmbient = L.amb
+	Lighting.Ambient = L.amb:Lerp(Color3.new(0, 0, 0), 0.5)
+	Lighting.ExposureCompensation = L.expo
+	for _, root in ipairs({ Lighting, cam } :: { Instance }) do
+		for _, e in ipairs(root:GetDescendants()) do
+			if e:IsA("PostEffect") and not ours[e] then
+				e.Enabled = false -- stray blur / depth of field makes the characters soft
+			end
+		end
+	end
+	cc.Saturation = L.sat
+	cc.Contrast = L.con
+	cc.TintColor = L.tint
+	bloom.Intensity = name == "night" and 0.9 or 0.45
+	bloom.Size = 26
+	bloom.Threshold = name == "night" and 1.3 or 1.7
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmo then
+		atmo.Density = L.dens
+		atmo.Haze = L.haze
+		atmo.Color = L.atmoC
+	end
+end
+
+-- ============================================================ props (built here, local, CanQuery off)
+local function part(props: { [string]: any }): BasePart
+	local p = Instance.new(props.Class or "Part") :: any
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in pairs(props) do
+		if k ~= "Class" and k ~= "Parent" then
+			p[k] = v
+		end
+	end
+	p.Parent = props.Parent or set
+	return p
+end
+local function signGui(p: BasePart, text: string, color: Color3?, size: number?)
+	local g = Instance.new("SurfaceGui")
+	g.Face = Enum.NormalId.Front
+	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	g.PixelsPerStud = 80
+	g.LightInfluence = 1
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Size = UDim2.fromScale(1, 1)
+	l.Text = text
+	l.TextScaled = size == nil
+	l.TextSize = size or 40
+	l.Font = Enum.Font.FredokaOne
+	l.TextColor3 = color or Color3.fromRGB(40, 30, 25)
+	l.TextWrapped = true
+	l.Parent = g
+	g.Parent = p
+end
+local PROPS: { [string]: Model } = {}
+local function propModel(kind: string): Model
+	local m = Instance.new("Model")
+	m.Name = "ReelProp_" .. kind
+	local main: BasePart
+	if kind == "stone" then
+		main = part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.16, 0.85, 0.85), Color = Color3.fromRGB(105, 112, 118), Material = Enum.Material.Slate, Parent = m })
+	elseif kind == "rod" then
+		main = part({ Size = Vector3.new(0.12, 0.12, 6), Color = Color3.fromRGB(110, 75, 45), Material = Enum.Material.Wood, Parent = m })
+	elseif kind == "bottle" then
+		main = part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.3, 0.55, 0.55), Color = Color3.fromRGB(120, 200, 170), Material = Enum.Material.Glass, Transparency = 0.25, Parent = m })
+		part({ Size = Vector3.new(0.2, 0.25, 0.25), CFrame = CFrame.new(0.75, 0, 0), Color = Color3.fromRGB(160, 120, 80), Parent = m })
+	elseif kind == "phone" then
+		main = part({ Size = Vector3.new(0.5, 0.9, 0.08), Color = Color3.fromRGB(25, 25, 30), Material = Enum.Material.SmoothPlastic, Parent = m })
+	elseif kind == "letter" then
+		main = part({ Size = Vector3.new(1.4, 1.8, 0.05), Color = Color3.fromRGB(245, 235, 210), Material = Enum.Material.SmoothPlastic, Parent = m })
+		signGui(main, "Keep throwing.\n\n- W.M.", Color3.fromRGB(30, 40, 90))
+	else -- unknown: a small box so the shot still frames
+		main = part({ Size = Vector3.new(0.8, 0.8, 0.8), Color = Color3.fromRGB(200, 60, 60), Parent = m })
+	end
+	m.PrimaryPart = main
+	m.Parent = set
+	return m
+end
+local function _prop(kind: string): Model -- a shared prop by kind (kept for part fx hooks)
+	local m = PROPS[kind]
+	if not m then
+		m = propModel(kind)
+		PROPS[kind] = m
+	end
+	return m
+end
+local FAR = CFrame.new(0, 5000, 0)
+-- fixed set dressing from the part file: { kind = "sign"/"pebbles"/"trophies"/"text", set, x, z, yaw, text }
+local DRESS: { [string]: BasePart } = {}
+for name, d in pairs(REC.dress) do
+	local base = SETS[d.set] or SETS.beach
+	local at = base * CFrame.new(d.x or 0, 0, -(d.z or 0)) * CFrame.Angles(0, math.rad(d.yaw or 0), 0)
+	local g = ground(at.Position)
+	at = CFrame.new(g) * (at - at.Position)
+	if d.kind == "sign" then
+		part({ Size = Vector3.new(0.35, 5, 0.35), CFrame = at * CFrame.new(0, 2.5, 0), Color = Color3.fromRGB(95, 70, 45), Material = Enum.Material.Wood })
+		local board = part({ Size = Vector3.new(4.2, 2.2, 0.2), CFrame = at * CFrame.new(0, 4.4, -0.25), Color = Color3.fromRGB(235, 225, 200), Material = Enum.Material.Wood })
+		signGui(board, d.text or "NO SKIPPING", Color3.fromRGB(190, 30, 30))
+		DRESS[name] = board
+	elseif d.kind == "pebbles" then
+		local first: BasePart? = nil
+		for i = 1, 40 do
+			local a = i * 2.4
+			local r = 0.4 + (i % 7) * 0.32
+			local s = 0.45 + (i % 3) * 0.18
+			local p = part({ Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(s, s, s), CFrame = at * CFrame.new(math.cos(a) * r, s * 0.35 + (i > 25 and 0.3 or 0), math.sin(a) * r), Color = Color3.fromRGB(150 + (i % 4) * 12, 148 + (i % 4) * 10, 140 + (i % 4) * 8), Material = Enum.Material.Slate })
+			first = first or p
+		end
+		DRESS[name] = first :: BasePart
+	elseif d.kind == "trophies" then
+		local table_ = part({ Size = Vector3.new(5, 0.3, 2.4), CFrame = at * CFrame.new(0, 2.6, 0), Color = Color3.fromRGB(110, 80, 55), Material = Enum.Material.Wood })
+		for _, x in ipairs({ -1.6, 0, 1.6 }) do
+			part({ Size = Vector3.new(0.35, 2.5, 0.35), CFrame = at * CFrame.new(x * 1.3, 1.25, 0), Color = Color3.fromRGB(90, 65, 45), Material = Enum.Material.Wood })
+			part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 0.8, 0.8), CFrame = at * CFrame.new(x, 3.35, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(230, 180, 60), Material = Enum.Material.Metal, Reflectance = 0.2 })
+		end
+		for i = 0, 12 do -- the chain across the cups
+			part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, 0.35, 0.35), CFrame = at * CFrame.new(-2.4 + i * 0.4, 3.5 + math.sin(i / 12 * math.pi) * -0.25, -0.45) * CFrame.Angles(0, (i % 2) * math.rad(90), 0), Color = Color3.fromRGB(120, 120, 125), Material = Enum.Material.Metal })
+		end
+		DRESS[name] = table_
+	end
+end
+
+-- ============================================================ cast
+local CAST: { [string]: any } = {}
+for key, castName in pairs(REC.cast) do
+	local src = castFolder:FindFirstChild(castName)
+	if src then
+		local r = src:Clone()
+		r.Name = "Reel_" .. key
+		local hum = r:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			local animate = r:FindFirstChild("Animate")
+			if animate then
+				animate:Destroy()
+			end
+		end
+		for _, p in ipairs(r:GetDescendants()) do
+			if p:IsA("BasePart") then
+				p.CanCollide = false
+				p.CanQuery = true -- the gates find bodies by query
+				p.CanTouch = false
+			end
+		end
+		local hrp = r:FindFirstChild("HumanoidRootPart") :: BasePart
+		hrp.Anchored = true
+		r.Parent = set
+		r:PivotTo(FAR)
+		-- how far the HumanoidRootPart sits above the soles, measured once at rest
+		local low = math.huge
+		for _, p in ipairs(r:GetChildren()) do
+			if p:IsA("BasePart") and string.find(p.Name, "Leg") then
+				low = math.min(low, p.Position.Y - p.Size.Y / 2)
+			end
+		end
+		CAST[key] = { rig = r, hrp = hrp, lift = (low < math.huge) and (hrp.Position.Y - low) or 3 }
+		actorsByName[key] = r
+	else
+		warn("[Reel] cast missing in ReelCast: " .. key .. " -> " .. tostring(castName))
+	end
+end
+-- the game's own people with the same names (Gus, the Mayor...) step out of the picture while we film
+local DOUBLES = REC.hideNpcs
+local function hideDoubles()
+	local npcs = workspace:FindFirstChild("NPCs", true)
+	if not npcs then
+		return
+	end
+	for _, m in ipairs(npcs:GetChildren()) do
+		if table.find(DOUBLES, m.Name) and m:IsA("Model") then
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("BasePart") or d:IsA("Decal") then
+					(d :: any).LocalTransparencyModifier = 1
+				end
+			end
+		end
+	end
+end
+hideDoubles()
+

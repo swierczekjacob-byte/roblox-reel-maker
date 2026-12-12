@@ -1,0 +1,1935 @@
+-- ReelKit  (LocalScript)  -- NOT part of the game: kit, never synced by Rojo.
+-- The reel kit's shot runner (Dec 12, Jacob: "a direct rip of that guys style", @stickman.deadzone). Plays a part's
+-- shot list (ModuleScript ReplicatedStorage.ReelShots = games/skip-a-rock/parts/<part>.lua) in our own Pond with the
+-- R6 cast from KitCast (ReplicatedStorage.ReelCast). Every frame is frame(t): actors, poses, faces, props and the
+-- camera all come from the shot list and the time, nothing is carried between frames, so a re-take is identical.
+-- Gates before every shot (logged "[Reel] gate ..."): feet on the ground (never in water), no body inside another
+-- body or a wall, lens not inside or behind anything. Everything is local to this client.
+-- Lane: local copy of the place, DO NOT SAVE. KitCast Script in ServerScriptService, ReelShots ModuleScript in
+-- ReplicatedStorage, this LocalScript in StarterPlayer.StarterPlayerScripts with attribute Segment (number, 1..N).
+-- Play; start the capture at "[Reel] READY"; stop at "[Reel] CUT". Delete all three after.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+
+local player = Players.LocalPlayer
+local cam = workspace.CurrentCamera
+local SEGMENT: number = script:GetAttribute("Segment") or 1
+local MODE: string = script:GetAttribute("Mode") or "film" -- "film" or "stills" (each shot held 1.5 s at its middle)
+local SEG_MAX = 27 -- the Studio MCP video capture stops at 30 s
+local LEAD_IN = 3
+
+local function log(...: any)
+	print("[Reel]", ...)
+end
+
+
+-- ============================================================ hide the game (HUD, boards, prompts, pickups)
+local pg = player:WaitForChild("PlayerGui")
+local function hideGui(g: Instance)
+	if g:IsA("ScreenGui") and string.sub(g.Name, 1, 4) ~= "Reel" then
+		g.Enabled = false
+	end
+end
+pcall(function()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
+end)
+local HIDE_WORDS = {
+	"board", "leader", "sign", "duel", "pennant", "marker", "flag", "spot", "zone", "golf", "fair", "booth",
+	"prize", "goldenpebble", "clientpebbles", "clientletters", "clientpets", "nametag", "arrow", "notch",
+	"guide", "goin", "week", "streak", "ghost", "trigger", "hitbox",
+}
+local KEEP_WORDS = { "boardwalk", "dock", "fairy", "reel" }
+local function gameplayName(s: string): boolean
+	s = string.lower(s)
+	for _, w in ipairs(KEEP_WORDS) do
+		if string.find(s, w, 1, true) then
+			return false
+		end
+	end
+	for _, w in ipairs(HIDE_WORDS) do
+		if string.find(s, w, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+local function isGameplay(d: Instance): boolean
+	local a: Instance? = d
+	local n = 0
+	while a and a ~= workspace and n < 6 do
+		if a.Name ~= "Map" and gameplayName(a.Name) then
+			return true
+		end
+		a = a.Parent
+		n += 1
+	end
+	return false
+end
+local ours: { [Instance]: boolean } = {}
+local set = Instance.new("Folder")
+set.Name = "ReelSet"
+local function mine(d: Instance): boolean
+	return d:IsDescendantOf(set) or ours[d] == true
+end
+local function hideWorld(d: Instance)
+	if mine(d) then
+		return
+	end
+	if d:IsA("BillboardGui") or d:IsA("SurfaceGui") or d:IsA("ProximityPrompt") or d:IsA("Beam") or d:IsA("Highlight") then
+		pcall(function()
+			(d :: any).Enabled = false
+		end)
+	elseif d:IsA("BasePart") then
+		local tr = d.Transparency
+		local gp = isGameplay(d)
+		if gp or (tr > 0.25 and tr < 0.97 and not d:IsA("Terrain") and d.Material ~= Enum.Material.Glass) then
+			d.LocalTransparencyModifier = 1
+			d.CastShadow = false
+			if gp or d.Material == Enum.Material.ForceField or d.Material == Enum.Material.Neon then
+				task.defer(function()
+					d.Parent = nil
+				end)
+			end
+		end
+	elseif d:IsA("ParticleEmitter") then
+		d.Enabled = false
+	end
+end
+
+local fade = Instance.new("ScreenGui")
+fade.Name = "ReelFade"
+fade.IgnoreGuiInset = true
+fade.DisplayOrder = 100
+local black = Instance.new("Frame")
+black.Size = UDim2.fromScale(1, 1)
+black.BackgroundColor3 = Color3.new(0, 0, 0)
+black.Parent = fade
+fade.Parent = pg
+
+-- ============================================================ faces (drawn by us on a card in front of the head)
+-- 28 faces + "blink"; any face can talk (the mouth opens and closes while the actor talks).
+local FACES = {
+	"neutral", "happy", "grin", "laugh", "joy", "shock", "gasp", "scared", "worried", "sad", "cry", "angry", "yell",
+	"smug", "sly", "wink", "determined", "oops", "embarrassed", "love", "sleepy", "bored", "confused", "suspicious",
+	"proud", "dizzy", "lookup", "talk",
+}
+local FACE = { guis = {} :: { [Model]: any } }
+do
+	local INK = Color3.fromRGB(28, 24, 22)
+	local WHITE = Color3.new(1, 1, 1)
+	local BLUSH = Color3.fromRGB(255, 150, 150)
+	local TEAR = Color3.fromRGB(120, 190, 255)
+	local RED = Color3.fromRGB(220, 60, 70)
+	local function box(parent: Instance, x: number, y: number, w: number, h: number, color: Color3, round: number?, rot: number?): Frame
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = UDim2.fromScale(x, y)
+		f.Size = UDim2.fromScale(w, h)
+		f.BackgroundColor3 = color
+		f.BorderSizePixel = 0
+		f.Rotation = rot or 0
+		if round then
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(round, 0)
+			c.Parent = f
+		end
+		f.Parent = parent
+		return f
+	end
+	-- an arc: a ring stroke clipped to its lower half (smile) or upper half (frown)
+	local function arc(parent: Instance, x: number, y: number, w: number, smile: boolean, thick: number)
+		local clip = Instance.new("Frame")
+		clip.AnchorPoint = Vector2.new(0.5, smile and 0 or 1)
+		clip.Position = UDim2.fromScale(x, y)
+		clip.Size = UDim2.fromScale(w, w * 0.5)
+		clip.BackgroundTransparency = 1
+		clip.ClipsDescendants = true
+		clip.Parent = parent
+		local ring = Instance.new("Frame")
+		ring.Size = UDim2.fromScale(1, 2)
+		ring.Position = UDim2.fromScale(0, smile and -1 or 0)
+		ring.BackgroundTransparency = 1
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(1, 0)
+		c.Parent = ring
+		local s = Instance.new("UIStroke")
+		s.Thickness = thick
+		s.Color = INK
+		s.Parent = ring
+		ring.Parent = clip
+	end
+	local function eye(f: Instance, x: number, kind: string, dx: number?, dy: number?)
+		local ox, oy = dx or 0, dy or 0
+		if kind == "wide" then
+			box(f, x, 0.42, 0.2, 0.25, WHITE, 1)
+			box(f, x + ox, 0.43 + oy, 0.085, 0.105, INK, 1)
+		elseif kind == "tiny" then -- shock: big whites, pin pupils
+			box(f, x, 0.42, 0.22, 0.27, WHITE, 1)
+			box(f, x, 0.42, 0.04, 0.05, INK, 1)
+		elseif kind == "closed" then -- happy arcs
+			arc(f, x, 0.43, 0.15, false, 5)
+		elseif kind == "shut" then -- flat line (blink, sleepy)
+			box(f, x, 0.45, 0.14, 0.035, INK, 1)
+		elseif kind == "half" then
+			box(f, x, 0.45, 0.14, 0.045, INK, 1)
+			box(f, x + ox, 0.48, 0.07, 0.055, INK, 1)
+		elseif kind == "squint" then
+			box(f, x, 0.45, 0.14, 0.05, INK, 1, x < 0.5 and 12 or -12)
+		elseif kind == "heart" then
+			box(f, x - 0.03, 0.41, 0.08, 0.08, RED, 1)
+			box(f, x + 0.03, 0.41, 0.08, 0.08, RED, 1)
+			box(f, x, 0.45, 0.08, 0.08, RED, 0.1, 45)
+		elseif kind == "x" then
+			box(f, x, 0.43, 0.15, 0.035, INK, 1, 45)
+			box(f, x, 0.43, 0.15, 0.035, INK, 1, -45)
+		else -- dot, with a highlight; dx/dy move the pupil (look up / side)
+			box(f, x + ox, 0.43 + oy, 0.085, 0.15, INK, 1)
+			box(f, x + ox + 0.015, 0.4 + oy, 0.03, 0.04, WHITE, 1)
+		end
+	end
+	local function eyes(f: Instance, kind: string, dx: number?, dy: number?)
+		eye(f, 0.34, kind, dx, dy)
+		eye(f, 0.66, kind, dx, dy)
+	end
+	local function brows(f: Instance, kind: string)
+		local y, rot, lift = 0.27, 0, 0
+		if kind == "angry" then
+			rot = 18
+		elseif kind == "sad" then
+			rot = -16
+		elseif kind == "up" then
+			lift = -0.05
+		elseif kind == "high" then
+			lift = -0.08
+		elseif kind == "one" then -- one raised (sly, suspicious, confused)
+			box(f, 0.34, 0.29, 0.16, 0.035, INK, 1, 0)
+			box(f, 0.66, 0.22, 0.16, 0.035, INK, 1, -12)
+			return
+		end
+		box(f, 0.34, y + lift, 0.16, 0.035, INK, 1, rot)
+		box(f, 0.66, y + lift, 0.16, 0.035, INK, 1, -rot)
+	end
+	local function mouth(f: Instance, kind: string)
+		if kind == "smile" then
+			arc(f, 0.5, 0.62, 0.3, true, 6)
+		elseif kind == "small" then
+			arc(f, 0.5, 0.63, 0.18, true, 5)
+		elseif kind == "frown" then
+			arc(f, 0.5, 0.75, 0.24, false, 6)
+		elseif kind == "open" then -- D-shaped open grin with teeth
+			local m = box(f, 0.5, 0.67, 0.36, 0.2, INK, 0.5)
+			box(m, 0.5, 0.15, 0.9, 0.3, WHITE, 0.3)
+		elseif kind == "big" then -- laughing
+			local m = box(f, 0.5, 0.68, 0.42, 0.26, INK, 0.5)
+			box(m, 0.5, 0.12, 0.9, 0.24, WHITE, 0.3)
+			box(m, 0.5, 0.8, 0.5, 0.3, Color3.fromRGB(230, 110, 120), 1)
+		elseif kind == "o" then
+			box(f, 0.5, 0.7, 0.13, 0.17, INK, 1)
+		elseif kind == "O" then
+			box(f, 0.5, 0.7, 0.2, 0.25, INK, 1)
+		elseif kind == "line" then
+			box(f, 0.5, 0.68, 0.2, 0.035, INK, 1)
+		elseif kind == "smirk" then
+			arc(f, 0.57, 0.62, 0.22, true, 5)
+		elseif kind == "wavy" then
+			for i = 0, 3 do
+				box(f, 0.4 + i * 0.065, 0.69 + (i % 2) * 0.03, 0.08, 0.035, INK, 1, (i % 2 == 0) and 25 or -25)
+			end
+		elseif kind == "yell" then
+			local m = box(f, 0.5, 0.7, 0.3, 0.24, INK, 0.35)
+			box(m, 0.5, 0.82, 0.6, 0.3, Color3.fromRGB(230, 110, 120), 1)
+		elseif kind == "flat" then
+			box(f, 0.5, 0.7, 0.14, 0.03, INK, 1)
+		end
+	end
+	local function blush(f: Instance)
+		box(f, 0.24, 0.6, 0.12, 0.07, BLUSH, 1)
+		box(f, 0.76, 0.6, 0.12, 0.07, BLUSH, 1)
+	end
+	local function draw(f: Frame, e: string, open: boolean)
+		for _, c in ipairs(f:GetChildren()) do
+			c:Destroy()
+		end
+		local m = "small"
+		if e == "blink" then
+			brows(f, "flat")
+			eyes(f, "shut")
+		elseif e == "happy" then
+			brows(f, "flat")
+			eyes(f, "closed")
+			m = "smile"
+			blush(f)
+		elseif e == "grin" then
+			brows(f, "up")
+			eyes(f, "dot")
+			m = "open"
+		elseif e == "laugh" then
+			brows(f, "up")
+			eyes(f, "closed")
+			m = "big"
+		elseif e == "joy" then
+			brows(f, "high")
+			eyes(f, "closed")
+			m = "big"
+			blush(f)
+		elseif e == "shock" then
+			brows(f, "high")
+			eyes(f, "tiny")
+			m = "O"
+		elseif e == "gasp" then
+			brows(f, "up")
+			eyes(f, "wide")
+			m = "o"
+		elseif e == "scared" then
+			brows(f, "sad")
+			eyes(f, "wide")
+			m = "wavy"
+			box(f, 0.83, 0.28, 0.05, 0.1, TEAR, 1)
+		elseif e == "worried" then
+			brows(f, "sad")
+			eyes(f, "dot")
+			m = "wavy"
+		elseif e == "sad" then
+			brows(f, "sad")
+			eyes(f, "dot", 0, 0.02)
+			m = "frown"
+		elseif e == "cry" then
+			brows(f, "sad")
+			eyes(f, "closed")
+			m = "frown"
+			for _, x in ipairs({ 0.3, 0.7 }) do
+				box(f, x, 0.58, 0.05, 0.22, TEAR, 1)
+			end
+		elseif e == "angry" then
+			brows(f, "angry")
+			eyes(f, "dot")
+			m = "frown"
+		elseif e == "yell" then
+			brows(f, "angry")
+			eyes(f, "squint")
+			m = "yell"
+		elseif e == "smug" then
+			brows(f, "one")
+			eyes(f, "half")
+			m = "smirk"
+		elseif e == "sly" then
+			brows(f, "angry")
+			eyes(f, "half", 0.03)
+			m = "smirk"
+		elseif e == "wink" then
+			brows(f, "up")
+			eye(f, 0.34, "closed")
+			eye(f, 0.66, "dot")
+			m = "smile"
+		elseif e == "determined" then
+			brows(f, "angry")
+			eyes(f, "dot")
+			m = "line"
+		elseif e == "oops" then
+			brows(f, "sad")
+			eyes(f, "wide", -0.03)
+			m = "wavy"
+			box(f, 0.82, 0.3, 0.06, 0.11, TEAR, 1)
+		elseif e == "embarrassed" then
+			brows(f, "sad")
+			eyes(f, "closed")
+			m = "wavy"
+			blush(f)
+			blush(f)
+		elseif e == "love" then
+			brows(f, "up")
+			eyes(f, "heart")
+			m = "smile"
+			blush(f)
+		elseif e == "sleepy" then
+			brows(f, "flat")
+			eyes(f, "shut")
+			m = "o"
+		elseif e == "bored" then
+			brows(f, "flat")
+			eyes(f, "half")
+			m = "flat"
+		elseif e == "confused" then
+			brows(f, "one")
+			eyes(f, "dot", 0.02)
+			m = "wavy"
+		elseif e == "suspicious" then
+			brows(f, "angry")
+			eyes(f, "half", 0.035)
+			m = "flat"
+		elseif e == "proud" then
+			brows(f, "up")
+			eyes(f, "closed")
+			m = "smirk"
+		elseif e == "dizzy" then
+			brows(f, "sad")
+			eyes(f, "x")
+			m = "wavy"
+		elseif e == "lookup" then
+			brows(f, "up")
+			eyes(f, "dot", 0, -0.05)
+			m = "o"
+		elseif e == "talk" then
+			brows(f, "flat")
+			eyes(f, "dot")
+			m = "open"
+		else -- neutral
+			brows(f, "flat")
+			eyes(f, "dot")
+			m = "small"
+		end
+		if open then -- talking: swap the mouth for an open one in the face's mood
+			local sadish = e == "sad" or e == "cry" or e == "angry" or e == "worried" or e == "scared"
+			mouth(f, sadish and "o" or "open")
+		else
+			mouth(f, m)
+		end
+	end
+	FACE.draw = draw
+	-- set a rig's face (the card is made the first time; the original decal is hidden)
+	function FACE.set(rig: Model?, e: string, open: boolean?)
+		if not rig then
+			return
+		end
+		local head = rig:FindFirstChild("Head") :: BasePart?
+		if not head then
+			return
+		end
+		local g = FACE.guis[rig]
+		if not g then
+			for _, d in ipairs(head:GetChildren()) do
+				if d:IsA("Decal") then
+					d.Transparency = 1
+				end
+			end
+			-- R6 heads are 2:1 parts drawn as a ~1.25 stud ball: draw on a square card just in front of the face,
+			-- joined with a classic Weld (a WeldConstraint shows as a green square in Studio captures)
+			local plate = Instance.new("Part")
+			plate.Name = "ReelFaceCard"
+			plate.Size = Vector3.new(1.05, 1.05, 0.05)
+			plate.Transparency = 1
+			plate.CanCollide = false
+			plate.CanQuery = false
+			plate.CanTouch = false
+			plate.Massless = true
+			plate.CFrame = head.CFrame * CFrame.new(0, 0, -0.62)
+			local w = Instance.new("Weld")
+			w.Part0 = head
+			w.Part1 = plate
+			w.C0 = CFrame.new(0, 0, -0.62)
+			w.Parent = plate
+			plate.Parent = rig
+			local sg = Instance.new("SurfaceGui")
+			sg.Name = "ReelFace"
+			sg.Face = Enum.NormalId.Front
+			sg.CanvasSize = Vector2.new(200, 200)
+			sg.LightInfluence = 0.7
+			sg.Adornee = plate
+			ours[sg] = true
+			local f = Instance.new("Frame")
+			f.BackgroundTransparency = 1
+			f.Size = UDim2.fromScale(0.9, 0.9)
+			f.Position = UDim2.fromScale(0.05, 0.05)
+			f.Parent = sg
+			sg.Parent = plate
+			g = { f = f, key = "" }
+			FACE.guis[rig] = g
+		end
+		local key = e .. (open and "+" or "")
+		if g.key ~= key then
+			g.key = key
+			draw(g.f, e, open == true)
+		end
+	end
+end
+local JOINT_BY_PART = {
+	Head = "Neck", UpperTorso = "Waist", LowerTorso = "Root",
+	RightUpperArm = "RightShoulder", LeftUpperArm = "LeftShoulder", RightLowerArm = "RightElbow", LeftLowerArm = "LeftElbow",
+	RightHand = "RightWrist", LeftHand = "LeftWrist", RightUpperLeg = "RightHip", LeftUpperLeg = "LeftHip",
+	RightLowerLeg = "RightKnee", LeftLowerLeg = "LeftKnee",
+	-- R6 (the top story reels' rig: one block per limb, no elbows/knees)
+	Torso = "Waist", ["Right Arm"] = "RightShoulder", ["Left Arm"] = "LeftShoulder", ["Right Leg"] = "RightHip", ["Left Leg"] = "LeftHip",
+}
+-- R6 Motor6D C0 frames are turned, so the R15-style values (x = raise forward / chin up, y = turn, z = out from the
+-- body for the right side) are remapped per joint (worked out from the R6 C0 matrices)
+local R6MAP = {
+	RightShoulder = function(x: number, y: number, z: number): CFrame
+		return CFrame.Angles(z, y, x)
+	end,
+	LeftShoulder = function(x: number, y: number, z: number): CFrame
+		return CFrame.Angles(-z, y, -x)
+	end,
+	RightHip = function(x: number, y: number, z: number): CFrame
+		return CFrame.Angles(z, y, x)
+	end,
+	LeftHip = function(x: number, y: number, z: number): CFrame
+		return CFrame.Angles(-z, y, -x)
+	end,
+	Neck = function(x: number, y: number, z: number): CFrame
+		return CFrame.Angles(-x, z, y)
+	end,
+	Waist = function(x: number, y: number, z: number): CFrame -- RootJoint turns the whole body: half strength
+		return CFrame.Angles(-x * 0.5, z * 0.5, y * 0.5)
+	end,
+}
+local jointLogged: { [Model]: boolean } = {}
+local function rigJoints(rig: Model): { [string]: any }
+	local hum0 = rig:FindFirstChildOfClass("Humanoid")
+	local isR6 = hum0 ~= nil and hum0.RigType == Enum.HumanoidRigType.R6
+	local out = {}
+	local seen = {}
+	for _, d in ipairs(rig:GetDescendants()) do
+		if d:IsA("Motor6D") then
+			local p1 = d.Part1
+			local name = (p1 and JOINT_BY_PART[p1.Name]) or d.Name
+			out[name] = { kind = "m", inst = d, c0 = d.C0, r6 = isR6 }
+			table.insert(seen, "M:" .. d.Name .. ">" .. (p1 and p1.Name or "?"))
+		elseif d:IsA("AnimationConstraint") then
+			local a0 = d.Attachment0
+			local a1 = d.Attachment1
+			local p1 = a1 and a1.Parent
+			local name = (p1 and JOINT_BY_PART[p1.Name]) or d.Name
+			if a0 and not out[name] then
+				out[name] = { kind = "a", inst = a0, c0 = a0.CFrame }
+			end
+			table.insert(seen, "A:" .. d.Name .. ">" .. (p1 and p1.Name or "?"))
+		end
+	end
+	for name, j in pairs(out) do
+		j.name = name
+	end
+	if not jointLogged[rig] then
+		jointLogged[rig] = true
+		log("joints", rig.Name, #seen, table.concat(seen, " "))
+	end
+	return out
+end
+local function setJoint(j: any, x: number, y: number, z: number)
+	if j.kind == "a" then
+		j.inst.CFrame = j.c0 * CFrame.Angles(x, y, z)
+	elseif j.r6 and R6MAP[j.name] then
+		j.inst.C0 = j.c0 * R6MAP[j.name](x, y, z)
+	else
+		j.inst.C0 = j.c0 * CFrame.Angles(x, y, z)
+	end
+end
+
+-- ============================================================ poses (R6 joint angles in radians)
+-- x = raise forward / chin up, y = turn, z = out from the body (right side); R6MAP turns them into each joint's C0.
+-- 18 poses. A pose holds until the next one; act() is a pose that goes back to what was held before.
+local POSES = {
+	"rest", "wave", "point", "point_l", "cheer", "shock", "hands_head", "facepalm", "shrug", "cross", "think", "fists",
+	"reach", "recoil", "slump", "hold", "phone", "give", "sit",
+}
+local P: { [string]: { [string]: { number } } } = {
+	rest = { RightShoulder = { 0.05, 0, 0.03 }, LeftShoulder = { 0.05, 0, -0.03 } },
+	wave = { RightShoulder = { 2.7, 0, 0.4 }, LeftShoulder = { 0.05, 0, -0.03 }, Neck = { 0.1, 0, 0 } },
+	point = { RightShoulder = { 1.55, 0, 0.1 }, LeftShoulder = { 0.05, 0, -0.03 } },
+	point_l = { LeftShoulder = { 1.55, 0, -0.1 }, RightShoulder = { 0.05, 0, 0.03 } },
+	cheer = { RightShoulder = { 2.8, 0, 0.45 }, LeftShoulder = { 2.8, 0, -0.45 }, Neck = { 0.25, 0, 0 } },
+	shock = { RightShoulder = { 0.9, 0, 0.85 }, LeftShoulder = { 0.9, 0, -0.85 }, Neck = { 0.12, 0, 0 }, Waist = { 0.12, 0, 0 } },
+	hands_head = { RightShoulder = { 2.95, 0, 0.75 }, LeftShoulder = { 2.95, 0, -0.75 }, Neck = { -0.05, 0, 0 } },
+	facepalm = { RightShoulder = { 2.35, 0, -0.5 }, LeftShoulder = { 0.05, 0, -0.03 }, Neck = { -0.3, 0, 0 } },
+	shrug = { RightShoulder = { 0.45, 0, 1.0 }, LeftShoulder = { 0.45, 0, -1.0 }, Neck = { 0.05, 0, 0.15 } },
+	cross = { RightShoulder = { 1.25, 0, -0.65 }, LeftShoulder = { 1.15, 0, 0.65 }, Neck = { 0.08, 0, 0 } },
+	think = { RightShoulder = { 2.15, 0, -0.45 }, LeftShoulder = { 0.6, 0, 0.55 }, Neck = { 0.18, 0, 0.12 } },
+	fists = { RightShoulder = { 1.3, 0, 0.2 }, LeftShoulder = { 1.3, 0, -0.2 }, Waist = { -0.08, 0, 0 } },
+	reach = { RightShoulder = { 1.7, 0, 0 }, LeftShoulder = { 0.35, 0, 0 }, Waist = { -0.15, 0, 0 }, Neck = { 0.1, 0, 0 } },
+	recoil = { RightShoulder = { 1.2, 0, 0.5 }, LeftShoulder = { 1.2, 0, -0.5 }, Waist = { 0.2, 0, 0 }, Neck = { -0.1, 0, 0 } },
+	slump = { RightShoulder = { -0.05, 0, 0 }, LeftShoulder = { -0.05, 0, 0 }, Neck = { -0.45, 0, 0 }, Waist = { -0.18, 0, 0 } },
+	hold = { RightShoulder = { 0.9, 0, -0.1 }, LeftShoulder = { 0.25, 0, 0 }, Neck = { -0.35, 0, 0 } },
+	phone = { RightShoulder = { 1.9, 0, -0.35 }, LeftShoulder = { 0.1, 0, 0 }, Neck = { -0.4, 0, 0 } },
+	give = { RightShoulder = { 1.4, 0, 0 }, LeftShoulder = { 1.4, 0, 0 }, Neck = { -0.1, 0, 0 } },
+	sit = { RightHip = { 1.57, 0, 0 }, LeftHip = { 1.57, 0, 0 }, RightShoulder = { 0.3, 0, 0 }, LeftShoulder = { 0.3, 0, 0 } },
+	-- throw parts (Skip a Rock): wind up and release
+	wind = { RightShoulder = { -0.5, 0, 0.85 }, LeftShoulder = { 1.0, 0, 0 }, Waist = { 0, 0.45, 0 }, RightHip = { 0.3, 0, 0 }, LeftHip = { -0.2, 0, 0 } },
+	release = { RightShoulder = { 1.6, -0.4, 0 }, LeftShoulder = { -0.4, 0, 0 }, Waist = { -0.25, -0.6, 0 }, LeftHip = { 0.5, 0, 0 }, RightHip = { -0.3, 0, 0 } },
+	fish = { RightShoulder = { 0.9, 0, -0.15 }, LeftShoulder = { 0.9, 0, 0.15 }, Neck = { -0.1, 0, 0 } },
+	crouch = { RightHip = { 1.4, 0, 0 }, LeftHip = { 1.4, 0, 0 }, RightShoulder = { 1.2, 0, 0 }, LeftShoulder = { 0.6, 0, 0 }, Neck = { -0.5, 0, 0 } },
+}
+local DROP = { sit = 1.0, crouch = 1.4 } -- poses that lower the body (studs); sit = on a 1-stud seat
+
+-- ============================================================ small helpers
+local function smooth(a: number): number
+	a = math.clamp(a, 0, 1)
+	return a * a * (3 - 2 * a)
+end
+local jointCache: { [Model]: any } = {}
+local function joints(rig: Model): any
+	local j = jointCache[rig]
+	if not j then
+		j = rigJoints(rig)
+		jointCache[rig] = j
+	end
+	return j
+end
+
+-- ============================================================ ReelRec (inlined from ReelRec.lua by build.py)
+local ReelRec = (function()
+-- ReelRec  (pure Luau, no Roblox calls)  -- kit: records a part file into a timeline.
+-- Used two ways: inlined into ReelKit.client.lua by build.py (Studio filming), and run by lune
+-- (kit/export.luau) in the cloud to write shots.json / cues.json and run the code checks.
+-- The part file returns function(K); shots are keyed by WORD NUMBER (0-based) in the voice's word list
+-- ({ {w, s, e}, ... }), so a new voice take moves every cut. Each shot's function runs ONCE and records keys.
+local ReelRec = {}
+
+function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
+	local say = opt.warn or print
+	local WORDS: { any } = {}
+	local REC = { cast = {}, dress = {}, sets = {}, hideNpcs = {}, look = "gold", shots = {}, name = "part", tail = 1.2, fx = {} }
+	local K = {}
+	function K.name(n: string)
+		REC.name = n
+	end
+	function K.cast(t: { [string]: string })
+		for k, v in pairs(t) do
+			REC.cast[k] = v
+		end
+	end
+	function K.dress(t: { [string]: any })
+		for k, v in pairs(t) do
+			REC.dress[k] = v
+		end
+	end
+	function K.sets(t: { [string]: any })
+		for k, v in pairs(t) do
+			REC.sets[k] = v
+		end
+	end
+	function K.hideNpcs(t: { string })
+		REC.hideNpcs = t
+	end
+	function K.look(name: string)
+		REC.look = name
+	end
+	function K.words(list: { any })
+		WORDS = list
+	end
+	function K.fx(name: string, fn: any) -- a per-part effect, a pure function of the shot's local time
+		REC.fx[name] = fn
+	end
+	function K.tail(sec: number)
+		REC.tail = sec
+	end
+	function K.shot(id: string, w0: number, w1: number?, what: string, fn: (any) -> ())
+		table.insert(REC.shots, { id = id, w0 = w0, w1 = w1, what = what, fn = fn })
+	end
+	K.POSES = opt.poses
+	K.FACES = opt.faces
+
+	if wordsIn then
+		WORDS = wordsIn
+	end
+	partFn(K)
+	assert(#WORDS > 0, "[Reel] no words: add ModuleScript ReplicatedStorage.ReelWords or call K.words")
+
+	local function wordS(i: number): number
+		local w = WORDS[math.clamp(i + 1, 1, #WORDS)]
+		return w.s or w[2]
+	end
+	local function wordE(i: number): number
+		local w = WORDS[math.clamp(i + 1, 1, #WORDS)]
+		return w.e or w[3]
+	end
+	local SHOTS = REC.shots
+	for i, s in ipairs(SHOTS) do
+		s.i = i
+		s.t0 = (i == 1) and 0 or wordS(s.w0)
+	end
+	for i, s in ipairs(SHOTS) do
+		local nxt = SHOTS[i + 1]
+		s.t1 = nxt and nxt.t0 or (wordE(#WORDS - 1) + REC.tail)
+		s.dur = s.t1 - s.t0
+		if s.dur < 0.4 then
+			say(string.format("[Reel] check SHORT %s %.2f s (never under 0.4)", s.id, s.dur))
+		end
+	end
+
+	-- the recorder handed to each shot function
+	local function sortKeys(list: { any })
+		table.sort(list, function(a, b)
+			return a.t < b.t
+		end)
+	end
+	local function newActor(s: any, key: string, o: any): any
+		local A = {
+			key = key, pos = o.pos or { 0, 0 }, yaw = o.yaw, away = o.away == true,
+			faces = { { t = -1, v = o.face or "neutral" } }, poses = { { t = -1, v = o.pose or "rest" } },
+			moves = {}, turns = {}, looks = {}, talks = {}, jumps = {}, nods = {}, shakes = {}, holds = {},
+		}
+		function A.face(t: number, name: string)
+			table.insert(A.faces, { t = t, v = name })
+		end
+		function A.pose(t: number, name: string)
+			table.insert(A.poses, { t = t, v = name })
+		end
+		function A.act(t: number, name: string, hold: number?)
+			table.insert(A.poses, { t = t, v = name, act = hold or 0.8 })
+		end
+		function A.emote(t: number, name: string) -- stock emotes come later; until then the nearest pose
+			local map = { wave = "wave", cheer = "cheer", point = "point", shrug = "shrug", dance = "cheer" }
+			A.act(t, map[name] or "wave", 1.0)
+		end
+		local function addMove(t0: number, t1: number, to: { number }, kind: string)
+			table.insert(A.moves, { t = t0, t1 = math.max(t1, t0 + 0.01), to = to, kind = kind })
+		end
+		function A.walk(t0: number, t1: number, to: { number })
+			addMove(t0, t1, to, "walk")
+		end
+		function A.run(t0: number, t1: number, to: { number })
+			addMove(t0, t1, to, "run")
+		end
+		function A.move(t: number, to: { number }, dur: number?)
+			addMove(t, t + (dur or 0.01), to, "move")
+		end
+		function A.turn(t: number, yaw: any)
+			table.insert(A.turns, { t = t, v = yaw })
+		end
+		function A.look(t: number, yaw: number, pitch: number?)
+			table.insert(A.looks, { t = t, yaw = yaw, pitch = pitch or 0 })
+		end
+		function A.talk(t0: number, t1: number)
+			table.insert(A.talks, { t = t0, t1 = t1 })
+		end
+		function A.jump(t: number, h: number?)
+			table.insert(A.jumps, { t = t, h = h or 2 })
+		end
+		function A.nod(t: number)
+			table.insert(A.nods, { t = t })
+		end
+		function A.shakeHead(t: number)
+			table.insert(A.shakes, { t = t })
+		end
+		function A.hold(t: number, kind: string?) -- a held prop in the right hand from t (nil = empty hand)
+			table.insert(A.holds, { t = t, v = kind })
+		end
+		if o.hold then
+			table.insert(A.holds, { t = -1, v = o.hold })
+		end
+		function A.head(t: number?): any
+			return { actor = A, part = "head", t = t }
+		end
+		function A.chest(t: number?): any
+			return { actor = A, part = "chest", t = t }
+		end
+		function A.feet(t: number?): any
+			return { actor = A, part = "feet", t = t }
+		end
+		return A
+	end
+	local function newProp(s: any, kind: string, o: any): any
+		local Pr = { kind = kind, pos = o.pos or { 0, 0 }, y = o.y or 0, yaw = o.yaw or 0, scale = o.scale or 1,
+			moves = {}, turns = {}, grows = {}, shows = {}, n = #s.props + 1 }
+		Pr.visible0 = o.hidden ~= true
+		function Pr.move(t: number, to: { number }, dur: number?, y: number?)
+			table.insert(Pr.moves, { t = t, t1 = t + (dur or 0.01), to = to, y = y })
+		end
+		Pr.walk = Pr.move
+		Pr.drive = Pr.move
+		function Pr.turn(t: number, yaw: number, dur: number?)
+			table.insert(Pr.turns, { t = t, t1 = t + (dur or 0.2), v = yaw })
+		end
+		function Pr.grow(t: number, scale: number, dur: number?)
+			table.insert(Pr.grows, { t = t, t1 = t + (dur or 0.25), v = scale })
+		end
+		function Pr.show(t: number)
+			table.insert(Pr.shows, { t = t, v = true })
+		end
+		function Pr.hide(t: number)
+			table.insert(Pr.shows, { t = t, v = false })
+		end
+		return Pr
+	end
+	local function targetOf(x: any): any
+		return x
+	end
+	for _, s in ipairs(SHOTS) do
+		s.setName = "beach"
+		s.look = REC.look
+		s.actors = {}
+		s.props = {}
+		s.camMove = nil
+		s.accents = {}
+		s.sfxList = {}
+		s.cards = {}
+		s.poofs = {}
+		function s.w(i: number): number
+			return wordS(i) - s.t0
+		end
+		function s.we(i: number): number
+			return wordE(i) - s.t0
+		end
+		function s.set(name: string, look: string?)
+			s.setName = name
+			s.look = look or s.look
+		end
+		function s.add(key: string, o: any?): any
+			local A = newActor(s, key, o or {})
+			table.insert(s.actors, A)
+			if #s.actors > 5 then
+				say("[Reel] check ACTORS " .. s.id .. " has more than 5 actors")
+			end
+			return A
+		end
+		function s.prop(kind: string, o: any?): any
+			local Pr = newProp(s, kind, o or {})
+			table.insert(s.props, Pr)
+			if #s.props > 6 then
+				say("[Reel] check PROPS " .. s.id .. " has more than 6 props")
+			end
+			return Pr
+		end
+		-- one camera move per shot
+		function s.push(target: any, d0: any, d1: any, o: any?)
+			s.camMove = { kind = "push", target = targetOf(target), d0 = d0, d1 = d1 or d0, o = o or {} }
+		end
+		function s.orbit(target: any, o: any)
+			s.camMove = { kind = "orbit", target = target, o = o or {} }
+		end
+		function s.track(a: any, b: any, dist: number?, o: any?)
+			s.camMove = { kind = "track", a = a, b = b, dist = dist, o = o or {} }
+		end
+		function s.glide(p0: { number }, p1: { number }, aim0: { number }, aim1: { number }?, o: any?)
+			s.camMove = { kind = "glide", p0 = p0, p1 = p1, aim0 = aim0, aim1 = aim1 or aim0, o = o or {} }
+		end
+		function s.drone(target: any, o: any)
+			s.camMove = { kind = "drone", target = target, o = o or {} }
+		end
+		function s.crash(t: number, amount: number?)
+			table.insert(s.accents, { kind = "crash", t = t, v = amount or 0.62 })
+		end
+		function s.whip(t: number)
+			table.insert(s.accents, { kind = "whip", t = t })
+		end
+		function s.shake(amt: number, t0: number, t1: number)
+			table.insert(s.accents, { kind = "shake", t = t0, t1 = t1, v = amt })
+		end
+		function s.sfx(t: number, kind: string, params: any?, gainDb: number?)
+			table.insert(s.sfxList, { t = t, kind = kind, params = params, gain = gainDb })
+		end
+		function s.poof(t: number, pos: { number })
+			table.insert(s.poofs, { t = t, pos = pos })
+			s.sfx(t, "poof")
+		end
+		function s.fx(name: string, params: any?)
+			s.fxName = name
+			s.fxParams = params or {}
+		end
+		function s.card(t0: number, t1: number, text: string)
+			table.insert(s.cards, { t = t0, t1 = t1, text = text })
+		end
+		s.fn(s)
+		for _, A in ipairs(s.actors) do
+			for _, l in ipairs({ A.faces, A.poses, A.moves, A.turns, A.looks, A.talks, A.jumps, A.nods, A.shakes, A.holds }) do
+				sortKeys(l)
+			end
+		end
+		if not s.camMove and s.actors[1] then
+			s.camMove = { kind = "push", target = s.actors[1], d0 = "MED", d1 = "MED", o = {} }
+		end
+	end
+	-- shot grammar checks (code only, before anything is built)
+	for i = 2, #SHOTS do
+		local a, b = SHOTS[i - 1].camMove, SHOTS[i].camMove
+		if a and b and a.kind == "push" and b.kind == "push" and a.d1 == "CU" and b.d0 == "CU" and a.target and b.target and a.target.key == b.target.key then
+			say("[Reel] check CU2 " .. SHOTS[i].id .. ": two close-ups of the same person in a row")
+		end
+	end
+
+	REC.words = WORDS
+	REC.wordS = wordS
+	REC.wordE = wordE
+	return REC
+end
+
+-- the final timeline for the cloud tools: shots = [{id, s, e}], cues = [{t, kind, params, gain_db}] (seconds)
+function ReelRec.exports(REC: any): ({ any }, { any })
+	local shots, cues = {}, {}
+	local prevSet: string? = nil
+	local function place(n: string): string -- dock/dockout and beach/beachland are the same place
+		return (string.gsub(string.gsub(n, "out$", ""), "land$", ""))
+	end
+	for _, s in ipairs(REC.shots) do
+		table.insert(shots, { id = s.id, s = s.t0, e = s.t1, note = s.what })
+		if prevSet and place(s.setName) ~= place(prevSet) then
+			table.insert(cues, { t = s.t0, kind = "whoosh", params = {}, gain_db = -3, auto = true }) -- place change
+		end
+		prevSet = s.setName
+		for _, c in ipairs(s.sfxList) do
+			table.insert(cues, { t = s.t0 + c.t, kind = c.kind, params = c.params or {}, gain_db = c.gain or 0 })
+		end
+		for _, a in ipairs(s.accents) do
+			if a.kind == "crash" then
+				local near = false
+				for _, c in ipairs(s.sfxList) do
+					if math.abs(c.t - a.t) < 0.1 then
+						near = true
+					end
+				end
+				if not near then
+					table.insert(cues, { t = s.t0 + a.t, kind = "zip", params = {}, gain_db = 0, auto = true })
+				end
+			elseif a.kind == "whip" then
+				table.insert(cues, { t = s.t0 + a.t, kind = "whoosh", params = { length = 0.25 }, gain_db = 0, auto = true })
+			end
+		end
+	end
+	table.sort(cues, function(a, b)
+		return a.t < b.t
+	end)
+	for i, c in ipairs(cues) do
+		c.seed = c.seed or i -- sound.py varies each cue by its seed
+	end
+	return shots, cues
+end
+
+return ReelRec
+
+end)()
+
+-- ============================================================ load the part file + words
+local partFn = require(ReplicatedStorage:WaitForChild("ReelShots")) :: any
+local wordsMod = ReplicatedStorage:FindFirstChild("ReelWords")
+local REC = ReelRec.build(partFn, wordsMod and require(wordsMod) :: any or nil, { warn = warn, poses = POSES, faces = FACES })
+local SHOTS: { any } = REC.shots
+-- ============================================================ the Pond: sets from the game's own lake maths
+local Worlds = require(ReplicatedStorage:WaitForChild("Worlds"))
+local LakeLayout = require(ReplicatedStorage:WaitForChild("LakeLayout"))
+local Towns = require(ReplicatedStorage:WaitForChild("Towns"))
+local GameConfig = require(ReplicatedStorage:WaitForChild("GameConfig"))
+local pond = Worlds.List[1]
+local char = player.Character or player.CharacterAdded:Wait()
+local castFolder = ReplicatedStorage:WaitForChild("ReelCast", 120) :: Folder
+if not castFolder then
+	warn("[Reel] no ReelCast folder: is KitCast in ServerScriptService?")
+	return
+end
+task.wait(3) -- let the lake and town stream in
+
+for _, g in ipairs(pg:GetChildren()) do
+	hideGui(g)
+end
+pg.ChildAdded:Connect(hideGui)
+for _, d in ipairs(workspace:GetDescendants()) do
+	hideWorld(d)
+end
+workspace.DescendantAdded:Connect(hideWorld)
+for _, p in ipairs(char:GetDescendants()) do
+	if p:IsA("BasePart") or p:IsA("Decal") then
+		(p :: any).LocalTransparencyModifier = 1
+	end
+end
+local myRoot = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+if myRoot then
+	myRoot.Anchored = true
+end
+set.Parent = workspace
+
+local W = GameConfig.WaterLevel
+local DOCK = LakeLayout.dockOrigin(pond, 1) + Vector3.new(0, W, 0)
+local OUT = LakeLayout.dir(pond, 1)
+local SIDE = LakeLayout.right(pond, 1)
+local UP = Vector3.new(0, 1, 0)
+local rayP = RaycastParams.new()
+rayP.FilterType = Enum.RaycastFilterType.Exclude
+rayP.IgnoreWater = false
+local actorsByName: { [string]: Model } = {}
+local function ignoreList(): { Instance }
+	local l: { Instance } = { char, set }
+	for _, r in pairs(actorsByName) do
+		table.insert(l, r)
+	end
+	local npcs = workspace:FindFirstChild("NPCs", true)
+	if npcs then
+		table.insert(l, npcs)
+	end
+	return l
+end
+-- ground under p: (point, isWater)
+local function ground(p: Vector3): (Vector3, boolean)
+	rayP.FilterDescendantsInstances = ignoreList()
+	local r = workspace:Raycast(Vector3.new(p.X, p.Y + 40, p.Z), Vector3.new(0, -120, 0), rayP)
+	if not r then
+		return Vector3.new(p.X, W, p.Z), true
+	end
+	return r.Position, r.Material == Enum.Material.Water
+end
+local function flat(v: Vector3): Vector3
+	local f = Vector3.new(v.X, 0, v.Z)
+	return f.Magnitude > 1e-4 and f.Unit or Vector3.new(0, 0, -1)
+end
+-- the dock's far end: walk out along the lane while there are planks under us
+local dockEnd = DOCK
+for i = 2, 60 do
+	local g, wet = ground(DOCK + OUT * (i * 2) + UP * 3)
+	if wet or g.Y < W + 0.3 then
+		break
+	end
+	dockEnd = g
+end
+local function findBeach(): Vector3
+	for _, dist in ipairs({ 22, 28, 34, 16, 42 }) do
+		for _, sg in ipairs({ -1, 1 }) do
+			for along = 16, -30, -2 do
+				local g, wet = ground(DOCK + SIDE * sg * dist + OUT * along)
+				if not wet and g.Y > W + 0.2 then
+					return g - OUT * 2
+				end
+			end
+		end
+	end
+	return (ground(DOCK - OUT * 10 + SIDE * 24))
+end
+local BEACH = findBeach()
+local PLAZA = (ground(Towns.plazaPoint(pond)))
+local toDock = flat(DOCK - PLAZA)
+local SETS: { [string]: CFrame } = {
+	-- each set: origin on the ground, LookVector = the way the actors face by default (toward the camera)
+	dock = CFrame.lookAt(dockEnd - OUT * 3, dockEnd - OUT * 4), -- on the planks, backs to the lake
+	dockout = CFrame.lookAt(dockEnd - OUT * 3, dockEnd - OUT * 2), -- on the planks, facing the lake
+	beach = CFrame.lookAt(BEACH, BEACH - OUT), -- backs to the lake
+	beachland = CFrame.lookAt(BEACH, BEACH + OUT), -- facing the lake (town behind)
+	plaza = CFrame.lookAt(PLAZA, PLAZA + toDock),
+	street = CFrame.lookAt(PLAZA:Lerp(DOCK, 0.55), PLAZA:Lerp(DOCK, 0.55) + flat(SIDE)),
+	underdock = CFrame.lookAt(DOCK + OUT * 3 + SIDE * 3, DOCK + OUT * 3), -- beside the dock, facing it
+}
+for k, v in pairs(REC.sets) do -- a part may add sets as offsets from these: { from = "beach", x, z, yaw }
+	local base = SETS[v.from]
+	if base then
+		local p = base * CFrame.new(v.x or 0, 0, -(v.z or 0))
+		SETS[k] = CFrame.new((ground(p.Position))) * (base - base.Position) * CFrame.Angles(0, math.rad(v.yaw or 0), 0)
+	end
+end
+log("sets", "dockEnd", dockEnd, "beach", BEACH, "plaza", PLAZA)
+
+-- ============================================================ look (light presets) + post effects
+local cc = Instance.new("ColorCorrectionEffect")
+cc.Name = "ReelCC"
+cc.Parent = Lighting
+local bloom = Instance.new("BloomEffect")
+bloom.Name = "ReelBloom"
+bloom.Parent = Lighting
+local dof = Instance.new("DepthOfFieldEffect")
+dof.Name = "ReelDof"
+dof.Parent = Lighting
+for _, e in ipairs({ cc, bloom, dof }) do
+	ours[e] = true
+end
+local LOOKS = {
+	day = { clock = 15.6, bright = 3.0, amb = Color3.fromRGB(150, 140, 130), sat = 0.18, con = 0.1, tint = Color3.fromRGB(255, 240, 222), expo = 0.15, dens = 0.22, haze = 0.8, atmoC = Color3.fromRGB(210, 220, 240) },
+	gold = { clock = 17.3, bright = 2.8, amb = Color3.fromRGB(160, 130, 115), sat = 0.2, con = 0.12, tint = Color3.fromRGB(255, 226, 196), expo = 0.2, dens = 0.28, haze = 1.4, atmoC = Color3.fromRGB(255, 210, 170) },
+	night = { clock = 0.3, bright = 1.4, amb = Color3.fromRGB(80, 95, 140), sat = 0.12, con = 0.14, tint = Color3.fromRGB(205, 215, 255), expo = 1.4, dens = 0.32, haze = 1, atmoC = Color3.fromRGB(40, 50, 80) },
+	morning = { clock = 7.6, bright = 2.6, amb = Color3.fromRGB(140, 150, 170), sat = 0.1, con = 0.08, tint = Color3.fromRGB(238, 244, 255), expo = 0.2, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(220, 230, 245) },
+	flash = { clock = 15.4, bright = 3.0, amb = Color3.fromRGB(160, 145, 130), sat = -0.15, con = 0.18, tint = Color3.fromRGB(255, 222, 180), expo = 0.2, dens = 0.25, haze = 1.2, atmoC = Color3.fromRGB(235, 220, 200) },
+}
+local curLook = ""
+local function applyLook(name: string)
+	if name == curLook then
+		return
+	end
+	curLook = name
+	local L = LOOKS[name] or LOOKS.day
+	Lighting.ClockTime = L.clock
+	Lighting.Brightness = L.bright
+	Lighting.OutdoorAmbient = L.amb
+	Lighting.Ambient = L.amb:Lerp(Color3.new(0, 0, 0), 0.5)
+	Lighting.ExposureCompensation = L.expo
+	for _, root in ipairs({ Lighting, cam } :: { Instance }) do
+		for _, e in ipairs(root:GetDescendants()) do
+			if e:IsA("PostEffect") and not ours[e] then
+				e.Enabled = false -- stray blur / depth of field makes the characters soft
+			end
+		end
+	end
+	cc.Saturation = L.sat
+	cc.Contrast = L.con
+	cc.TintColor = L.tint
+	bloom.Intensity = name == "night" and 0.9 or 0.45
+	bloom.Size = 26
+	bloom.Threshold = name == "night" and 1.3 or 1.7
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmo then
+		atmo.Density = L.dens
+		atmo.Haze = L.haze
+		atmo.Color = L.atmoC
+	end
+end
+
+-- ============================================================ props (built here, local, CanQuery off)
+local function part(props: { [string]: any }): BasePart
+	local p = Instance.new(props.Class or "Part") :: any
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in pairs(props) do
+		if k ~= "Class" and k ~= "Parent" then
+			p[k] = v
+		end
+	end
+	p.Parent = props.Parent or set
+	return p
+end
+local function signGui(p: BasePart, text: string, color: Color3?, size: number?)
+	local g = Instance.new("SurfaceGui")
+	g.Face = Enum.NormalId.Front
+	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	g.PixelsPerStud = 80
+	g.LightInfluence = 1
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Size = UDim2.fromScale(1, 1)
+	l.Text = text
+	l.TextScaled = size == nil
+	l.TextSize = size or 40
+	l.Font = Enum.Font.FredokaOne
+	l.TextColor3 = color or Color3.fromRGB(40, 30, 25)
+	l.TextWrapped = true
+	l.Parent = g
+	g.Parent = p
+end
+local PROPS: { [string]: Model } = {}
+local function propModel(kind: string): Model
+	local m = Instance.new("Model")
+	m.Name = "ReelProp_" .. kind
+	local main: BasePart
+	if kind == "stone" then
+		main = part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.16, 0.85, 0.85), Color = Color3.fromRGB(105, 112, 118), Material = Enum.Material.Slate, Parent = m })
+	elseif kind == "rod" then
+		main = part({ Size = Vector3.new(0.12, 0.12, 6), Color = Color3.fromRGB(110, 75, 45), Material = Enum.Material.Wood, Parent = m })
+	elseif kind == "bottle" then
+		main = part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.3, 0.55, 0.55), Color = Color3.fromRGB(120, 200, 170), Material = Enum.Material.Glass, Transparency = 0.25, Parent = m })
+		part({ Size = Vector3.new(0.2, 0.25, 0.25), CFrame = CFrame.new(0.75, 0, 0), Color = Color3.fromRGB(160, 120, 80), Parent = m })
+	elseif kind == "phone" then
+		main = part({ Size = Vector3.new(0.5, 0.9, 0.08), Color = Color3.fromRGB(25, 25, 30), Material = Enum.Material.SmoothPlastic, Parent = m })
+	elseif kind == "letter" then
+		main = part({ Size = Vector3.new(1.4, 1.8, 0.05), Color = Color3.fromRGB(245, 235, 210), Material = Enum.Material.SmoothPlastic, Parent = m })
+		signGui(main, "Keep throwing.\n\n- W.M.", Color3.fromRGB(30, 40, 90))
+	else -- unknown: a small box so the shot still frames
+		main = part({ Size = Vector3.new(0.8, 0.8, 0.8), Color = Color3.fromRGB(200, 60, 60), Parent = m })
+	end
+	m.PrimaryPart = main
+	m.Parent = set
+	return m
+end
+local function _prop(kind: string): Model -- a shared prop by kind (kept for part fx hooks)
+	local m = PROPS[kind]
+	if not m then
+		m = propModel(kind)
+		PROPS[kind] = m
+	end
+	return m
+end
+local FAR = CFrame.new(0, 5000, 0)
+-- fixed set dressing from the part file: { kind = "sign"/"pebbles"/"trophies"/"text", set, x, z, yaw, text }
+local DRESS: { [string]: BasePart } = {}
+for name, d in pairs(REC.dress) do
+	local base = SETS[d.set] or SETS.beach
+	local at = base * CFrame.new(d.x or 0, 0, -(d.z or 0)) * CFrame.Angles(0, math.rad(d.yaw or 0), 0)
+	local g = ground(at.Position)
+	at = CFrame.new(g) * (at - at.Position)
+	if d.kind == "sign" then
+		part({ Size = Vector3.new(0.35, 5, 0.35), CFrame = at * CFrame.new(0, 2.5, 0), Color = Color3.fromRGB(95, 70, 45), Material = Enum.Material.Wood })
+		local board = part({ Size = Vector3.new(4.2, 2.2, 0.2), CFrame = at * CFrame.new(0, 4.4, -0.25), Color = Color3.fromRGB(235, 225, 200), Material = Enum.Material.Wood })
+		signGui(board, d.text or "NO SKIPPING", Color3.fromRGB(190, 30, 30))
+		DRESS[name] = board
+	elseif d.kind == "pebbles" then
+		local first: BasePart? = nil
+		for i = 1, 40 do
+			local a = i * 2.4
+			local r = 0.4 + (i % 7) * 0.32
+			local s = 0.45 + (i % 3) * 0.18
+			local p = part({ Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(s, s, s), CFrame = at * CFrame.new(math.cos(a) * r, s * 0.35 + (i > 25 and 0.3 or 0), math.sin(a) * r), Color = Color3.fromRGB(150 + (i % 4) * 12, 148 + (i % 4) * 10, 140 + (i % 4) * 8), Material = Enum.Material.Slate })
+			first = first or p
+		end
+		DRESS[name] = first :: BasePart
+	elseif d.kind == "trophies" then
+		local table_ = part({ Size = Vector3.new(5, 0.3, 2.4), CFrame = at * CFrame.new(0, 2.6, 0), Color = Color3.fromRGB(110, 80, 55), Material = Enum.Material.Wood })
+		for _, x in ipairs({ -1.6, 0, 1.6 }) do
+			part({ Size = Vector3.new(0.35, 2.5, 0.35), CFrame = at * CFrame.new(x * 1.3, 1.25, 0), Color = Color3.fromRGB(90, 65, 45), Material = Enum.Material.Wood })
+			part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 0.8, 0.8), CFrame = at * CFrame.new(x, 3.35, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(230, 180, 60), Material = Enum.Material.Metal, Reflectance = 0.2 })
+		end
+		for i = 0, 12 do -- the chain across the cups
+			part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, 0.35, 0.35), CFrame = at * CFrame.new(-2.4 + i * 0.4, 3.5 + math.sin(i / 12 * math.pi) * -0.25, -0.45) * CFrame.Angles(0, (i % 2) * math.rad(90), 0), Color = Color3.fromRGB(120, 120, 125), Material = Enum.Material.Metal })
+		end
+		DRESS[name] = table_
+	end
+end
+
+-- ============================================================ cast
+local CAST: { [string]: any } = {}
+for key, castName in pairs(REC.cast) do
+	local src = castFolder:FindFirstChild(castName)
+	if src then
+		local r = src:Clone()
+		r.Name = "Reel_" .. key
+		local hum = r:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			local animate = r:FindFirstChild("Animate")
+			if animate then
+				animate:Destroy()
+			end
+		end
+		for _, p in ipairs(r:GetDescendants()) do
+			if p:IsA("BasePart") then
+				p.CanCollide = false
+				p.CanQuery = true -- the gates find bodies by query
+				p.CanTouch = false
+			end
+		end
+		local hrp = r:FindFirstChild("HumanoidRootPart") :: BasePart
+		hrp.Anchored = true
+		r.Parent = set
+		r:PivotTo(FAR)
+		-- how far the HumanoidRootPart sits above the soles, measured once at rest
+		local low = math.huge
+		for _, p in ipairs(r:GetChildren()) do
+			if p:IsA("BasePart") and string.find(p.Name, "Leg") then
+				low = math.min(low, p.Position.Y - p.Size.Y / 2)
+			end
+		end
+		CAST[key] = { rig = r, hrp = hrp, lift = (low < math.huge) and (hrp.Position.Y - low) or 3 }
+		actorsByName[key] = r
+	else
+		warn("[Reel] cast missing in ReelCast: " .. key .. " -> " .. tostring(castName))
+	end
+end
+-- the game's own people with the same names (Gus, the Mayor...) step out of the picture while we film
+local DOUBLES = REC.hideNpcs
+local function hideDoubles()
+	local npcs = workspace:FindFirstChild("NPCs", true)
+	if not npcs then
+		return
+	end
+	for _, m in ipairs(npcs:GetChildren()) do
+		if table.find(DOUBLES, m.Name) and m:IsA("Model") then
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("BasePart") or d:IsA("Decal") then
+					(d :: any).LocalTransparencyModifier = 1
+				end
+			end
+		end
+	end
+end
+hideDoubles()
+
+
+-- ============================================================ lens line check
+local lensP = RaycastParams.new()
+lensP.FilterType = Enum.RaycastFilterType.Exclude
+lensP.IgnoreWater = true
+-- is the lens's line to the subject clear (walls, houses, hills; leaves and glass don't count)?
+local function clearLine(from: Vector3, to: Vector3, allow: { Instance }): boolean
+	local ex = ignoreList()
+	for _, x in ipairs(allow) do
+		table.insert(ex, x)
+	end
+	lensP.FilterDescendantsInstances = ex
+	local r = workspace:Raycast(to, from - to, lensP)
+	if not r then
+		return true
+	end
+	local h = r.Instance
+	if h:IsA("Terrain") then
+		return false
+	end
+	if h.Transparency > 0.5 or h.LocalTransparencyModifier > 0.5 or h.Material == Enum.Material.Glass then
+		return true
+	end
+	return h.Material == Enum.Material.Grass or h.Material == Enum.Material.LeafyGrass
+end
+
+-- ============================================================ evaluating the recorded keys at a shot's local time
+local DIST = { CU = 3.3, MCU = 4.6, MED = 6.5, FULL = 9, WIDE = 14 }
+local function distOf(d: any): number
+	if type(d) == "number" then
+		return d
+	end
+	return DIST[d] or 6.5
+end
+local function lerpN(a: number, b: number, k: number): number
+	return a + (b - a) * k
+end
+local function lastKey(list: { any }, lt: number): (any, any)
+	local cur, prev = nil, nil
+	for _, k in ipairs(list) do
+		if k.t <= lt then
+			prev = cur
+			cur = k
+		else
+			break
+		end
+	end
+	return cur, prev
+end
+-- position (set x, z), moving?, move kind, travel direction (set x, z)
+local function actorXZ(A: any, lt: number): ({ number }, boolean, string?, { number }?)
+	local p = A.pos
+	for _, m in ipairs(A.moves) do
+		if lt >= m.t1 then
+			p = m.to
+		elseif lt > m.t then
+			local k = (lt - m.t) / (m.t1 - m.t)
+			local from = p
+			return { lerpN(from[1], m.to[1], k), lerpN(from[2], m.to[2], k) }, m.kind ~= "move", m.kind, { m.to[1] - from[1], m.to[2] - from[2] }
+		else
+			break
+		end
+	end
+	return p, false, nil, nil
+end
+local function setCF(s: any): CFrame
+	return SETS[s.setName] or SETS.beach
+end
+local function xzWorld(s: any, xz: { number }): Vector3
+	return (setCF(s) * CFrame.new(xz[1], 0, -xz[2])).Position
+end
+local function yawToDir(s: any, yaw: any, A: any?): Vector3
+	local base = setCF(s)
+	if type(yaw) == "string" then
+		if yaw == "back" then
+			return -base.LookVector
+		elseif yaw == "left" then
+			return -base.RightVector
+		elseif yaw == "right" then
+			return base.RightVector
+		end
+		for _, B in ipairs(s.actors) do -- another actor's key: face them (at their start spot)
+			if B.key == yaw and B ~= A and A then
+				return flat(xzWorld(s, B.pos) - xzWorld(s, A.pos))
+			end
+		end
+		return base.LookVector
+	elseif type(yaw) == "number" then
+		return CFrame.Angles(0, math.rad(yaw), 0) * base.LookVector
+	end
+	return base.LookVector
+end
+local groundCache: { [string]: { any } } = {}
+local function groundAt(s: any, A: any, w: Vector3, moving: boolean): Vector3
+	local key = s.id .. "/" .. A.key
+	if not moving then
+		local c = groundCache[key]
+		if c and (c[1] - w).Magnitude < 0.01 then
+			return c[2]
+		end
+	end
+	local g, wet = ground(w)
+	if wet then -- never stand in the lake: walk back toward the set's middle until dry
+		local base = setCF(s).Position
+		for k = 1, 12 do
+			local g2, wet2 = ground(w:Lerp(base, k / 12))
+			if not wet2 then
+				g = g2
+				if not moving then
+					log("gate FEET", s.id, A.key, "was in water, moved", string.format("%.1f", (g2 - w).Magnitude))
+				end
+				break
+			end
+		end
+	end
+	if not moving then
+		groundCache[key] = { w, g }
+	end
+	return g
+end
+local function curPose(A: any, lt: number): (string, string, number, number?)
+	-- returns pose, previous pose, time it started, act hold
+	local cur, prev, since = A.poses[1].v, A.poses[1].v, -1
+	local base = cur
+	for _, k in ipairs(A.poses) do
+		if k.t > lt then
+			break
+		end
+		if k.act then
+			if lt < k.t + k.act then
+				prev, cur, since = cur, k.v, k.t
+			else
+				prev, cur, since = k.v, base, k.t + k.act
+			end
+		elseif k.t >= 0 then
+			prev, cur, since = cur, k.v, k.t
+			base = k.v
+		end
+	end
+	return cur, prev, since
+end
+-- actor's world frame (feet on the ground) at local time lt
+local function actorCF(s: any, A: any, lt: number): (CFrame, boolean, string?)
+	local xz, moving, kind, dir = actorXZ(A, lt)
+	local w = xzWorld(s, xz)
+	local g = groundAt(s, A, w, moving)
+	local look = yawToDir(s, A.yaw, A)
+	local tk, tp = lastKey(A.turns, lt)
+	if moving and dir and (not tk or tk.t < (A.moves[1] and A.moves[1].t or 0)) then
+		local base = setCF(s)
+		look = flat(base.RightVector * dir[1] + base.LookVector * dir[2])
+	elseif tk then
+		local a0 = tp and yawToDir(s, tp.v, A) or yawToDir(s, A.yaw, A)
+		local a1 = yawToDir(s, tk.v, A)
+		local k = smooth((lt - tk.t) / 0.2)
+		look = flat(a0:Lerp(a1, k))
+	end
+	return CFrame.lookAt(g, g + look), moving, kind
+end
+local HEAD_UP = 1.5 -- R6 head centre above the HumanoidRootPart
+local function actorPoint(s: any, A: any, part: string, lt: number): Vector3
+	local cf = actorCF(s, A, lt)
+	local c = CAST[A.key]
+	local pose = curPose(A, lt)
+	local head = cf.Position + UP * ((c and c.lift or 3) + HEAD_UP - (DROP[pose] or 0))
+	if part == "chest" then
+		return head - UP * 1.4
+	elseif part == "feet" then
+		return cf.Position
+	end
+	return head
+end
+
+-- ============================================================ camera
+local function resolveTarget(s: any, x: any, lt: number, dist: number): (Vector3, Vector3)
+	-- returns aim point and the "front" direction the camera is placed from
+	if type(x) == "table" and x.faces then -- an actor
+		local part = dist <= 4.2 and "head" or "chest"
+		local cf = actorCF(s, x, 0)
+		return actorPoint(s, x, part, lt) - (part == "head" and UP * 0.1 or Vector3.zero), cf.LookVector
+	elseif type(x) == "table" and x.actor then -- a.head(t) / chest / feet
+		local cf = actorCF(s, x.actor, 0)
+		return actorPoint(s, x.actor, x.part, x.t or lt), cf.LookVector
+	elseif type(x) == "table" and x.kind and x.moves then -- a prop
+		local m = s._propModels and s._propModels[x.n]
+		local p = m and m.PrimaryPart and m.PrimaryPart.Position or xzWorld(s, x.pos)
+		return p, setCF(s).LookVector
+	elseif type(x) == "string" and DRESS[x] then
+		return DRESS[x].Position, setCF(s).LookVector
+	elseif type(x) == "table" and type(x[1]) == "number" then -- {x, y, z} in the set frame
+		local b = setCF(s)
+		return (b * CFrame.new(x[1], x[2] or 0, -(x[3] or 0))).Position, b.LookVector
+	end
+	return setCF(s).Position + UP * 4, setCF(s).LookVector
+end
+local function heightFor(d: number): number
+	if d <= 4.2 then
+		return 0.05
+	elseif d <= 8 then
+		return 0.45
+	end
+	return 3 + (d - 8) * 0.35 -- wide = the player camera: high, looking down at the place
+end
+local function fovFor(d: number): number
+	return d <= 4.2 and 45 or (d <= 8 and 55 or 64)
+end
+local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, number)
+	local c = s.camMove
+	local u = smooth(lt / math.max(s.dur, 0.01))
+	if not c then
+		local b = setCF(s)
+		return b.Position + b.LookVector * 10 + UP * 5, b.Position + UP * 2, 60
+	end
+	local o = c.o or {}
+	local side = o.side or 1
+	if c.kind == "push" then
+		local d = lerpN(distOf(c.d0), distOf(c.d1), u)
+		local aim, front = resolveTarget(s, c.target, lt, d)
+		local yaw = math.rad((o.yaw or 25) * side + yawFix)
+		local dir = CFrame.Angles(0, yaw, 0) * front
+		return aim + dir * d + UP * (o.h or heightFor(d)), aim, o.fov or fovFor(d)
+	elseif c.kind == "orbit" then
+		local d = o.dist or 6.5
+		local aim, front = resolveTarget(s, c.target, lt, d)
+		local yaw = math.rad(lerpN(o.yaw0 or -30, o.yaw1 or 30, u) + yawFix)
+		return aim + (CFrame.Angles(0, yaw, 0) * front) * d + UP * (o.h or heightFor(d)), aim, o.fov or fovFor(d)
+	elseif c.kind == "drone" then
+		local d = o.dist or 16
+		local aim, front = resolveTarget(s, c.target, lt, d)
+		local yaw = math.rad(lerpN(o.yaw0 or -20, o.yaw1 or 20, u) + yawFix)
+		return aim + (CFrame.Angles(0, yaw, 0) * front) * d + UP * (o.height or 9), aim, o.fov or 62
+	elseif c.kind == "track" then
+		local a = actorPoint(s, c.a, "head", lt)
+		local b = actorPoint(s, c.b, "head", lt)
+		local mid = (a + b) / 2 - UP * 0.9
+		local ab = flat(b - a)
+		local perp = Vector3.new(-ab.Z, 0, ab.X) * side
+		perp = CFrame.Angles(0, math.rad(yawFix), 0) * perp
+		local d = c.dist or math.max(6, (a - b).Magnitude * 1.8 + 3)
+		return mid + perp * d + UP * (o.h or heightFor(d)), mid, o.fov or fovFor(d)
+	elseif c.kind == "glide" then
+		local b = setCF(s)
+		local function at(t3: { number }): Vector3
+			return (b * CFrame.new(t3[1], t3[2] or 0, -(t3[3] or 0))).Position
+		end
+		return at(c.p0):Lerp(at(c.p1), u), at(c.aim0):Lerp(at(c.aim1), u), o.fov or 60
+	end
+	return setCF(s).Position + UP * 6, setCF(s).Position, 60
+end
+local function camAt(s: any, lt: number): (CFrame, number, number)
+	local pos, aim, fov = camRaw(s, lt, s._yawFix or 0)
+	local roll = (s.camMove and s.camMove.o and s.camMove.o.roll) or 0
+	for _, a in ipairs(s.accents) do
+		if a.kind == "crash" and lt >= a.t then
+			fov *= lerpN(1, a.v, smooth((lt - a.t) / 0.1))
+		elseif a.kind == "whip" and math.abs(lt - a.t) < 0.14 then
+			local k = (lt - a.t) / 0.14 -- -1..1: swing through
+			local off = flat(aim - pos):Cross(UP) * (k * 6)
+			aim += off
+		elseif a.kind == "shake" and lt >= a.t and lt <= a.t1 then
+			local n = a.v
+			pos += Vector3.new(math.sin(lt * 37.1) * n, math.sin(lt * 41.7 + 1) * n * 0.6, math.cos(lt * 33.3) * n)
+		end
+	end
+	return CFrame.lookAt(pos, aim) * CFrame.Angles(0, 0, math.rad(roll)), fov, (aim - pos).Magnitude
+end
+
+-- ============================================================ applying a frame
+local curShot = 0
+local function propKind(Pr: any): Model
+	local m = propModel(Pr.kind)
+	return m
+end
+local function setupShot(s: any)
+	for _, c in pairs(CAST) do
+		c.hrp.CFrame = FAR -- everyone not in this shot is parked out of sight
+	end
+	for _, m in pairs(PROPS) do
+		m:PivotTo(FAR)
+	end
+	for _, prev in ipairs(SHOTS) do
+		if prev._propModels and prev ~= s then
+			for _, m in pairs(prev._propModels) do
+				m:PivotTo(FAR)
+			end
+		end
+		if prev._poofParts and prev ~= s then
+			for _, p in ipairs(prev._poofParts) do
+				p.Transparency = 1
+			end
+		end
+	end
+	if not s._propModels then
+		s._propModels = {}
+		for _, Pr in ipairs(s.props) do
+			s._propModels[Pr.n] = propKind(Pr)
+		end
+	end
+	applyLook(s.look or REC.look)
+end
+local cardGui = Instance.new("ScreenGui")
+cardGui.Name = "ReelCard"
+cardGui.IgnoreGuiInset = true
+cardGui.DisplayOrder = 50
+local cardLabel = Instance.new("TextLabel")
+cardLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+cardLabel.Position = UDim2.fromScale(0.5, 0.42)
+cardLabel.Size = UDim2.fromScale(0.85, 0.2)
+cardLabel.BackgroundTransparency = 1
+cardLabel.Font = Enum.Font.FredokaOne
+cardLabel.TextScaled = true
+cardLabel.TextColor3 = Color3.new(1, 1, 1)
+cardLabel.TextStrokeTransparency = 0
+cardLabel.Visible = false
+cardLabel.Parent = cardGui
+cardGui.Parent = pg
+
+local function applyActor(s: any, A: any, lt: number)
+	local c = CAST[A.key]
+	if not c then
+		return
+	end
+	local cf, moving, kind = actorCF(s, A, lt)
+	local pose, prev, since = curPose(A, lt)
+	local jumpY = 0
+	for _, j in ipairs(A.jumps) do
+		local u = (lt - j.t) / 0.45
+		if u >= 0 and u <= 1 then
+			jumpY = j.h * 4 * u * (1 - u)
+		end
+	end
+	c.hrp.CFrame = cf + Vector3.new(0, c.lift - (DROP[pose] or 0) + jumpY, 0)
+	-- joints
+	local hum = c.rig:FindFirstChildOfClass("Humanoid")
+	local an = hum and hum:FindFirstChildOfClass("Animator")
+	if an then
+		for _, tr in ipairs(an:GetPlayingAnimationTracks()) do
+			tr:Stop(0)
+		end
+	end
+	local pa, pb = P[prev] or P.rest, P[pose] or P.rest
+	local k = smooth((lt - since) / 0.18)
+	local amp = moving and (kind == "run" and 1.0 or 0.45) or 0
+	local ph = lt * (kind == "run" and 11 or 6.5)
+	local lk, lp = lastKey(A.looks, lt)
+	local lookYaw, lookPitch = 0, 0
+	if lk then
+		local kk = smooth((lt - lk.t) / 0.2)
+		lookYaw = lerpN(lp and lp.yaw or 0, lk.yaw, kk)
+		lookPitch = lerpN(lp and lp.pitch or 0, lk.pitch, kk)
+	end
+	for name, j in pairs(joints(c.rig)) do
+		local va = pa[name] or { 0, 0, 0 }
+		local vb = pb[name] or { 0, 0, 0 }
+		local x = lerpN(va[1], vb[1], k)
+		local y = lerpN(va[2], vb[2], k)
+		local z = lerpN(va[3], vb[3], k)
+		if amp > 0 then
+			if name == "RightHip" then
+				x += math.sin(ph) * amp
+			elseif name == "LeftHip" then
+				x -= math.sin(ph) * amp
+			elseif name == "RightShoulder" and not pb.RightShoulder then
+				x -= math.sin(ph) * amp * 0.8
+			elseif name == "LeftShoulder" and not pb.LeftShoulder then
+				x += math.sin(ph) * amp * 0.8
+			elseif name == "Waist" and kind == "run" then
+				x -= 0.25
+			end
+		elseif name == "Waist" then
+			x += math.sin(lt * 2.1 + #A.key) * 0.02 -- breathing
+		end
+		if name == "RightShoulder" and pose == "wave" then
+			z += math.sin(lt * 9) * 0.35
+		end
+		if name == "Neck" then
+			y += math.rad(lookYaw)
+			x += math.rad(lookPitch)
+			for _, n in ipairs(A.nods) do
+				local u = (lt - n.t) / 0.35
+				if u >= 0 and u <= 1 then
+					x -= math.sin(math.pi * u) * 0.35
+				end
+			end
+			for _, n in ipairs(A.shakes) do
+				local u = (lt - n.t) / 0.5
+				if u >= 0 and u <= 1 then
+					y += math.sin(u * math.pi * 4) * 0.35
+				end
+			end
+		end
+		setJoint(j, x, y, z)
+	end
+	-- face (+ talking mouth, automatic blink)
+	local fk = lastKey(A.faces, lt)
+	local e = fk and fk.v or "neutral"
+	local open = false
+	local talking = false
+	for _, tw in ipairs(A.talks) do
+		if lt >= tw.t and lt <= tw.t1 then
+			talking = true
+			open = math.floor((lt - tw.t) / 0.12) % 2 == 0
+		end
+	end
+	if not talking then
+		local bp = (lt + s.t0 + #A.key * 0.77) % 3.3
+		if bp < 0.12 and (e == "neutral" or e == "determined" or e == "worried" or e == "sad" or e == "angry" or e == "bored" or e == "suspicious" or e == "confused") then
+			e = "blink"
+		end
+	end
+	FACE.set(c.rig, e, open)
+	-- held prop
+	local hk = lastKey(A.holds, lt)
+	local held = PROPS["held_" .. A.key]
+	if hk and hk.v then
+		if not held or held.Name ~= "ReelProp_" .. hk.v then
+			if held then
+				held:Destroy()
+			end
+			held = propModel(hk.v)
+			PROPS["held_" .. A.key] = held
+		end
+		local arm = c.rig:FindFirstChild("Right Arm") :: BasePart?
+		if arm then
+			local grip = arm.CFrame * CFrame.new(0, -1.05, -0.15)
+			if hk.v == "rod" then
+				grip = grip * CFrame.Angles(math.rad(-35), 0, 0) * CFrame.new(0, 0, -2.6)
+			elseif hk.v == "letter" or hk.v == "bottle" or hk.v == "phone" then
+				grip = grip * CFrame.new(0, 0, -0.5) * CFrame.Angles(0, math.rad(180), 0)
+			end
+			held:PivotTo(grip)
+		end
+	elseif held then
+		held:PivotTo(FAR)
+	end
+end
+local function applyProp(s: any, Pr: any, lt: number)
+	local m = s._propModels[Pr.n]
+	if not m then
+		return
+	end
+	local vis = Pr.visible0
+	for _, sh in ipairs(Pr.shows) do
+		if sh.t <= lt then
+			vis = sh.v
+		end
+	end
+	if not vis then
+		m:PivotTo(FAR)
+		return
+	end
+	local xz, y = Pr.pos, Pr.y
+	for _, mv in ipairs(Pr.moves) do
+		if lt >= mv.t1 then
+			xz, y = mv.to, mv.y or y
+		elseif lt > mv.t then
+			local k = smooth((lt - mv.t) / (mv.t1 - mv.t))
+			xz = { lerpN(xz[1], mv.to[1], k), lerpN(xz[2], mv.to[2], k) }
+			y = lerpN(y, mv.y or y, k)
+			break
+		end
+	end
+	local yaw = Pr.yaw
+	for _, tn in ipairs(Pr.turns) do
+		if lt >= tn.t1 then
+			yaw = tn.v
+		elseif lt > tn.t then
+			yaw = lerpN(yaw, tn.v, smooth((lt - tn.t) / (tn.t1 - tn.t)))
+		end
+	end
+	local sc = Pr.scale
+	for _, g in ipairs(Pr.grows) do
+		if lt >= g.t1 then
+			sc = g.v
+		elseif lt > g.t then
+			sc = lerpN(sc, g.v, smooth((lt - g.t) / (g.t1 - g.t)))
+		end
+	end
+	if math.abs(m:GetScale() - sc) > 0.001 then
+		m:ScaleTo(math.max(sc, 0.01))
+	end
+	local g = ground(xzWorld(s, xz))
+	m:PivotTo(CFrame.new(g + UP * (y + 0.3)) * (setCF(s) - setCF(s).Position) * CFrame.Angles(0, math.rad(yaw), 0))
+end
+local function applyPoofs(s: any, lt: number)
+	if #s.poofs == 0 then
+		return
+	end
+	if not s._poofParts then
+		s._poofParts = {}
+		for _ = 1, #s.poofs * 6 do
+			table.insert(s._poofParts, part({ Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(1, 1, 1), Color = Color3.new(1, 1, 1), Material = Enum.Material.SmoothPlastic, Transparency = 1, CastShadow = false }))
+		end
+	end
+	for i, pf in ipairs(s.poofs) do
+		local u = (lt - pf.t) / 0.45
+		local at = ground(xzWorld(s, pf.pos)) + UP * 2
+		for j = 1, 6 do
+			local p = s._poofParts[(i - 1) * 6 + j]
+			if u >= 0 and u <= 1 then
+				local a = j / 6 * math.pi * 2
+				local r = 0.4 + u * 2.2
+				p.Size = Vector3.one * (1.2 + u * 1.4)
+				p.CFrame = CFrame.new(at + Vector3.new(math.cos(a) * r, math.sin(j * 1.7) * r * 0.5, math.sin(a) * r))
+				p.Transparency = 0.1 + u * 0.9
+			else
+				p.Transparency = 1
+			end
+		end
+	end
+end
+local function shotAt(t: number): number
+	for i, s in ipairs(SHOTS) do
+		if t < s.t1 then
+			return i
+		end
+	end
+	return #SHOTS
+end
+local function frame(t: number)
+	local idx = shotAt(t)
+	local s = SHOTS[idx]
+	if idx ~= curShot then
+		curShot = idx
+		setupShot(s)
+		log("shot", s.id, string.format("%.2f", s.t0))
+	end
+	local lt = math.max(0, t - s.t0)
+	for _, A in ipairs(s.actors) do
+		applyActor(s, A, lt)
+	end
+	for _, Pr in ipairs(s.props) do
+		applyProp(s, Pr, lt)
+	end
+	applyPoofs(s, lt)
+	local env = { set = setCF(s), sets = SETS, cast = CAST, part = part, setFolder = set, ground = ground, OUT = OUT, W = W, look = curLook }
+	local fxFn = s.fxName and REC.fx[s.fxName] or REC.fx.none
+	if fxFn then
+		fxFn(s, lt, s.fxParams or {}, env)
+	end
+	local card = nil
+	for _, cd in ipairs(s.cards) do
+		if lt >= cd.t and lt <= cd.t1 then
+			card = cd.text
+		end
+	end
+	cardLabel.Visible = card ~= nil
+	cardLabel.Text = card or ""
+	local cf, fov, focus = camAt(s, lt)
+	cam.CameraType = Enum.CameraType.Scriptable
+	cam.FieldOfView = fov
+	cam.CFrame = cf
+	-- background blur on close shots only, focused on the subject
+	dof.Enabled = focus < 5
+	dof.FocusDistance = focus
+	dof.InFocusRadius = 3.5
+	dof.FarIntensity = 0.35
+	dof.NearIntensity = 0
+end
+
+-- ============================================================ code checks before filming
+local lensO = OverlapParams.new()
+lensO.FilterType = Enum.RaycastFilterType.Exclude
+local function lensBad(s: any, lt: number, yawFix: number): string?
+	local pos, aim = camRaw(s, lt, yawFix)
+	local g = ground(pos)
+	if pos.Y < g.Y + 1.2 then
+		return "low"
+	end
+	lensO.FilterDescendantsInstances = ignoreList()
+	for _, p in ipairs(workspace:GetPartBoundsInRadius(pos, 0.4, lensO)) do
+		if p.Transparency < 0.5 and p.LocalTransparencyModifier < 0.5 and not p:IsA("Terrain") then
+			return "inside " .. p:GetFullName()
+		end
+	end
+	if not clearLine(pos, aim, {}) then
+		return "blocked"
+	end
+	return nil
+end
+local TRIES = { 0, 35, -35, 70, -70, 110, -110, 180 }
+local overlapP = OverlapParams.new()
+overlapP.FilterType = Enum.RaycastFilterType.Exclude
+local function checkShot(s: any)
+	setupShot(s)
+	local kind = s.camMove and s.camMove.kind
+	local endT = math.max(s.dur - 0.02, 0)
+	local why0, why1 = lensBad(s, 0, 0), lensBad(s, endT, 0)
+	if why0 or why1 then
+		local fixed = false
+		if kind == "push" or kind == "orbit" or kind == "drone" or kind == "track" then
+			for _, y in ipairs(TRIES) do
+				if y ~= 0 and not lensBad(s, 0, y) and not lensBad(s, endT, y) then
+					s._yawFix = y
+					log("gate CAM", s.id, "start/end", tostring(why0 or why1), "-> moved", y, "deg")
+					fixed = true
+					break
+				end
+			end
+		end
+		if not fixed then
+			log("gate CAM", s.id, "NOT FIXED", tostring(why0), tostring(why1))
+		end
+	end
+	-- actors at the middle of the shot: facing the camera side, not hidden, not inside anything
+	local mid = s.dur * 0.5
+	frame(s.t0 + mid)
+	task.wait()
+	local cf = camAt(s, mid)
+	for _, A in ipairs(s.actors) do
+		local c = CAST[A.key]
+		if c then
+			local acf = actorCF(s, A, mid)
+			local toCam = flat(cf.Position - acf.Position)
+			if not A.away and acf.LookVector:Dot(toCam) < -0.15 then
+				log("gate FACE", s.id, A.key, "faces away from the camera (add away = true if meant)")
+			end
+			local head = actorPoint(s, A, "head", mid)
+			rayP.FilterDescendantsInstances = { char, c.rig }
+			local r = workspace:Raycast(cf.Position, head - cf.Position, rayP)
+			if r and r.Instance and r.Instance:IsDescendantOf(set) then
+				local m = r.Instance:FindFirstAncestorOfClass("Model")
+				if m and m:FindFirstChildOfClass("Humanoid") then
+					log("gate HIDDEN", s.id, A.key, "behind", m.Name)
+				end
+			end
+			for _, pn in ipairs({ "Torso", "Head" }) do
+				local bp = c.rig:FindFirstChild(pn) :: BasePart?
+				if bp then
+					overlapP.FilterDescendantsInstances = { char, c.rig }
+					for _, hit in ipairs(workspace:GetPartsInPart(bp, overlapP)) do
+						local hm = hit:FindFirstAncestorOfClass("Model")
+						local isBody = hm ~= nil and hm:FindFirstChildOfClass("Humanoid") ~= nil
+						if hit.Transparency < 0.5 and hit.LocalTransparencyModifier < 0.5 and not hit:IsA("Terrain") and (hit.CanCollide or isBody) then
+							log("gate CLIP", s.id, A.key, pn, "in", hit:GetFullName())
+							break
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+-- ============================================================ run
+local SEGS: { { number } } = {}
+do
+	local a, len = 1, 0
+	for i, s in ipairs(SHOTS) do
+		if len + s.dur > SEG_MAX and i > a then
+			table.insert(SEGS, { a, i - 1 })
+			a, len = i, 0
+		end
+		len += s.dur
+	end
+	table.insert(SEGS, { a, #SHOTS })
+end
+local HttpService = game:GetService("HttpService")
+local shotsJ, cuesJ = ReelRec.exports(REC)
+log(string.format("part %s: %d shots, %.2f s, %d words, %d segments", REC.name, #SHOTS, SHOTS[#SHOTS].t1, #REC.words, #SEGS))
+for i, sg in ipairs(SEGS) do
+	log(string.format("  segment %d = shots %s..%s (%.2f-%.2f s)", i, SHOTS[sg[1]].id, SHOTS[sg[2]].id, SHOTS[sg[1]].t0, SHOTS[sg[2]].t1))
+end
+log("SHOTS_JSON " .. HttpService:JSONEncode(shotsJ))
+log("CUES_JSON " .. HttpService:JSONEncode(cuesJ))
+local seg = SEGS[math.clamp(SEGMENT, 1, #SEGS)]
+local a, b = seg[1], seg[2]
+for i = a, b do
+	checkShot(SHOTS[i])
+end
+log("checks done")
+local t0, t1 = SHOTS[a].t0, SHOTS[b].t1
+curShot = 0
+frame(t0)
+task.wait(1)
+log("READY", "segment", SEGMENT, MODE, "start capture now")
+task.wait(LEAD_IN)
+log("ROLL")
+black.Visible = false
+if MODE == "stills" then -- each shot held 1.5 s at its middle (the cloud pulls one frame per shot)
+	for i = a, b do
+		local s = SHOTS[i]
+		frame(s.t0 + s.dur * 0.5)
+		log("STILL", s.id)
+		local h0 = os.clock()
+		while os.clock() - h0 < 1.5 do
+			frame(s.t0 + s.dur * 0.5)
+			RunService.RenderStepped:Wait()
+		end
+	end
+	black.Visible = true
+	task.wait(1)
+	log("CUT", "segment", SEGMENT, "stills", b - a + 1)
+	return
+end
+local start = os.clock()
+local conn: RBXScriptConnection
+local done = false
+conn = RunService.RenderStepped:Connect(function()
+	local t = t0 + (os.clock() - start)
+	if t >= t1 then
+		if not done then
+			done = true
+			black.Visible = true
+			conn:Disconnect()
+			task.delay(1, function()
+				log("CUT", "segment", SEGMENT, string.format("%.2f s", t1 - t0))
+			end)
+		end
+		return
+	end
+	frame(t)
+end)

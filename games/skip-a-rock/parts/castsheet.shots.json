@@ -1,0 +1,140 @@
+[
+  {
+    "e": 1,
+    "id": "c01_rest",
+    "note": "rest / neutral + happy",
+    "s": 0
+  },
+  {
+    "e": 2,
+    "id": "c02_wave",
+    "note": "wave / grin + laugh",
+    "s": 1
+  },
+  {
+    "e": 3,
+    "id": "c03_point",
+    "note": "point / joy + shock",
+    "s": 2
+  },
+  {
+    "e": 4,
+    "id": "c04_point_l",
+    "note": "point_l / gasp + scared",
+    "s": 3
+  },
+  {
+    "e": 5,
+    "id": "c05_cheer",
+    "note": "cheer / worried + sad",
+    "s": 4
+  },
+  {
+    "e": 6,
+    "id": "c06_shock",
+    "note": "shock / cry + angry",
+    "s": 5
+  },
+  {
+    "e": 7,
+    "id": "c07_hands_head",
+    "note": "hands_head / yell + smug",
+    "s": 6
+  },
+  {
+    "e": 8,
+    "id": "c08_facepalm",
+    "note": "facepalm / sly + wink",
+    "s": 7
+  },
+  {
+    "e": 9,
+    "id": "c09_shrug",
+    "note": "shrug / determined + oops",
+    "s": 8
+  },
+  {
+    "e": 10,
+    "id": "c10_cross",
+    "note": "cross / embarrassed + love",
+    "s": 9
+  },
+  {
+    "e": 11,
+    "id": "c11_think",
+    "note": "think / sleepy + bored",
+    "s": 10
+  },
+  {
+    "e": 12,
+    "id": "c12_fists",
+    "note": "fists / confused + suspicious",
+    "s": 11
+  },
+  {
+    "e": 13,
+    "id": "c13_reach",
+    "note": "reach / proud + dizzy",
+    "s": 12
+  },
+  {
+    "e": 14,
+    "id": "c14_recoil",
+    "note": "recoil / lookup + talk",
+    "s": 13
+  },
+  {
+    "e": 15,
+    "id": "c15_slump",
+    "note": "slump / neutral + happy",
+    "s": 14
+  },
+  {
+    "e": 16,
+    "id": "c16_hold",
+    "note": "hold / grin + laugh",
+    "s": 15
+  },
+  {
+    "e": 17,
+    "id": "c17_phone",
+    "note": "phone / joy + shock",
+    "s": 16
+  },
+  {
+    "e": 18,
+    "id": "c18_give",
+    "note": "give / gasp + scared",
+    "s": 17
+  },
+  {
+    "e": 19,
+    "id": "c19_sit",
+    "note": "sit / worried + sad",
+    "s": 18
+  },
+  {
+    "e": 20,
+    "id": "c20_wind",
+    "note": "wind / cry + angry",
+    "s": 19
+  },
+  {
+    "e": 21,
+    "id": "c21_release",
+    "note": "release / yell + smug",
+    "s": 20
+  },
+  {
+    "e": 22,
+    "id": "c22_fish",
+    "note": "fish / sly + wink",
+    "s": 21
+  },
+  {
+    "e": 24.8,
+    "id": "c23_crouch",
+    "note": "crouch / determined + oops",
+    "s": 22
+  }
+]
