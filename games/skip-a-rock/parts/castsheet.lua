@@ -28,7 +28,7 @@ return function(K: any)
 			s.set("plaza")
 			local A = s.add(a, { pos = { -3.0, 0 }, yaw = 12, pose = pose, face = f1, hold = (pose == "hold" or pose == "phone") and (pose == "phone" and "phone" or "stone") or nil })
 			local B = s.add(b, { pos = { 3.0, 0 }, yaw = -12, pose = pose, face = f2 })
-			s.track(A, B, 11)
+			s.track(A, B, 13)
 		end)
 	end
 	K.tail(1.0)
