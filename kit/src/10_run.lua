@@ -509,7 +509,16 @@ local function applyActor(s: any, A: any, lt: number)
 			jumpY = j.h * 4 * u * (1 - u)
 		end
 	end
-	c.hrp.CFrame = cf + Vector3.new(0, c.lift - (DROP[pose] or 0) + jumpY, 0)
+	local animDrop = 0
+	do
+		local ak, ap = lastKey(A.anims, lt)
+		if ak then
+			local kin = smooth((lt - ak.t) / 0.2)
+			local out = ak.dur and (1 - smooth((lt - ak.t - ak.dur) / 0.2)) or 1
+			animDrop = (ak.drop or 0) * kin * out + ((ap and ap.drop) or 0) * (1 - kin)
+		end
+	end
+	c.hrp.CFrame = cf + Vector3.new(0, c.lift - (DROP[pose] or 0) - animDrop + jumpY, 0)
 	-- joints
 	local hum = c.rig:FindFirstChildOfClass("Humanoid")
 	local an = hum and hum:FindFirstChildOfClass("Animator")
@@ -553,6 +562,12 @@ local function applyActor(s: any, A: any, lt: number)
 		lookYaw = lerpN(lp and lp.yaw or 0, lk.yaw, kk)
 		lookPitch = lerpN(lp and lp.pitch or 0, lk.pitch, kk)
 	end
+	A.talkNow = 0
+	for _, tw in ipairs(A.talks) do
+		if lt >= tw.t and lt <= tw.t1 then
+			A.talkNow = math.min(smooth((lt - tw.t) / 0.25), smooth((tw.t1 - lt) / 0.25))
+		end
+	end
 	for name, j in pairs(joints(c.rig)) do
 		local va = pa[name] or { 0, 0, 0 }
 		local vb = pb[name] or { 0, 0, 0 }
@@ -573,6 +588,14 @@ local function applyActor(s: any, A: any, lt: number)
 			end
 		elseif name == "Waist" then
 			x += math.sin(lt * 2.1 + #A.key) * 0.02 -- breathing
+		end
+		if A.talkNow and action < 0.5 and (pose == "rest" or pose == "slump") then -- a hand that moves while talking
+			if name == "RightShoulder" then
+				x += (0.35 + 0.25 * math.sin(lt * 5.3 + #A.key)) * A.talkNow
+				z -= 0.12 * A.talkNow
+			elseif name == "LeftShoulder" then
+				x += (0.15 + 0.12 * math.sin(lt * 4.1 + 1.3)) * A.talkNow
+			end
 		end
 		if name == "RightShoulder" and pose == "wave" then
 			z += math.sin(lt * 9) * 0.35
@@ -631,6 +654,14 @@ local function applyActor(s: any, A: any, lt: number)
 				grip = grip * CFrame.Angles(math.rad(-35), 0, 0) * CFrame.new(0, 0, -2.6)
 			elseif hk.v == "letter" or hk.v == "bottle" or hk.v == "phone" then
 				grip = grip * CFrame.new(0, 0, -0.5) * CFrame.Angles(0, math.rad(180), 0)
+			end
+			if hk.v == "box" then -- carried in both hands in front of the chest
+				local torso = c.rig:FindFirstChild("Torso") or c.rig:FindFirstChild("UpperTorso")
+				if torso then
+					grip = (torso :: BasePart).CFrame * CFrame.new(0, -0.25, -1.45)
+				end
+			elseif hk.v == "lantern" then
+				grip = grip * CFrame.new(0, -0.45, 0)
 			end
 			held:PivotTo(grip)
 		end

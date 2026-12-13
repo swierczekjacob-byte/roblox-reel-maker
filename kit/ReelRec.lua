@@ -100,10 +100,11 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 		end
 		-- a real Roblox R6 animation (kit ANIMS: wave, point, cheer, laugh, dance, dance2, dance3, sit, jump, fall,
 		-- climb, slash, tool) layered on the pose and scrubbed from the shot clock. o.speed (1), o.dur (nil = until
-		-- the next anim key), o.at (start this many seconds into the clip). anim(t, nil) = back to idle.
+		-- the next anim key), o.at (start this many seconds into the clip), o.drop (studs the body sinks while it runs:
+		-- sit on a 2-stud seat = 0, on the floor = 2). anim(t, nil) = back to idle.
 		function A.anim(t: number, name: string?, o: any?)
 			o = o or {}
-			table.insert(A.anims, { t = t, v = name, speed = o.speed or 1, dur = o.dur, at = o.at or 0 })
+			table.insert(A.anims, { t = t, v = name, speed = o.speed or 1, dur = o.dur, at = o.at or 0, drop = o.drop or 0 })
 		end
 		function A.emote(t: number, name: string, dur: number?) -- the stock R6 emote when there is one, else a pose
 			local real = { wave = true, point = true, cheer = true, laugh = true, dance = true, dance2 = true, dance3 = true }

@@ -2,25 +2,25 @@
   {
     "e": 1.605,
     "id": "s01",
-    "note": "HOOK: the narrator on the dock at night, pointing at us, the stone skipping behind him",
+    "note": "HOOK: the narrator on the dock at night with a lantern, the stone skipping behind him, he grins at us",
     "s": 0
   },
   {
     "e": 2.341,
     "id": "s03",
-    "note": "the narrator at the dock end at night, the stone skipping out behind him",
+    "note": "the narrator at the dock end at night, lantern up, the stone skipping out behind him",
     "s": 1.605
   },
   {
     "e": 3.255,
     "id": "s03b",
-    "note": "for forty years: old Gus alone at the dock end at night, watching it (seeds Gus)",
+    "note": "for forty years: old Gus sitting alone on the dock edge at night, watching it (seeds Gus)",
     "s": 2.341
   },
   {
     "e": 4.39,
     "id": "s05",
-    "note": "two kids side by side in the plaza at night, hands on heads",
+    "note": "every night: the narrator sitting up in bed in his room, hands over his ears",
     "s": 3.255
   },
   {
@@ -32,13 +32,13 @@
   {
     "e": 7.295,
     "id": "s07",
-    "note": "kids on the beach, not throwing",
+    "note": "the beach: kids doing anything but throwing (one sits in the sand, one scrolls a phone, one walks past)",
     "s": 5.91
   },
   {
     "e": 8.04,
     "id": "s09",
-    "note": "PUNCH: the mayor: Nobody. (low CU, finger at the lens)",
+    "note": "PUNCH: the mayor: Nobody. (low, his real point across the frame, not at the lens)",
     "s": 7.295
   },
   {
@@ -50,67 +50,67 @@
   {
     "e": 10.38,
     "id": "s12",
-    "note": "two kids at the pebbles, shrugging",
+    "note": "two kids walk over the pebbles looking down for one flat stone",
     "s": 9.188
   },
   {
     "e": 11.86,
     "id": "s12b",
-    "note": "a kid crouched behind the pebble pile (pile in the foreground), a friend shrugging behind",
+    "note": "a kid crouched digging in the pebble pile, a friend shrugging behind",
     "s": 10.38
   },
   {
     "e": 12.948,
     "id": "s14",
-    "note": "the mayor catches him (low two-shot: the mayor looms)",
+    "note": "grounded: a kid sits on his bed with the stone, his mom in the doorway pointing and telling him off",
     "s": 11.86
   },
   {
     "e": 13.57,
     "id": "s15",
-    "note": "close on the kid, crying, from a little above; the mayor blurred behind",
+    "note": "close on the kid on his bed, crying, from a little above",
     "s": 12.948
   },
   {
     "e": 14.892,
     "id": "s16",
-    "note": "old Gus beside the chained trophies, looking down",
+    "note": "the basement: old Gus with a lantern beside the chained trophies, looking down",
     "s": 13.57
   },
   {
     "e": 15.54,
     "id": "s18",
-    "note": "close on Gus",
+    "note": "close on Gus in the basement, lantern light on his face",
     "s": 14.892
   },
   {
     "e": 16.202,
     "id": "s18b",
-    "note": "WIDE: the old throwing dock from the shore, the mayor small at the end",
+    "note": "WIDE: the old throwing dock roped off from the shore, the mayor behind the rope",
     "s": 15.54
   },
   {
     "e": 17.14,
     "id": "s18c",
-    "note": "the mayor guarding the dock, arms crossed, low lens",
+    "note": "the mayor guarding the rope, arms crossed, low lens, he shakes his head",
     "s": 16.202
   },
   {
     "e": 18.16,
     "id": "s19",
-    "note": "the narrator walks into town, two townsfolk eyeing him",
+    "note": "the new kid walks into town carrying a moving box, two townsfolk watching him from the side",
     "s": 17.14
   },
   {
     "e": 19.48,
     "id": "s20",
-    "note": "two townsfolk stare at his wave, arms crossed, unimpressed",
+    "note": "two townsfolk stare, arms crossed; one whispers to the other",
     "s": 18.16
   },
   {
     "e": 20.903,
     "id": "s22",
-    "note": "low, from the dark: the narrator crawls toward the dark under the dock",
+    "note": "low, from the dark: the narrator crawls in under the dock",
     "s": 19.48
   },
   {
@@ -158,31 +158,31 @@
   {
     "e": 28.82,
     "id": "s28b",
-    "note": "He sat me down: over the narrator's shoulder onto Gus, face to face on the dock",
+    "note": "He sat me down: Gus and the narrator sit at the table in his cabin, side by side two-shot",
     "s": 28.125
   },
   {
     "e": 29.765,
     "id": "s28c",
-    "note": "Gus telling him everything, close",
+    "note": "Gus telling him everything, close, his hands moving as he talks",
     "s": 28.82
   },
   {
     "e": 30.625,
     "id": "s29",
-    "note": "young Gus and Wyn cheering",
+    "note": "young Gus and Wyn cheering and jumping at the festival",
     "s": 29.765
   },
   {
     "e": 31.762,
     "id": "s30",
-    "note": "young Gus proud in front, his best friend Wyn grinning over his shoulder",
+    "note": "young Gus proud in front, his best friend Wyn waving over his shoulder",
     "s": 30.625
   },
   {
     "e": 32.56,
     "id": "s31",
-    "note": "Wyn with the stone",
+    "note": "Wyn tossing the stone up and catching it",
     "s": 31.762
   },
   {
@@ -206,7 +206,7 @@
   {
     "e": 36.14,
     "id": "s32",
-    "note": "the whole town watching: two staggered rows, the back row cut by the frame edges",
+    "note": "the whole town came to watch: a crowd cheering, jumping, waving",
     "s": 34.97
   },
   {
@@ -242,7 +242,7 @@
   {
     "e": 41.63,
     "id": "s40",
-    "note": "old Gus alone on the dock, from above",
+    "note": "old Gus alone on the dock edge, sitting, from above",
     "s": 40.755
   },
   {
@@ -266,7 +266,7 @@
   {
     "e": 45.48,
     "id": "s45",
-    "note": "the town staring: the mayor in front, two behind in the gaps",
+    "note": "the town staring out of the dark: the mayor in front, Bea and Finn (with a lantern) behind",
     "s": 44.556
   },
   {
@@ -278,7 +278,7 @@
   {
     "e": 47.695,
     "id": "s48",
-    "note": "old Gus on the dock: Twenty. Thirty-eight. (face snaps to shock on the second number, low)",
+    "note": "old Gus on the dock with his lantern: Twenty. Thirty-eight. (face snaps to shock on the second number, low)",
     "s": 46.615
   },
   {
@@ -296,31 +296,31 @@
   {
     "e": 50.935,
     "id": "s51b",
-    "note": "old Gus runs down the dock at night, low lens",
+    "note": "old Gus runs down the dock at night swinging his lantern, low lens",
     "s": 49.48
   },
   {
     "e": 51.715,
     "id": "s52",
-    "note": "close on old Gus",
+    "note": "close on old Gus, lantern light on his face",
     "s": 50.935
   },
   {
     "e": 52.87,
     "id": "s53",
-    "note": "Gus stares at the water, the narrator behind him on the dock watching him",
+    "note": "Gus stares at the water with his lantern and whispers",
     "s": 51.715
   },
   {
     "e": 53.58,
     "id": "s54",
-    "note": "PUNCH: Gus: Wyn.",
+    "note": "PUNCH: Gus: Wyn. (lantern-lit)",
     "s": 52.87
   },
   {
     "e": 54.27,
     "id": "s55",
-    "note": "WIDE: morning on the beach",
+    "note": "WIDE: morning on the beach, the narrator walking, a jogger passing",
     "s": 53.58
   },
   {
@@ -338,7 +338,7 @@
   {
     "e": 57.954,
     "id": "s58",
-    "note": "INS: the letter, held by both hands, filling the frame: Keep throwing",
+    "note": "INS: the letter held out to us, big and readable: Keep throwing (the narrator behind it)",
     "s": 56.65
   },
   {
@@ -356,7 +356,7 @@
   {
     "e": 60.735,
     "id": "s61b",
-    "note": "the town gathered, all eyes (and a finger) on the narrator: staggered rows",
+    "note": "the town gathered, all eyes and a real point on the narrator: staggered rows",
     "s": 59.7
   },
   {

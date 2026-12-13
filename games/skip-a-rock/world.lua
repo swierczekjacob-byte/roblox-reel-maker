@@ -315,6 +315,27 @@ local function propModel(kind: string): Model
 	elseif kind == "letter" then
 		main = part({ Size = Vector3.new(1.4, 1.8, 0.05), Color = Color3.fromRGB(245, 235, 210), Material = Enum.Material.SmoothPlastic, Parent = m })
 		signGui(main, "Keep throwing.\n\n- W.M.", Color3.fromRGB(30, 40, 90))
+	elseif kind == "box" then -- a moving box carried in both hands
+		main = part({ Size = Vector3.new(1.9, 1.4, 1.5), Color = Color3.fromRGB(196, 158, 108), Material = Enum.Material.Cardboard, Parent = m })
+		part({ Size = Vector3.new(1.92, 0.25, 1.52), CFrame = CFrame.new(0, 0.5, 0), Color = Color3.fromRGB(205, 190, 150), Material = Enum.Material.SmoothPlastic, Parent = m })
+	elseif kind == "lantern" then -- a warm hand lantern (motivated light on the face at night)
+		main = part({ Size = Vector3.new(0.55, 0.75, 0.55), Color = Color3.fromRGB(255, 205, 120), Material = Enum.Material.Neon, Transparency = 0.15, Parent = m })
+		part({ Size = Vector3.new(0.7, 0.12, 0.7), CFrame = CFrame.new(0, 0.43, 0), Color = Color3.fromRGB(45, 40, 38), Material = Enum.Material.Metal, Parent = m })
+		part({ Size = Vector3.new(0.7, 0.12, 0.7), CFrame = CFrame.new(0, -0.43, 0), Color = Color3.fromRGB(45, 40, 38), Material = Enum.Material.Metal, Parent = m })
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromRGB(255, 190, 120)
+		l.Brightness = 1.6
+		l.Range = 11
+		l.Shadows = true
+		l.Parent = main
+	elseif kind == "rope" then -- two posts and a sagging red rope across (the roped-off dock); origin at the ground
+		main = part({ Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(0, -0.3, 0), Transparency = 1, CanQuery = false, Parent = m })
+		part({ Size = Vector3.new(0.35, 3.2, 0.35), CFrame = CFrame.new(-2.2, 1.6, 0), Color = Color3.fromRGB(90, 65, 45), Material = Enum.Material.Wood, Parent = m })
+		part({ Size = Vector3.new(0.35, 3.2, 0.35), CFrame = CFrame.new(2.2, 1.6, 0), Color = Color3.fromRGB(90, 65, 45), Material = Enum.Material.Wood, Parent = m })
+		for i = 0, 9 do
+			local u = (i + 0.5) / 10
+			part({ Size = Vector3.new(0.5, 0.16, 0.16), CFrame = CFrame.new(-2.2 + u * 4.4, 2.9 - math.sin(u * math.pi) * 0.5, 0), Color = Color3.fromRGB(200, 40, 35), Material = Enum.Material.Fabric, Parent = m })
+		end
 	else -- unknown: a small box so the shot still frames
 		main = part({ Size = Vector3.new(0.8, 0.8, 0.8), Color = Color3.fromRGB(200, 60, 60), Parent = m })
 	end
@@ -350,6 +371,18 @@ for name, d in pairs(REC.dress) do
 			local r = 0.4 + (i % 7) * 0.32
 			local s = 0.45 + (i % 3) * 0.18
 			local p = part({ Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(s, s, s), CFrame = at * CFrame.new(math.cos(a) * r, s * 0.35 + (i > 25 and 0.3 or 0), math.sin(a) * r), Color = Color3.fromRGB(150 + (i % 4) * 12, 148 + (i % 4) * 10, 140 + (i % 4) * 8), Material = Enum.Material.Slate })
+			first = first or p
+		end
+		DRESS[name] = first :: BasePart
+	elseif d.kind == "rope" then -- two posts and a sagging rope across (the roped-off dock): { width }
+		local wdt = d.width or 4
+		for _, x in ipairs({ -wdt / 2, wdt / 2 }) do
+			part({ Size = Vector3.new(0.35, 3.2, 0.35), CFrame = at * CFrame.new(x, 1.6, 0), Color = Color3.fromRGB(90, 65, 45), Material = Enum.Material.Wood })
+		end
+		local first: BasePart? = nil
+		for i = 0, 9 do
+			local u = i / 9
+			local p = part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(wdt / 9 + 0.05, 0.16, 0.16), CFrame = at * CFrame.new(-wdt / 2 + (i + 0.5) * wdt / 10, 2.9 - math.sin(u * math.pi) * 0.5, 0), Color = Color3.fromRGB(200, 40, 35), Material = Enum.Material.Fabric })
 			first = first or p
 		end
 		DRESS[name] = first :: BasePart
