@@ -107,7 +107,11 @@ return function(K: any)
 		local y = (t < 0.15) and (from.Y - (from.Y - W) * (math.max(t, 0) / 0.15)) or (W + 0.1 + h)
 		local pos = from + out * dist
 		fxParts.stone.CFrame = CFrame.new(pos.X, y, pos.Z) * CFrame.Angles(0, 0, math.rad(90)) * CFrame.Angles(t * 25, 0, 0)
-		fxParts.glow.Enabled = p.glow == true or (env.look == "night" and p.glow ~= false)
+		local lit = p.glow == true or (env.look == "night" and p.glow ~= false)
+		fxParts.glow.Enabled = lit
+		-- a light inside a part never lights that part (run F11: "a big plain grey disc"): the glowing stone is neon
+		fxParts.stone.Material = lit and Enum.Material.Neon or Enum.Material.Slate
+		fxParts.stone.Color = lit and Color3.fromRGB(255, 205, 130) or Color3.fromRGB(120, 128, 135)
 		for i, r in ipairs(fxParts.rings) do
 			local touchK = math.floor(k) - (i - 1)
 			local age = (k - touchK) * hop / speed
@@ -183,7 +187,7 @@ return function(K: any)
 	end)
 	shot("s01b", 4, 6, "the glowing stone skipping across the night lake by itself, low over the water, rings on every hop", function(s)
 		s.set("dockout", "night")
-		s.fx("skip", { t = 0.05, glow = true, speed = 10, size = 2.2 })
+		s.fx("skip", { t = 1.0, glow = true, speed = 10, size = 2.2 })
 		lakeLow(s)
 		s.sfx(0.05, "tick")
 		s.sfx(0.5, "tick")
