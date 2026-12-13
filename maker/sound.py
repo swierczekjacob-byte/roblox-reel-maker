@@ -29,12 +29,15 @@ CLASS = {  # kind -> (class, target LUFS)
     "pop": "blip", "ding": "blip", "click": "blip", "tick": "blip",
 }
 LEVEL = {"hit": -14.0, "move": -20.0, "blip": -24.0}
-VOICE_LUFS, MASTER_LUFS, CEILING_DB = -17.3, -17.05, -1.0
-# Matched to the @stickman.deadzone reels (12 measured, Dec 13): mix -17.2 LUFS, peaks ~-1.2 dBFS, light limiting;
+VOICE_LUFS, MASTER_LUFS, CEILING_DB = -17.3, -17.05, -1.0  # mono K-weighted; the stereo file (L~R) reads +3 = -14.05 LUFS like the refs
+OUT_SR = 44100
+AMBIENCE_REL = -21.0  # lake ambience under everything, dB under the voice: no digital-silence holes
+# Matched to the @stickman.deadzone reels (re-measured Dec 13 with ffmpeg ebur128: -14.1 LUFS, LRA ~4; the music bed
+# under their voice is the trending sound Jacob adds). Earlier note: mix -17.2 LUFS, peaks ~-1.2 dBFS, light limiting;
 # most effects sit 15-25 dB under the voice, only ~1.5 accents per 10 s come within 15 dB, the odd one reaches it.
 # Level of each kind's loudest 0.4 s, in dB relative to the voice's integrated loudness.
 KIND_REL = {
-    "boom": -6, "bonk": -10, "stomp": -10, "thud": -15, "splat": -12,
+    "boom": -9, "bonk": -13, "stomp": -13, "thud": -15, "splat": -12,
     "riser": -16, "boing": -15, "gulp": -15, "squeak": -16, "sparkle": -17, "poof": -18, "slide_up": -18,
     "slide_down": -18, "whoosh": -19, "zip": -19,
     "ding": -15, "tick": -15, "pop": -15, "click": -18,
@@ -308,11 +311,35 @@ def mix(voice_path: str, cues: list[dict], out_path: str, duration: float | None
         fx *= db(-6) / fx_peak
 
     m = bed + fx
-    m *= db(MASTER_LUFS - lufs(m))
-    m = limit(m, db(CEILING_DB))
-    m *= db(MASTER_LUFS - lufs(m)) if abs(MASTER_LUFS - lufs(m)) > 0.3 else 1.0
+    # lake ambience: soft lapping water (low band, slow swell) + a little air; L/R partly independent for width
+    rng = np.random.default_rng(7)
+    amb = []
+    for ch in range(2):
+        common = rng.standard_normal(len(m)) if ch == 0 else amb_common
+        if ch == 0:
+            amb_common = common
+        own = rng.standard_normal(len(m))
+        nz = 0.85 * common + 0.53 * own
+        low = band(nz, 80, 700) * (0.6 + 0.4 * np.sin(2 * np.pi * (0.23 + 0.04 * ch) * np.arange(len(m)) / SR + ch))
+        air = band(nz, 2500, 9000) * 0.25
+        amb.append(low + air)
+    amb = np.stack(amb, axis=1)
+    amb *= db(VOICE_LUFS + AMBIENCE_REL - lufs(amb.mean(axis=1)))
+    m = m[:, None] + amb
+    mono = m.mean(axis=1)
+    m *= db(MASTER_LUFS - lufs(mono))
+    for _ in range(3):  # limit, then make up the loudness the limiter took
+        g = limit(np.max(np.abs(m), axis=1), db(CEILING_DB)) / np.maximum(np.max(np.abs(m), axis=1), 1e-9)
+        m = m * g[:, None]
+        miss = MASTER_LUFS - lufs(m.mean(axis=1))
+        if abs(miss) <= 0.3:
+            break
+        m *= db(miss)
     m = np.clip(m, -db(CEILING_DB), db(CEILING_DB))
-    sf.write(out_path, m[:n] if duration else m, SR, subtype="PCM_16")
+    m = m[:n] if duration else m
+    out = np.stack([np.interp(np.linspace(0, len(m) - 1, int(len(m) * OUT_SR / SR)), np.arange(len(m)), m[:, c]) for c in range(2)], axis=1)
+    sf.write(out_path, out, OUT_SR, subtype="PCM_16")
+    m = m.mean(axis=1)
     return {"duration": round(len(m) / SR, 3), "master_lufs": round(lufs(m), 2),
             "peak_dbfs": round(20 * np.log10(np.max(np.abs(m)) + 1e-12), 2),
             "voice_gain_db": round(20 * np.log10(v_gain), 2), "effects": placed}
