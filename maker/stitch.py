@@ -29,6 +29,7 @@ def main() -> None:
     ap.add_argument("segs", nargs="+", help="video:length_seconds")
     ap.add_argument("--audio", default=None)
     ap.add_argument("--fps", type=int, default=60)
+    ap.add_argument("--fast", action="store_true", help="plain fps resample, no motion interpolation (the refs are 30 fps)")
     a = ap.parse_args()
     tmp = tempfile.mkdtemp(prefix="stitch")
     pieces = []
@@ -38,11 +39,12 @@ def main() -> None:
         piece = os.path.join(tmp, f"p{i}.mp4")
         vf = (
             "crop=trunc(ih*9/16/2)*2:ih:(iw-trunc(ih*9/16/2)*2)/2:0,scale=1080:1920:flags=lanczos,"
-            f"minterpolate=fps={a.fps}:mi_mode=mci:mc_mode=aobmc:vsbmc=1,setpts=PTS-STARTPTS"
+            + (f"fps={a.fps},setpts=PTS-STARTPTS" if a.fast else
+               f"minterpolate=fps={a.fps}:mi_mode=mci:mc_mode=aobmc:vsbmc=1,setpts=PTS-STARTPTS")
         )
         subprocess.run(
-            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{start:.3f}", "-i", path, "-t", length,
-             "-vf", vf, "-an", "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", piece],
+            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{start:.3f}", "-i", path, "-t", f"{float(length) - 0.12:.3f}",
+             "-vf", vf + ",tpad=stop_mode=clone:stop_duration=0.12", "-an", "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", piece],
             check=True,
         )
         print(f"[stitch] {os.path.basename(path)}: picture from {start:.2f} s, {length} s")
