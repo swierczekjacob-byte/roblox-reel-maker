@@ -81,13 +81,26 @@ return function(K: any)
 		fxParts.glow.Brightness = 3 + sz
 		local base = env.sets.dockout
 		local from = base.Position + env.OUT * 2 + Vector3.new(0, 1.6, 0)
+		-- the real water surface, found once by a ray at the terrain water 12 studs out: GameConfig.WaterLevel is not
+		-- the Pond's surface here, so the stone ran under the water in every take (F1-F8: never seen)
+		if not fxParts.wy then
+			local rp = RaycastParams.new()
+			rp.FilterType = Enum.RaycastFilterType.Include
+			rp.FilterDescendantsInstances = { workspace.Terrain }
+			rp.IgnoreWater = false
+			local probe = from + env.OUT * 12
+			local hit = workspace:Raycast(probe + Vector3.new(0, 60, 0), Vector3.new(0, -160, 0), rp)
+			fxParts.wy = hit and hit.Position.Y or env.W
+			print(string.format("[Reel] skip fx: water surface %.2f (WaterLevel %.2f, %s)", fxParts.wy, env.W, hit and hit.Material.Name or "no hit"))
+		end
+		local W = fxParts.wy :: number
 		local t = lt + (p.t or 0)
 		local speed = p.speed or 22
 		local hop = 7
 		local dist = math.max(t, 0) * speed
 		local k = dist / hop
 		local h = math.abs(math.sin(math.pi * k)) * 1.6 * math.max(0.35, 1 - k * 0.02) * math.max(1, sz * 0.6)
-		local y = (t < 0.15) and (from.Y - (from.Y - env.W) * (math.max(t, 0) / 0.15)) or (env.W + 0.1 + h)
+		local y = (t < 0.15) and (from.Y - (from.Y - W) * (math.max(t, 0) / 0.15)) or (W + 0.1 + h)
 		local pos = from + env.OUT * dist
 		fxParts.stone.CFrame = CFrame.new(pos.X, y, pos.Z) * CFrame.Angles(0, 0, math.rad(90)) * CFrame.Angles(t * 25, 0, 0)
 		fxParts.glow.Enabled = p.glow == true or (env.look == "night" and p.glow ~= false)
@@ -98,7 +111,7 @@ return function(K: any)
 				local rp = from + env.OUT * (touchK * hop)
 				local size = (1 + age * 5) * math.max(1, sz * 0.7)
 				r.Size = Vector3.new(0.05, size, size)
-				r.CFrame = CFrame.new(rp.X, env.W + 0.06, rp.Z) * CFrame.Angles(0, 0, math.rad(90))
+				r.CFrame = CFrame.new(rp.X, W + 0.06, rp.Z) * CFrame.Angles(0, 0, math.rad(90))
 				r.Transparency = 0.1 + age / 1.6 * 0.9
 			else
 				r.Transparency = 1
@@ -551,7 +564,7 @@ return function(K: any)
 		g.pose(t38, "shock")
 		s.push(g, "MCU", 4.4, { side = -1, h = -0.4 })
 		s.crash(0.05, 0.85)
-		s.crash(t38, 0.85)
+		s.shake(0.06, t38, t38 + 0.25)
 		s.sfx(0.05, "pop")
 		s.sfx(t38, "pop", nil, 2)
 	end)

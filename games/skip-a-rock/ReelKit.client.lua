@@ -2588,8 +2588,8 @@ local function applyActor(s: any, A: any, lt: number)
 		local indoor = spec ~= nil and spec.interior ~= nil
 		local kl = key :: PointLight
 		kl.Enabled = curLook == "night" or indoor
-		kl.Color = indoor and Color3.fromRGB(255, 236, 220) or Color3.fromRGB(255, 196, 140)
-		kl.Brightness = indoor and 0.9 or 0.55
+		kl.Color = indoor and Color3.fromRGB(245, 245, 255) or Color3.fromRGB(255, 196, 140)
+		kl.Brightness = indoor and 1.3 or 0.55
 		kl.Range = indoor and 7 or 6
 	end
 	local cf, moving, kind = actorCF(s, A, lt)
