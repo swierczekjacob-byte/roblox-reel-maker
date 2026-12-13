@@ -136,11 +136,11 @@ for _, e in ipairs({ cc, bloom, dof }) do
 	ours[e] = true
 end
 local LOOKS = { -- warm, soft, high-key like the reference reels; skin must stay peach (lane run 7: faces washed white)
-	day = { clock = 14.6, bright = 2.1, amb = Color3.fromRGB(175, 155, 140), sat = 0.28, con = 0.04, tint = Color3.fromRGB(255, 236, 222), expo = -0.15, dens = 0.26, haze = 1.4, atmoC = Color3.fromRGB(230, 220, 215) },
-	gold = { clock = 17.0, bright = 2.2, amb = Color3.fromRGB(180, 145, 125), sat = 0.3, con = 0.05, tint = Color3.fromRGB(255, 226, 200), expo = -0.05, dens = 0.3, haze = 1.8, atmoC = Color3.fromRGB(255, 210, 175) },
-	night = { clock = 0.3, bright = 1.8, amb = Color3.fromRGB(115, 125, 175), sat = 0.18, con = 0.06, tint = Color3.fromRGB(215, 222, 255), expo = 1.0, dens = 0.3, haze = 1, atmoC = Color3.fromRGB(50, 60, 95) },
-	morning = { clock = 8.2, bright = 2.0, amb = Color3.fromRGB(165, 160, 165), sat = 0.24, con = 0.04, tint = Color3.fromRGB(255, 240, 230), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(230, 228, 240) },
-	flash = { clock = 15.0, bright = 2.1, amb = Color3.fromRGB(180, 160, 140), sat = 0.05, con = 0.08, tint = Color3.fromRGB(255, 225, 190), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(240, 222, 200) },
+	day = { clock = 15.8, bright = 2.2, amb = Color3.fromRGB(180, 155, 135), sat = 0.34, con = 0.14, tint = Color3.fromRGB(255, 228, 205), expo = -0.15, dens = 0.26, haze = 1.4, atmoC = Color3.fromRGB(230, 220, 215) },
+	gold = { clock = 17.0, bright = 2.2, amb = Color3.fromRGB(180, 145, 125), sat = 0.36, con = 0.14, tint = Color3.fromRGB(255, 218, 185), expo = -0.05, dens = 0.3, haze = 1.8, atmoC = Color3.fromRGB(255, 210, 175) },
+	night = { clock = 0.3, bright = 1.8, amb = Color3.fromRGB(125, 125, 165), sat = 0.24, con = 0.14, tint = Color3.fromRGB(215, 222, 255), expo = 1.0, dens = 0.3, haze = 1, atmoC = Color3.fromRGB(50, 60, 95) },
+	morning = { clock = 8.2, bright = 2.0, amb = Color3.fromRGB(165, 160, 165), sat = 0.32, con = 0.12, tint = Color3.fromRGB(255, 232, 215), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(230, 228, 240) },
+	flash = { clock = 15.0, bright = 2.1, amb = Color3.fromRGB(180, 160, 140), sat = 0.08, con = 0.14, tint = Color3.fromRGB(255, 222, 182), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(240, 222, 200) },
 }
 local curLook = ""
 -- called every frame: the game's own lake-look / weather scripts write Lighting too (lane 5 run 3: plaza shots of

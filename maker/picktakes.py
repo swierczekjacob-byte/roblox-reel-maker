@@ -47,7 +47,7 @@ def main() -> None:
     for i, s in enumerate(shots):
         run = tk.get("pick", {}).get(s["id"], tk["default"])
         segs = tk["runs"][run]
-        seg = max((sg for sg in segs if sg[1] <= s["s"] + 1e-6), key=lambda sg: sg[1])
+        seg = max((sg for sg in segs if sg[1] <= s["s"] + 0.05), key=lambda sg: sg[1])
         if seg[0] not in starts:
             starts[seg[0]] = black_end(seg[0])
         src = starts[seg[0]] + (s["s"] - seg[1])

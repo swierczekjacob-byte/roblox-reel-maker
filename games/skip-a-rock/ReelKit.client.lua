@@ -743,15 +743,15 @@ local P: { [string]: { [string]: { number } } } = {
 	reach = { RightShoulder = { 1.7, 0, 0 }, LeftShoulder = { 0.35, 0, 0 }, Waist = { -0.15, 0, 0 }, Neck = { 0.1, 0, 0 } },
 	recoil = { RightShoulder = { 1.2, 0, 0.5 }, LeftShoulder = { 1.2, 0, -0.5 }, Waist = { 0.2, 0, 0 }, Neck = { -0.1, 0, 0 } },
 	slump = { RightShoulder = { -0.05, 0, 0 }, LeftShoulder = { -0.05, 0, 0 }, Neck = { -0.45, 0, 0 }, Waist = { -0.18, 0, 0 } },
-	hold = { RightShoulder = { 0.9, 0, -0.1 }, LeftShoulder = { 0.25, 0, 0 }, Neck = { -0.35, 0, 0 } },
+	hold = { RightShoulder = { 0.6, 0, -0.1 }, LeftShoulder = { 0.12, 0, 0 }, Neck = { -0.35, 0, 0 } },
 	phone = { RightShoulder = { 1.9, 0, -0.35 }, LeftShoulder = { 0.1, 0, 0 }, Neck = { -0.4, 0, 0 } },
-	give = { RightShoulder = { 1.4, 0, 0 }, LeftShoulder = { 1.4, 0, 0 }, Neck = { -0.1, 0, 0 } },
+	give = { RightShoulder = { 1.05, 0, -0.15 }, LeftShoulder = { 1.05, 0, 0.15 }, Neck = { -0.1, 0, 0 } },
 	sit = { RightHip = { 1.57, 0, 0 }, LeftHip = { 1.57, 0, 0 }, RightShoulder = { 0.3, 0, 0 }, LeftShoulder = { 0.3, 0, 0 } },
 	-- throw parts (Skip a Rock): wind up and release
 	wind = { RightShoulder = { -0.5, 0, 0.85 }, LeftShoulder = { 1.0, 0, 0 }, Waist = { 0, 0.45, 0 }, RightHip = { 0.3, 0, 0 }, LeftHip = { -0.2, 0, 0 } },
 	release = { RightShoulder = { 1.6, -0.4, 0 }, LeftShoulder = { -0.4, 0, 0 }, Waist = { -0.25, -0.6, 0 }, LeftHip = { 0.5, 0, 0 }, RightHip = { -0.3, 0, 0 } },
-	fish = { RightShoulder = { 0.9, 0, -0.15 }, LeftShoulder = { 0.9, 0, 0.15 }, Neck = { -0.1, 0, 0 } },
-	crouch = { RightHip = { 1.4, 0, 0 }, LeftHip = { 1.4, 0, 0 }, RightShoulder = { 1.2, 0, 0 }, LeftShoulder = { 0.6, 0, 0 }, Neck = { -0.5, 0, 0 } },
+	fish = { RightShoulder = { 0.7, 0, -0.15 }, LeftShoulder = { 0.7, 0, 0.15 }, Neck = { -0.1, 0, 0 } },
+	crouch = { RightHip = { 1.4, 0, 0 }, LeftHip = { 1.4, 0, 0 }, RightShoulder = { 0.5, 0, 0 }, LeftShoulder = { 0.3, 0, 0 }, Neck = { -0.35, 0, 0 } },
 }
 local DROP = { sit = 1.0, crouch = 1.4 } -- poses that lower the body (studs); sit = on a 1-stud seat
 
@@ -1236,11 +1236,11 @@ for _, e in ipairs({ cc, bloom, dof }) do
 	ours[e] = true
 end
 local LOOKS = { -- warm, soft, high-key like the reference reels; skin must stay peach (lane run 7: faces washed white)
-	day = { clock = 14.6, bright = 2.1, amb = Color3.fromRGB(175, 155, 140), sat = 0.28, con = 0.04, tint = Color3.fromRGB(255, 236, 222), expo = -0.15, dens = 0.26, haze = 1.4, atmoC = Color3.fromRGB(230, 220, 215) },
-	gold = { clock = 17.0, bright = 2.2, amb = Color3.fromRGB(180, 145, 125), sat = 0.3, con = 0.05, tint = Color3.fromRGB(255, 226, 200), expo = -0.05, dens = 0.3, haze = 1.8, atmoC = Color3.fromRGB(255, 210, 175) },
-	night = { clock = 0.3, bright = 1.8, amb = Color3.fromRGB(115, 125, 175), sat = 0.18, con = 0.06, tint = Color3.fromRGB(215, 222, 255), expo = 1.0, dens = 0.3, haze = 1, atmoC = Color3.fromRGB(50, 60, 95) },
-	morning = { clock = 8.2, bright = 2.0, amb = Color3.fromRGB(165, 160, 165), sat = 0.24, con = 0.04, tint = Color3.fromRGB(255, 240, 230), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(230, 228, 240) },
-	flash = { clock = 15.0, bright = 2.1, amb = Color3.fromRGB(180, 160, 140), sat = 0.05, con = 0.08, tint = Color3.fromRGB(255, 225, 190), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(240, 222, 200) },
+	day = { clock = 15.8, bright = 2.2, amb = Color3.fromRGB(180, 155, 135), sat = 0.34, con = 0.14, tint = Color3.fromRGB(255, 228, 205), expo = -0.15, dens = 0.26, haze = 1.4, atmoC = Color3.fromRGB(230, 220, 215) },
+	gold = { clock = 17.0, bright = 2.2, amb = Color3.fromRGB(180, 145, 125), sat = 0.36, con = 0.14, tint = Color3.fromRGB(255, 218, 185), expo = -0.05, dens = 0.3, haze = 1.8, atmoC = Color3.fromRGB(255, 210, 175) },
+	night = { clock = 0.3, bright = 1.8, amb = Color3.fromRGB(125, 125, 165), sat = 0.24, con = 0.14, tint = Color3.fromRGB(215, 222, 255), expo = 1.0, dens = 0.3, haze = 1, atmoC = Color3.fromRGB(50, 60, 95) },
+	morning = { clock = 8.2, bright = 2.0, amb = Color3.fromRGB(165, 160, 165), sat = 0.32, con = 0.12, tint = Color3.fromRGB(255, 232, 215), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(230, 228, 240) },
+	flash = { clock = 15.0, bright = 2.1, amb = Color3.fromRGB(180, 160, 140), sat = 0.08, con = 0.14, tint = Color3.fromRGB(255, 222, 182), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(240, 222, 200) },
 }
 local curLook = ""
 -- called every frame: the game's own lake-look / weather scripts write Lighting too (lane 5 run 3: plaza shots of
@@ -1669,7 +1669,7 @@ end
 -- pushed out so a CU holds head + shoulders and a chest insert never fills the frame with a shirt
 local function lensDist(d: number): number
 	if d <= 4.2 then
-		return math.max(d * 1.5, 4.6) -- lane 5 run 2: CU at 4.0 still read as a face filling the frame
+		return math.max(d * 1.5, 5.2) -- gate review: CUs cut foreheads at 4.6; lane 5 run 2: CU at 4.0 still read as a face filling the frame
 	end
 	return d
 end
@@ -1824,6 +1824,22 @@ local function applyActor(s: any, A: any, lt: number)
 	local c = CAST[A.key]
 	if not c then
 		return
+	end
+	-- a warm practical light on the face at night (gate review: night shots were flat navy; the reference lights faces)
+	local headP = c.rig:FindFirstChild("Head")
+	if headP then
+		local key = headP:FindFirstChild("ReelKey") :: PointLight?
+		if not key then
+			local k = Instance.new("PointLight")
+			k.Name = "ReelKey"
+			k.Color = Color3.fromRGB(255, 196, 140)
+			k.Brightness = 1.4
+			k.Range = 9
+			k.Shadows = false
+			k.Parent = headP
+			key = k
+		end
+		(key :: PointLight).Enabled = curLook == "night"
 	end
 	local cf, moving, kind = actorCF(s, A, lt)
 	local pose, prev, since = curPose(A, lt)

@@ -193,7 +193,7 @@ end
 -- pushed out so a CU holds head + shoulders and a chest insert never fills the frame with a shirt
 local function lensDist(d: number): number
 	if d <= 4.2 then
-		return math.max(d * 1.5, 4.6) -- lane 5 run 2: CU at 4.0 still read as a face filling the frame
+		return math.max(d * 1.5, 5.2) -- gate review: CUs cut foreheads at 4.6; lane 5 run 2: CU at 4.0 still read as a face filling the frame
 	end
 	return d
 end
@@ -348,6 +348,22 @@ local function applyActor(s: any, A: any, lt: number)
 	local c = CAST[A.key]
 	if not c then
 		return
+	end
+	-- a warm practical light on the face at night (gate review: night shots were flat navy; the reference lights faces)
+	local headP = c.rig:FindFirstChild("Head")
+	if headP then
+		local key = headP:FindFirstChild("ReelKey") :: PointLight?
+		if not key then
+			local k = Instance.new("PointLight")
+			k.Name = "ReelKey"
+			k.Color = Color3.fromRGB(255, 196, 140)
+			k.Brightness = 1.4
+			k.Range = 9
+			k.Shadows = false
+			k.Parent = headP
+			key = k
+		end
+		(key :: PointLight).Enabled = curLook == "night"
 	end
 	local cf, moving, kind = actorCF(s, A, lt)
 	local pose, prev, since = curPose(A, lt)
