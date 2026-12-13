@@ -148,6 +148,13 @@ local function cleanClone(src: Instance): Instance
 			d.CanCollide = false
 			d.CanTouch = false
 			d.CanQuery = true
+			if d.Material == Enum.Material.Neon then -- neon reads as a white blowout under bloom at night
+				d.Material = Enum.Material.SmoothPlastic
+			end
+		elseif d:IsA("Light") then
+			local lt = d :: any
+			lt.Brightness = math.min(lt.Brightness, 0.6)
+			lt.Range = math.min(lt.Range, 10)
 		end
 	end
 	return m
@@ -207,7 +214,20 @@ local function autoSpot(name: string, o: any): CFrame?
 		for gx = -bsize.X / 2 + 3, bsize.X / 2 - 3, 2 do
 			for gz = -bsize.Z / 2 + 3, bsize.Z / 2 - 3, 2 do
 				local wp = bcf * Vector3.new(gx, 0, gz)
-				local r = workspace:Raycast(Vector3.new(wp.X, startY, wp.Z), Vector3.new(0, -3, 0), rp)
+				local from = Vector3.new(wp.X, startY, wp.Z)
+				local r = workspace:Raycast(from, Vector3.new(0, -3, 0), rp)
+				for _ = 1, 4 do -- see through invisible boxes (run R3: Bedroom2 found no floor)
+					if not r or (r.Instance :: BasePart).Transparency < 0.95 then
+						break
+					end
+					local left = 3 - (from.Y - r.Position.Y) - 0.05
+					if left <= 0 then
+						r = nil
+						break
+					end
+					from = r.Position - Vector3.new(0, 0.05, 0)
+					r = workspace:Raycast(from, Vector3.new(0, -left, 0), rp)
+				end
 				if r then
 					local key = math.floor(r.Position.Y * 4 + 0.5)
 					counts[key] = (counts[key] or 0) + 1
@@ -268,6 +288,7 @@ local function autoSpot(name: string, o: any): CFrame?
 	-- f already looks down the lens corridor: the way the actors face (toward the camera)
 	return c and c.f or nil
 end
+local unresolved: { string } = {}
 for k, v in pairs(REC.sets) do -- interior sets: { interior = "<ReelSets name>", x, y, z (studs in its pivot frame), yaw, lamps }
 	if v.interior then
 		local at = interiorFrame(v.interior)
@@ -294,9 +315,14 @@ for k, v in pairs(REC.sets) do -- interior sets: { interior = "<ReelSets name>",
 				a.Parent = interiors
 			end
 		else
-			SETS[k] = SETS[v.fallback or "plaza"]
+			table.insert(unresolved, k)
 		end
 	end
+end
+for _, k in ipairs(unresolved) do -- a missing room borrows another set (after all rooms exist: fallback may be one)
+	local v = REC.sets[k]
+	SETS[k] = SETS[v.fallback or "plaza"] or SETS.plaza
+	log("set", k, "falls back to", v.fallback or "plaza")
 end
 for k, v in pairs(REC.sets) do -- a part may add sets as offsets from these: { from = "beach", x, z, yaw }
 	local base = SETS[v.from]
