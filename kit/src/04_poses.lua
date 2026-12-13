@@ -4,7 +4,7 @@
 -- 18 poses. A pose holds until the next one; act() is a pose that goes back to what was held before.
 local POSES = {
 	"rest", "wave", "point", "point_l", "cheer", "shock", "hands_head", "facepalm", "shrug", "cross", "think", "fists",
-	"reach", "recoil", "slump", "hold", "phone", "give", "sit",
+	"reach", "recoil", "slump", "hold", "phone", "give", "sit", "lantern",
 }
 local P: { [string]: { [string]: { number } } } = {
 	rest = { RightShoulder = { 0.05, 0, 0.03 }, LeftShoulder = { 0.05, 0, -0.03 } },
@@ -24,6 +24,7 @@ local P: { [string]: { [string]: { number } } } = {
 	slump = { RightShoulder = { -0.05, 0, 0 }, LeftShoulder = { -0.05, 0, 0 }, Neck = { -0.45, 0, 0 }, Waist = { -0.18, 0, 0 } },
 	hold = { RightShoulder = { 0.6, 0, -0.1 }, LeftShoulder = { 0.12, 0, 0 }, Neck = { -0.35, 0, 0 } },
 	phone = { RightShoulder = { 1.9, 0, -0.35 }, LeftShoulder = { 0.1, 0, 0 }, Neck = { -0.4, 0, 0 } },
+	lantern = { RightShoulder = { 0.55, 0, 0.12 }, LeftShoulder = { 0.05, 0, -0.03 } }, -- a lamp held out at the side, head up
 	give = { RightShoulder = { 1.05, 0, -0.15 }, LeftShoulder = { 1.05, 0, 0.15 }, Neck = { -0.1, 0, 0 } },
 	sit = { RightHip = { 1.57, 0, 0 }, LeftHip = { 1.57, 0, 0 }, RightShoulder = { 0.3, 0, 0 }, LeftShoulder = { 0.3, 0, 0 } },
 	-- throw parts (Skip a Rock): wind up and release

@@ -32,7 +32,7 @@ local shots, cues = ReelRec.exports(REC)
 -- extra checks: shot lengths, face/pose names, actor counts
 local POSES = { rest = 1, wave = 1, point = 1, point_l = 1, cheer = 1, shock = 1, hands_head = 1, facepalm = 1, shrug = 1,
 	cross = 1, think = 1, fists = 1, reach = 1, recoil = 1, slump = 1, hold = 1, phone = 1, give = 1, sit = 1,
-	wind = 1, release = 1, fish = 1, crouch = 1 }
+	wind = 1, release = 1, fish = 1, crouch = 1, lantern = 1 }
 local FACES = {}
 for _, f in ipairs({ "neutral", "happy", "grin", "laugh", "joy", "shock", "gasp", "scared", "worried", "sad", "cry", "angry",
 	"yell", "smug", "sly", "wink", "determined", "oops", "embarrassed", "love", "sleepy", "bored", "confused", "suspicious",

@@ -7,7 +7,7 @@ return function(K: any)
 	K.cast({ Narr = "Narrator", Gus = "Gus", YWyn = "YoungWyn", Mayor = "Mayor", Bea = "Bea", Kid2 = "Kid2" })
 	K.hideNpcs({ "Gus", "Puddle", "Bea", "Finn" })
 	local POSES = { "rest", "wave", "point", "point_l", "cheer", "shock", "hands_head", "facepalm", "shrug", "cross",
-		"think", "fists", "reach", "recoil", "slump", "hold", "phone", "give", "sit", "wind", "release", "fish", "crouch" }
+		"think", "fists", "reach", "recoil", "slump", "hold", "phone", "give", "sit", "wind", "release", "fish", "crouch", "lantern" }
 	local FACES = { "neutral", "happy", "grin", "laugh", "joy", "shock", "gasp", "scared", "worried", "sad", "cry", "angry",
 		"yell", "smug", "sly", "wink", "determined", "oops", "embarrassed", "love", "sleepy", "bored", "confused", "suspicious",
 		"proud", "dizzy", "lookup", "talk" }
