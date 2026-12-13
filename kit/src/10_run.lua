@@ -448,12 +448,18 @@ local function applyAnims(s: any, c: any, A: any, lt: number, moving: boolean, k
 		if key.v ~= "sit" then
 			action = math.max(action, w)
 		end
+		if key.v == "sit" then
+			want.sit = { w, 0 }
+		end
 	end
 	if k then
 		local kin = smooth((lt - k.t) / 0.2)
 		addKey(k, kin)
 		addKey(p, 1 - kin)
 	end
+	-- sitting is drawn on the hips (the R6 sit clip throws both arms straight out): the joint loop reads A.sitW
+	A.sitW = want.sit and want.sit[1] or 0
+	want.sit = nil
 	for name, tr in pairs(tracks) do
 		local wv = want[name]
 		if wv then
@@ -593,16 +599,19 @@ local function applyActor(s: any, A: any, lt: number)
 			local life = (1 - action) * (A.still and 0 or 1)
 			local ph0 = s.t0 + #A.key * 1.37
 			if name == "Waist" then
-				y += math.sin((lt + ph0) * 0.9) * 0.05 * life
-				z += math.sin((lt + ph0) * 0.7) * 0.03 * life
+				y += math.sin((lt + ph0) * 0.9) * 0.08 * life
+				z += math.sin((lt + ph0) * 0.7) * 0.04 * life
 			elseif name == "Neck" then
-				y += math.sin((lt + ph0) * 1.1) * 0.08 * life
-				x += math.sin((lt + ph0) * 1.6 + 0.7) * 0.04 * life
+				y += math.sin((lt + ph0) * 1.1) * 0.16 * life
+				x += math.sin((lt + ph0) * 1.6 + 0.7) * 0.06 * life
 			elseif name == "RightShoulder" then
-				x += math.sin((lt + ph0) * 1.4) * 0.07 * life
+				x += math.sin((lt + ph0) * 1.4) * 0.12 * life
 			elseif name == "LeftShoulder" then
-				x += math.sin((lt + ph0) * 1.25 + 2.1) * 0.07 * life
+				x += math.sin((lt + ph0) * 1.25 + 2.1) * 0.12 * life
 			end
+		end
+		if (A.sitW or 0) > 0 and (name == "RightHip" or name == "LeftHip") then
+			x += 1.57 * A.sitW
 		end
 		if A.talkNow and action < 0.5 and (pose == "rest" or pose == "slump") then -- a hand that moves while talking
 			if name == "RightShoulder" then
@@ -632,6 +641,24 @@ local function applyActor(s: any, A: any, lt: number)
 			end
 		end
 		setJoint(j, x, y, z)
+	end
+	-- measured arm angles once per actor per shot (lane run R2: arms read flared; this says how much is real)
+	if lt >= s.dur * 0.5 then
+		s._armLog = s._armLog or {}
+		if not s._armLog[A.key] then
+			s._armLog[A.key] = true
+			local torso = c.rig:FindFirstChild("Torso") :: BasePart?
+			local ra = c.rig:FindFirstChild("Right Arm") :: BasePart?
+			local la = c.rig:FindFirstChild("Left Arm") :: BasePart?
+			if torso and ra and la then
+				local function deg(v: number): number
+					return math.floor(math.deg(math.asin(math.clamp(v, -1, 1))) + 0.5)
+				end
+				local rd, ld = -ra.CFrame.UpVector, -la.CFrame.UpVector
+				log("ARMS", s.id, A.key, "pose", curPose(A, lt), "R out", deg(rd:Dot(torso.CFrame.RightVector)), "fwd", deg(rd:Dot(torso.CFrame.LookVector)),
+					"L out", deg(-ld:Dot(torso.CFrame.RightVector)), "fwd", deg(ld:Dot(torso.CFrame.LookVector)))
+			end
+		end
 	end
 	-- face (+ talking mouth, automatic blink)
 	local fk = lastKey(A.faces, lt)

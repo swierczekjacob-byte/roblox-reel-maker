@@ -7,7 +7,7 @@ local POSES = {
 	"reach", "recoil", "slump", "hold", "phone", "give", "sit", "lantern",
 }
 local P: { [string]: { [string]: { number } } } = {
-	rest = { RightShoulder = { 0.05, 0, -0.1 }, LeftShoulder = { 0.05, 0, 0.1 } }, -- a little in: R6 arms read flared on camera (lane run R)
+	rest = { RightShoulder = { 0.05, 0, -0.04 }, LeftShoulder = { 0.05, 0, 0.04 } }, -- arms hang a hair in
 	wave = { RightShoulder = { 2.7, 0, 0.4 }, LeftShoulder = { 0.05, 0, -0.03 }, Neck = { 0.1, 0, 0 } },
 	point = { RightShoulder = { 1.55, 0, 0.1 }, LeftShoulder = { 0.05, 0, -0.03 } },
 	point_l = { LeftShoulder = { 1.55, 0, -0.1 }, RightShoulder = { 0.05, 0, 0.03 } },

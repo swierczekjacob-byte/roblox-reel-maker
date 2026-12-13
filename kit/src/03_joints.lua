@@ -9,17 +9,20 @@ local JOINT_BY_PART = {
 -- R6 Motor6D C0 frames are turned, so the R15-style values (x = raise forward / chin up, y = turn, z = out from the
 -- body for the right side) are remapped per joint (worked out from the R6 C0 matrices)
 local R6MAP = {
+	-- z sign (Dec 13 fix): about the joint's X axis (forward for the right arm, backward for the left), a positive
+	-- angle swings the hanging arm toward the torso, so "out" is -z on the right and +z on the left (lane run R2: the
+	-- old map turned every "out" in and every "in" out, so rest arms flared)
 	RightShoulder = function(x: number, y: number, z: number): CFrame
-		return CFrame.Angles(z, y, x)
+		return CFrame.Angles(-z, y, x)
 	end,
 	LeftShoulder = function(x: number, y: number, z: number): CFrame
-		return CFrame.Angles(-z, y, -x)
+		return CFrame.Angles(z, y, -x)
 	end,
 	RightHip = function(x: number, y: number, z: number): CFrame
-		return CFrame.Angles(z, y, x)
+		return CFrame.Angles(-z, y, x)
 	end,
 	LeftHip = function(x: number, y: number, z: number): CFrame
-		return CFrame.Angles(-z, y, -x)
+		return CFrame.Angles(z, y, -x)
 	end,
 	Neck = function(x: number, y: number, z: number): CFrame
 		return CFrame.Angles(-x, z, y)

@@ -659,17 +659,20 @@ local JOINT_BY_PART = {
 -- R6 Motor6D C0 frames are turned, so the R15-style values (x = raise forward / chin up, y = turn, z = out from the
 -- body for the right side) are remapped per joint (worked out from the R6 C0 matrices)
 local R6MAP = {
+	-- z sign (Dec 13 fix): about the joint's X axis (forward for the right arm, backward for the left), a positive
+	-- angle swings the hanging arm toward the torso, so "out" is -z on the right and +z on the left (lane run R2: the
+	-- old map turned every "out" in and every "in" out, so rest arms flared)
 	RightShoulder = function(x: number, y: number, z: number): CFrame
-		return CFrame.Angles(z, y, x)
+		return CFrame.Angles(-z, y, x)
 	end,
 	LeftShoulder = function(x: number, y: number, z: number): CFrame
-		return CFrame.Angles(-z, y, -x)
+		return CFrame.Angles(z, y, -x)
 	end,
 	RightHip = function(x: number, y: number, z: number): CFrame
-		return CFrame.Angles(z, y, x)
+		return CFrame.Angles(-z, y, x)
 	end,
 	LeftHip = function(x: number, y: number, z: number): CFrame
-		return CFrame.Angles(-z, y, -x)
+		return CFrame.Angles(z, y, -x)
 	end,
 	Neck = function(x: number, y: number, z: number): CFrame
 		return CFrame.Angles(-x, z, y)
@@ -728,7 +731,7 @@ local POSES = {
 	"reach", "recoil", "slump", "hold", "phone", "give", "sit", "lantern",
 }
 local P: { [string]: { [string]: { number } } } = {
-	rest = { RightShoulder = { 0.05, 0, -0.1 }, LeftShoulder = { 0.05, 0, 0.1 } }, -- a little in: R6 arms read flared on camera (lane run R)
+	rest = { RightShoulder = { 0.05, 0, -0.04 }, LeftShoulder = { 0.05, 0, 0.04 } }, -- arms hang a hair in
 	wave = { RightShoulder = { 2.7, 0, 0.4 }, LeftShoulder = { 0.05, 0, -0.03 }, Neck = { 0.1, 0, 0 } },
 	point = { RightShoulder = { 1.55, 0, 0.1 }, LeftShoulder = { 0.05, 0, -0.03 } },
 	point_l = { LeftShoulder = { 1.55, 0, -0.1 }, RightShoulder = { 0.05, 0, 0.03 } },
@@ -1309,18 +1312,31 @@ local function autoSpot(name: string, o: any): CFrame?
 	local ov = OverlapParams.new()
 	ov.FilterType = Enum.RaycastFilterType.Include
 	ov.FilterDescendantsInstances = { m }
-	local startY = bottom + (o.floor or 2.5) + 1.5
 	local hits = {}
 	local counts: { [number]: number } = {}
-	for gx = -bsize.X / 2 + 3, bsize.X / 2 - 3, 2 do
-		for gz = -bsize.Z / 2 + 3, bsize.Z / 2 - 3, 2 do
-			local wp = bcf * Vector3.new(gx, 0, gz)
-			local r = workspace:Raycast(Vector3.new(wp.X, startY, wp.Z), Vector3.new(0, -(o.floor or 2.5) - 2.5, 0), rp)
-			if r then
-				local key = math.floor(r.Position.Y * 4 + 0.5)
-				counts[key] = (counts[key] or 0) + 1
-				table.insert(hits, { p = r.Position, key = key, gx = gx, gz = gz })
+	-- the floor: the most common height a short ray from just over the floor hint lands on. Hints tried in turn
+	-- (run R2: Bedroom2's floor was not at 2.8 and it found no spot)
+	for _, hint in ipairs({ o.floor or 2.5, 1, 2, 3, 4, 5, 6 }) do
+		table.clear(hits)
+		table.clear(counts)
+		local startY = bottom + hint + 1.5
+		for gx = -bsize.X / 2 + 3, bsize.X / 2 - 3, 2 do
+			for gz = -bsize.Z / 2 + 3, bsize.Z / 2 - 3, 2 do
+				local wp = bcf * Vector3.new(gx, 0, gz)
+				local r = workspace:Raycast(Vector3.new(wp.X, startY, wp.Z), Vector3.new(0, -3, 0), rp)
+				if r then
+					local key = math.floor(r.Position.Y * 4 + 0.5)
+					counts[key] = (counts[key] or 0) + 1
+					table.insert(hits, { p = r.Position, key = key, gx = gx, gz = gz })
+				end
 			end
+		end
+		local nMax = 0
+		for _, n in pairs(counts) do
+			nMax = math.max(nMax, n)
+		end
+		if nMax >= 12 then
+			break
 		end
 	end
 	local best, bestN = nil, 0
@@ -1342,17 +1358,22 @@ local function autoSpot(name: string, o: any): CFrame?
 		return true
 	end
 	local cands = {}
-	for _, h in ipairs(hits) do
+	for _, fit in ipairs({ { 7, 2.5, 4.5, 8 }, { 6, 2, 3.5, 6.5 } }) do -- full fit, then a tighter one
+		if #cands > 0 then
+			break
+		end
+		for _, h in ipairs(hits) do
 		if math.abs(h.key - best) <= 1 then
 			for _, yawDeg in ipairs({ 0, 90, 180, 270 }) do
 				local f = CFrame.new(h.p) * (bcf - bcf.Position) * CFrame.Angles(0, math.rad(yawDeg), 0)
-				if empty(f * CFrame.new(0, 3.2, 0), Vector3.new(7, 5.2, 2.5), h.p.Y)
-					and empty(f * CFrame.new(0, 3.6, -5.5), Vector3.new(4.5, 3.5, 8), h.p.Y) then
+				if empty(f * CFrame.new(0, 3.2, 0), Vector3.new(fit[1], 5.2, fit[2]), h.p.Y)
+					and empty(f * CFrame.new(0, 3.6, -(fit[4] / 2 + 1.5)), Vector3.new(fit[3], 3.5, fit[4]), h.p.Y) then
 					local busy = #workspace:GetPartBoundsInBox(f * CFrame.new(0, 3, 4.5), Vector3.new(10, 6, 5), ov)
 					local score = math.min(busy, 40) - (math.abs(h.gx) + math.abs(h.gz)) * 0.15
 					table.insert(cands, { f = f, score = score })
 				end
 			end
+		end
 		end
 	end
 	table.sort(cands, function(a, b)
@@ -1528,16 +1549,50 @@ local function propModel(kind: string): Model
 	elseif kind == "box" then -- a moving box carried in both hands
 		main = part({ Size = Vector3.new(1.9, 1.4, 1.5), Color = Color3.fromRGB(196, 158, 108), Material = Enum.Material.Cardboard, Parent = m })
 		part({ Size = Vector3.new(1.92, 0.25, 1.52), CFrame = CFrame.new(0, 0.5, 0), Color = Color3.fromRGB(205, 190, 150), Material = Enum.Material.SmoothPlastic, Parent = m })
+	elseif kind == "lantern" and ReplicatedStorage:FindFirstChild("ReelSets") and (ReplicatedStorage :: any).ReelSets:FindFirstChild("Lantern") then
+		-- the store lantern (run R2: the built neon block blew the frame out), shrunk to hand size, one soft light
+		local src = (ReplicatedStorage :: any).ReelSets.Lantern:Clone()
+		for _, d in ipairs(src:GetDescendants()) do
+			if d:IsA("LuaSourceContainer") then
+				d:Destroy()
+			elseif d:IsA("BasePart") then
+				d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery = true, false, false, true
+			elseif d:IsA("Light") then
+				d.Enabled = false
+			end
+		end
+		if src:IsA("Model") then
+			src:ScaleTo(0.6)
+		end
+		for _, d in ipairs(src:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Parent = m
+			end
+		end
+		src:Destroy()
+		main = m:FindFirstChildWhichIsA("BasePart") :: BasePart
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromRGB(255, 185, 115)
+		l.Brightness = 1.0
+		l.Range = 9
+		l.Shadows = true
+		l.Parent = main
 	elseif kind == "lantern" then -- a warm hand lantern (motivated light on the face at night)
-		main = part({ Size = Vector3.new(0.55, 0.75, 0.55), Color = Color3.fromRGB(255, 205, 120), Material = Enum.Material.Neon, Transparency = 0.15, Parent = m })
+		main = part({ Size = Vector3.new(0.45, 0.6, 0.45), Color = Color3.fromRGB(240, 190, 110), Material = Enum.Material.Glass, Transparency = 0.3, Parent = m })
 		part({ Size = Vector3.new(0.7, 0.12, 0.7), CFrame = CFrame.new(0, 0.43, 0), Color = Color3.fromRGB(45, 40, 38), Material = Enum.Material.Metal, Parent = m })
 		part({ Size = Vector3.new(0.7, 0.12, 0.7), CFrame = CFrame.new(0, -0.43, 0), Color = Color3.fromRGB(45, 40, 38), Material = Enum.Material.Metal, Parent = m })
 		local l = Instance.new("PointLight")
 		l.Color = Color3.fromRGB(255, 190, 120)
-		l.Brightness = 1.6
-		l.Range = 11
+		l.Brightness = 1.0
+		l.Range = 9
 		l.Shadows = true
 		l.Parent = main
+	elseif kind == "bench" then -- a plain wooden bench, seat top 1.5 studs up (sit with drop 0.5)
+		part({ Size = Vector3.new(5, 0.3, 1.6), CFrame = CFrame.new(0, 1.35, 0), Color = Color3.fromRGB(120, 85, 55), Material = Enum.Material.Wood, Parent = m })
+		for _, x in ipairs({ -2.1, 2.1 }) do
+			part({ Size = Vector3.new(0.3, 1.2, 1.4), CFrame = CFrame.new(x, 0.6, 0), Color = Color3.fromRGB(95, 65, 45), Material = Enum.Material.Wood, Parent = m })
+		end
+		main = part({ Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(0, -0.3, 0), Transparency = 1, CanQuery = false, Parent = m })
 	elseif kind == "rope" then -- two posts and a sagging red rope across (the roped-off dock); origin at the ground
 		main = part({ Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(0, -0.3, 0), Transparency = 1, CanQuery = false, Parent = m })
 		part({ Size = Vector3.new(0.35, 3.2, 0.35), CFrame = CFrame.new(-2.2, 1.6, 0), Color = Color3.fromRGB(90, 65, 45), Material = Enum.Material.Wood, Parent = m })
@@ -2168,12 +2223,18 @@ local function applyAnims(s: any, c: any, A: any, lt: number, moving: boolean, k
 		if key.v ~= "sit" then
 			action = math.max(action, w)
 		end
+		if key.v == "sit" then
+			want.sit = { w, 0 }
+		end
 	end
 	if k then
 		local kin = smooth((lt - k.t) / 0.2)
 		addKey(k, kin)
 		addKey(p, 1 - kin)
 	end
+	-- sitting is drawn on the hips (the R6 sit clip throws both arms straight out): the joint loop reads A.sitW
+	A.sitW = want.sit and want.sit[1] or 0
+	want.sit = nil
 	for name, tr in pairs(tracks) do
 		local wv = want[name]
 		if wv then
@@ -2313,16 +2374,19 @@ local function applyActor(s: any, A: any, lt: number)
 			local life = (1 - action) * (A.still and 0 or 1)
 			local ph0 = s.t0 + #A.key * 1.37
 			if name == "Waist" then
-				y += math.sin((lt + ph0) * 0.9) * 0.05 * life
-				z += math.sin((lt + ph0) * 0.7) * 0.03 * life
+				y += math.sin((lt + ph0) * 0.9) * 0.08 * life
+				z += math.sin((lt + ph0) * 0.7) * 0.04 * life
 			elseif name == "Neck" then
-				y += math.sin((lt + ph0) * 1.1) * 0.08 * life
-				x += math.sin((lt + ph0) * 1.6 + 0.7) * 0.04 * life
+				y += math.sin((lt + ph0) * 1.1) * 0.16 * life
+				x += math.sin((lt + ph0) * 1.6 + 0.7) * 0.06 * life
 			elseif name == "RightShoulder" then
-				x += math.sin((lt + ph0) * 1.4) * 0.07 * life
+				x += math.sin((lt + ph0) * 1.4) * 0.12 * life
 			elseif name == "LeftShoulder" then
-				x += math.sin((lt + ph0) * 1.25 + 2.1) * 0.07 * life
+				x += math.sin((lt + ph0) * 1.25 + 2.1) * 0.12 * life
 			end
+		end
+		if (A.sitW or 0) > 0 and (name == "RightHip" or name == "LeftHip") then
+			x += 1.57 * A.sitW
 		end
 		if A.talkNow and action < 0.5 and (pose == "rest" or pose == "slump") then -- a hand that moves while talking
 			if name == "RightShoulder" then
@@ -2352,6 +2416,24 @@ local function applyActor(s: any, A: any, lt: number)
 			end
 		end
 		setJoint(j, x, y, z)
+	end
+	-- measured arm angles once per actor per shot (lane run R2: arms read flared; this says how much is real)
+	if lt >= s.dur * 0.5 then
+		s._armLog = s._armLog or {}
+		if not s._armLog[A.key] then
+			s._armLog[A.key] = true
+			local torso = c.rig:FindFirstChild("Torso") :: BasePart?
+			local ra = c.rig:FindFirstChild("Right Arm") :: BasePart?
+			local la = c.rig:FindFirstChild("Left Arm") :: BasePart?
+			if torso and ra and la then
+				local function deg(v: number): number
+					return math.floor(math.deg(math.asin(math.clamp(v, -1, 1))) + 0.5)
+				end
+				local rd, ld = -ra.CFrame.UpVector, -la.CFrame.UpVector
+				log("ARMS", s.id, A.key, "pose", curPose(A, lt), "R out", deg(rd:Dot(torso.CFrame.RightVector)), "fwd", deg(rd:Dot(torso.CFrame.LookVector)),
+					"L out", deg(-ld:Dot(torso.CFrame.RightVector)), "fwd", deg(ld:Dot(torso.CFrame.LookVector)))
+			end
+		end
 	end
 	-- face (+ talking mouth, automatic blink)
 	local fk = lastKey(A.faces, lt)
