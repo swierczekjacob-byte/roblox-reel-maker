@@ -589,6 +589,21 @@ local function applyActor(s: any, A: any, lt: number)
 		elseif name == "Waist" then
 			x += math.sin(lt * 2.1 + #A.key) * 0.02 -- breathing
 		end
+		if amp == 0 and not moving then -- life: people shift their weight and glance about (lane run R: idle alone read frozen)
+			local life = (1 - action) * (A.still and 0 or 1)
+			local ph0 = s.t0 + #A.key * 1.37
+			if name == "Waist" then
+				y += math.sin((lt + ph0) * 0.9) * 0.05 * life
+				z += math.sin((lt + ph0) * 0.7) * 0.03 * life
+			elseif name == "Neck" then
+				y += math.sin((lt + ph0) * 1.1) * 0.08 * life
+				x += math.sin((lt + ph0) * 1.6 + 0.7) * 0.04 * life
+			elseif name == "RightShoulder" then
+				x += math.sin((lt + ph0) * 1.4) * 0.07 * life
+			elseif name == "LeftShoulder" then
+				x += math.sin((lt + ph0) * 1.25 + 2.1) * 0.07 * life
+			end
+		end
 		if A.talkNow and action < 0.5 and (pose == "rest" or pose == "slump") then -- a hand that moves while talking
 			if name == "RightShoulder" then
 				x += (0.35 + 0.25 * math.sin(lt * 5.3 + #A.key)) * A.talkNow

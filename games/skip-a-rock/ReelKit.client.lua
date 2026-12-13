@@ -728,7 +728,7 @@ local POSES = {
 	"reach", "recoil", "slump", "hold", "phone", "give", "sit", "lantern",
 }
 local P: { [string]: { [string]: { number } } } = {
-	rest = { RightShoulder = { 0.05, 0, 0.03 }, LeftShoulder = { 0.05, 0, -0.03 } },
+	rest = { RightShoulder = { 0.05, 0, -0.1 }, LeftShoulder = { 0.05, 0, 0.1 } }, -- a little in: R6 arms read flared on camera (lane run R)
 	wave = { RightShoulder = { 2.7, 0, 0.4 }, LeftShoulder = { 0.05, 0, -0.03 }, Neck = { 0.1, 0, 0 } },
 	point = { RightShoulder = { 1.55, 0, 0.1 }, LeftShoulder = { 0.05, 0, -0.03 } },
 	point_l = { LeftShoulder = { 1.55, 0, -0.1 }, RightShoulder = { 0.05, 0, 0.03 } },
@@ -1164,9 +1164,27 @@ local function ignoreList(): { Instance }
 	end
 	return l
 end
+-- interiors placed later register their boxes here: a point inside one is grounded from just above it (from 40 up
+-- the ray hit the roof: lane run R, actors on the cabin shingles)
+local INTERIOR_BOXES: { { cf: CFrame, size: Vector3 } } = {}
+local function insideInterior(p: Vector3): boolean
+	for _, b in ipairs(INTERIOR_BOXES) do
+		local l = b.cf:PointToObjectSpace(p)
+		if math.abs(l.X) <= b.size.X / 2 and math.abs(l.Z) <= b.size.Z / 2 and l.Y >= -b.size.Y / 2 - 2 and l.Y <= b.size.Y / 2 then
+			return true
+		end
+	end
+	return false
+end
 -- ground under p: (point, isWater)
 local function ground(p: Vector3): (Vector3, boolean)
 	rayP.FilterDescendantsInstances = ignoreList()
+	if insideInterior(p) then
+		local ri = workspace:Raycast(Vector3.new(p.X, p.Y + 3, p.Z), Vector3.new(0, -8, 0), rayP)
+		if ri then
+			return ri.Position, false
+		end
+	end
 	local r = workspace:Raycast(Vector3.new(p.X, p.Y + 40, p.Z), Vector3.new(0, -120, 0), rayP)
 	if not r then
 		return Vector3.new(p.X, W, p.Z), true
@@ -1248,6 +1266,7 @@ local function cleanClone(src: Instance): Instance
 	return m
 end
 local INTERIOR_AT: { [string]: CFrame } = {}
+local INTERIOR_MODEL: { [string]: any } = {}
 local nInterior = 0
 local function interiorFrame(name: string): CFrame?
 	if INTERIOR_AT[name] then
@@ -1268,16 +1287,94 @@ local function interiorFrame(name: string): CFrame?
 	end
 	m.Parent = interiors
 	INTERIOR_AT[name] = at
+	INTERIOR_MODEL[name] = m
+	local bcf, bsize = (m :: any):GetBoundingBox()
+	table.insert(INTERIOR_BOXES, { cf = bcf, size = bsize })
 	log("interior", name, at.Position)
 	return at
+end
+-- find an open floor spot in a store room on its own (the recon can't see furniture inside the models): the actors'
+-- strip (7 x 5.5 x 2.5) and a lens corridor in front (4.5 x 3.5 x 8) must be empty of the room's parts, and the more
+-- furniture behind them the better (a busy background). Returns the n-th best (`pick`) as a set frame.
+local function autoSpot(name: string, o: any): CFrame?
+	local m = INTERIOR_MODEL[name]
+	if not m then
+		return nil
+	end
+	local bcf, bsize = m:GetBoundingBox()
+	local bottom = bcf.Position.Y - bsize.Y / 2
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Include
+	rp.FilterDescendantsInstances = { m }
+	local ov = OverlapParams.new()
+	ov.FilterType = Enum.RaycastFilterType.Include
+	ov.FilterDescendantsInstances = { m }
+	local startY = bottom + (o.floor or 2.5) + 1.5
+	local hits = {}
+	local counts: { [number]: number } = {}
+	for gx = -bsize.X / 2 + 3, bsize.X / 2 - 3, 2 do
+		for gz = -bsize.Z / 2 + 3, bsize.Z / 2 - 3, 2 do
+			local wp = bcf * Vector3.new(gx, 0, gz)
+			local r = workspace:Raycast(Vector3.new(wp.X, startY, wp.Z), Vector3.new(0, -(o.floor or 2.5) - 2.5, 0), rp)
+			if r then
+				local key = math.floor(r.Position.Y * 4 + 0.5)
+				counts[key] = (counts[key] or 0) + 1
+				table.insert(hits, { p = r.Position, key = key, gx = gx, gz = gz })
+			end
+		end
+	end
+	local best, bestN = nil, 0
+	for k, n in pairs(counts) do
+		if n > bestN then
+			best, bestN = k, n
+		end
+	end
+	if not best then
+		warn("[Reel] autoSpot: no floor in " .. name)
+		return nil
+	end
+	local function empty(cf: CFrame, size: Vector3, floorY: number): boolean
+		for _, pt in ipairs(workspace:GetPartBoundsInBox(cf, size, ov)) do
+			if pt.Transparency < 0.95 and pt.Position.Y + pt.Size.Y / 2 > floorY + 0.35 then
+				return false
+			end
+		end
+		return true
+	end
+	local cands = {}
+	for _, h in ipairs(hits) do
+		if math.abs(h.key - best) <= 1 then
+			for _, yawDeg in ipairs({ 0, 90, 180, 270 }) do
+				local f = CFrame.new(h.p) * (bcf - bcf.Position) * CFrame.Angles(0, math.rad(yawDeg), 0)
+				if empty(f * CFrame.new(0, 3.2, 0), Vector3.new(7, 5.2, 2.5), h.p.Y)
+					and empty(f * CFrame.new(0, 3.6, -5.5), Vector3.new(4.5, 3.5, 8), h.p.Y) then
+					local busy = #workspace:GetPartBoundsInBox(f * CFrame.new(0, 3, 4.5), Vector3.new(10, 6, 5), ov)
+					local score = math.min(busy, 40) - (math.abs(h.gx) + math.abs(h.gz)) * 0.15
+					table.insert(cands, { f = f, score = score })
+				end
+			end
+		end
+	end
+	table.sort(cands, function(a, b)
+		return a.score > b.score
+	end)
+	local c = cands[o.pick or 1] or cands[1]
+	log("autoSpot", name, #cands, "spots", c and string.format("score %.1f", c.score) or "NONE")
+	-- f already looks down the lens corridor: the way the actors face (toward the camera)
+	return c and c.f or nil
 end
 for k, v in pairs(REC.sets) do -- interior sets: { interior = "<ReelSets name>", x, y, z (studs in its pivot frame), yaw, lamps }
 	if v.interior then
 		local at = interiorFrame(v.interior)
-		if at then
-			local p = at * CFrame.new(v.x or 0, (v.y or 0) + 3, -(v.z or 0))
-			local g = ground(p.Position)
-			SETS[k] = CFrame.new(g) * (at - at.Position) * CFrame.Angles(0, math.rad(v.yaw or 0), 0)
+		local spot = at and v.spot == "auto" and autoSpot(v.interior, v) or nil
+		if at and (spot or v.spot ~= "auto") then
+			if spot then
+				SETS[k] = spot * CFrame.Angles(0, math.rad(v.yaw or 0), 0)
+			else
+				local p = at * CFrame.new(v.x or 0, (v.y or 0) + 3, -(v.z or 0))
+				local g = ground(p.Position)
+				SETS[k] = CFrame.new(g) * (at - at.Position) * CFrame.Angles(0, math.rad(v.yaw or 0), 0)
+			end
 			for _, l in ipairs(v.lamps or {}) do -- warm practical lights: { x, y, z, brightness, range } in the set frame
 				local a = Instance.new("Part")
 				a.Anchored, a.CanCollide, a.CanQuery, a.CanTouch, a.Transparency = true, false, false, false, 1
@@ -2211,6 +2308,21 @@ local function applyActor(s: any, A: any, lt: number)
 			end
 		elseif name == "Waist" then
 			x += math.sin(lt * 2.1 + #A.key) * 0.02 -- breathing
+		end
+		if amp == 0 and not moving then -- life: people shift their weight and glance about (lane run R: idle alone read frozen)
+			local life = (1 - action) * (A.still and 0 or 1)
+			local ph0 = s.t0 + #A.key * 1.37
+			if name == "Waist" then
+				y += math.sin((lt + ph0) * 0.9) * 0.05 * life
+				z += math.sin((lt + ph0) * 0.7) * 0.03 * life
+			elseif name == "Neck" then
+				y += math.sin((lt + ph0) * 1.1) * 0.08 * life
+				x += math.sin((lt + ph0) * 1.6 + 0.7) * 0.04 * life
+			elseif name == "RightShoulder" then
+				x += math.sin((lt + ph0) * 1.4) * 0.07 * life
+			elseif name == "LeftShoulder" then
+				x += math.sin((lt + ph0) * 1.25 + 2.1) * 0.07 * life
+			end
 		end
 		if A.talkNow and action < 0.5 and (pose == "rest" or pose == "slump") then -- a hand that moves while talking
 			if name == "RightShoulder" then

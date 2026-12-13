@@ -15,14 +15,29 @@ return function(K: any)
 	K.dress({
 		sign = { kind = "sign", set = "beach", x = -8.5, z = -4, yaw = 0, text = "NO SKIPPING\nBY ORDER OF THE MAYOR" },
 		pebbles = { kind = "pebbles", set = "beach", x = 3.5, z = 1.5 },
-		trophies = { kind = "trophies", set = "basement", x = 0.5, z = -1.6, yaw = 0 },
+		trophies = { kind = "trophies", set = "basement", x = 2.4, z = -2.2, yaw = 0 },
+		-- free store dressing (ReplicatedStorage.ReelSets, inserted by the lane): busy backgrounds like the reference
+		shelf = { kind = "model", model = "Shelf", set = "basement", x = -2.6, z = -3.4, yaw = 90 },
+		barrel = { kind = "model", model = "Market", child = "Barrel", set = "dock", x = -1.5, z = -2.6 },
+		dockbox = { kind = "model", model = "Market", child = "BoxA", set = "dock", x = -1.4, z = -3.6, yaw = 15 },
+		docklamp = { kind = "model", model = "Lantern", set = "dock", x = 1.5, z = -2.8 },
+		boat = { kind = "model", model = "Boat", set = "underdock", x = 4.5, z = 1.5, yaw = 20 },
+		stallA = { kind = "model", model = "Market", child = "StallA", set = "plaza", x = -9, z = -5, yaw = 20 },
+		stallB = { kind = "model", model = "Market", child = "StallB", set = "plaza", x = 9, z = -5.5, yaw = -20 },
+		lights = { kind = "model", model = "LightString", set = "plaza", x = 0, z = -4.5 },
+		bench = { kind = "model", model = "CityProps", child = "MetalBench_01_A", set = "plaza", x = 5.5, z = -2.6, yaw = 90 },
+		planter = { kind = "model", model = "CityProps", child = "Planter_Round_01_A", set = "plaza", x = -5.6, z = -2.6 },
+		chair = { kind = "model", model = "BeachChair", set = "beach", x = -6.2, z = -1.4, yaw = 30 },
+		lamppost = { kind = "model", model = "CityProps", child = "StreetLamp_Small_Var01", set = "street", x = -3.4, z = -3 },
+		mailbox = { kind = "model", model = "CityProps", child = "Mailbox_01_A", set = "street", x = 3.6, z = -3.4 },
 	})
-	-- interiors from free store models (the lane inserts them into ReplicatedStorage.ReelSets; spots from the recon run)
+	-- interiors from free store models (the lane inserts them into ReplicatedStorage.ReelSets). The kit finds an open
+	-- floor spot with furniture behind on its own (spot = "auto"); floor = studs from the model's bottom to its floor.
 	K.sets({
-		bedroom = { interior = "Bedroom", x = 0, z = 0, fallback = "plaza", lamps = { { 0, 6, 0, 1.0, 18 } } },
-		kidroom = { interior = "Bedroom2", x = 0, z = 0, fallback = "plaza", lamps = { { 0, 6, 0, 1.0, 18 } } },
-		basement = { interior = "Basement", x = 0, z = 0, fallback = "underdock", lamps = { { 0, 6, 0, 0.6, 16 } } },
-		cabin = { interior = "Cabin", x = 0, z = 0, fallback = "plaza", lamps = { { 0, 6, 0, 1.0, 18 } } },
+		bedroom = { interior = "Bedroom", spot = "auto", floor = 2.6, fallback = "plaza", lamps = { { 0, 6, 0, 0.8, 16 } } },
+		kidroom = { interior = "Bedroom2", spot = "auto", floor = 2.8, fallback = "plaza", lamps = { { 0, 6, 0, 0.8, 16 } } },
+		basement = { interior = "LogHouse", spot = "auto", floor = 2.5, fallback = "underdock", lamps = { { 0, 6, 0, 0.7, 18 } } },
+		cabin = { interior = "Cabin", spot = "auto", floor = 1.8, fallback = "plaza", lamps = { { 0, 6, 0, 0.8, 16 } } },
 	})
 
 	-- the stone skipping out across the lake from the dock end (rings where it touched); params: t (time offset), speed
