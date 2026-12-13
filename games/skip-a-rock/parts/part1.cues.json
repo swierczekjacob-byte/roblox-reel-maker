@@ -11,7 +11,7 @@
     "kind": "tick",
     "params": {},
     "seed": 2,
-    "t": 1.502
+    "t": 1.905
   },
   {
     "auto": true,
@@ -19,7 +19,7 @@
     "kind": "whoosh",
     "params": {},
     "seed": 3,
-    "t": 2.77
+    "t": 3.255
   },
   {
     "auto": true,
@@ -27,28 +27,28 @@
     "kind": "whoosh",
     "params": {},
     "seed": 4,
-    "t": 3.69
+    "t": 4.39
   },
   {
     "gain_db": 0,
     "kind": "tick",
     "params": {},
     "seed": 5,
-    "t": 3.71
+    "t": 4.409999999999999
   },
   {
     "gain_db": 0,
     "kind": "tick",
     "params": {},
     "seed": 6,
-    "t": 3.96
+    "t": 4.66
   },
   {
     "gain_db": 0,
     "kind": "tick",
     "params": {},
     "seed": 7,
-    "t": 4.21
+    "t": 4.91
   },
   {
     "auto": true,
@@ -56,28 +56,28 @@
     "kind": "whoosh",
     "params": {},
     "seed": 8,
-    "t": 4.525
+    "t": 5.91
   },
   {
     "gain_db": 0,
     "kind": "boom",
     "params": {},
     "seed": 9,
-    "t": 5.79
+    "t": 7.345
   },
   {
     "gain_db": -3,
     "kind": "thud",
     "params": {},
     "seed": 10,
-    "t": 6.404999999999999
+    "t": 8.139999999999999
   },
   {
     "gain_db": 0,
     "kind": "bonk",
     "params": {},
     "seed": 11,
-    "t": 9.285
+    "t": 11.959999999999999
   },
   {
     "auto": true,
@@ -85,14 +85,14 @@
     "kind": "whoosh",
     "params": {},
     "seed": 12,
-    "t": 10.89
+    "t": 13.57
   },
   {
     "gain_db": -3,
     "kind": "ding",
     "params": {},
     "seed": 13,
-    "t": 11.040000000000001
+    "t": 13.72
   },
   {
     "auto": true,
@@ -100,14 +100,14 @@
     "kind": "whoosh",
     "params": {},
     "seed": 14,
-    "t": 12.715
+    "t": 15.54
   },
   {
     "gain_db": -3,
     "kind": "thud",
     "params": {},
     "seed": 15,
-    "t": 12.815
+    "t": 16.302000000000003
   },
   {
     "auto": true,
@@ -115,7 +115,7 @@
     "kind": "whoosh",
     "params": {},
     "seed": 16,
-    "t": 14.285
+    "t": 17.14
   },
   {
     "auto": true,
@@ -123,7 +123,7 @@
     "kind": "whoosh",
     "params": {},
     "seed": 17,
-    "t": 15.13
+    "t": 18.16
   },
   {
     "auto": true,
@@ -131,21 +131,21 @@
     "kind": "whoosh",
     "params": {},
     "seed": 18,
-    "t": 16.275
+    "t": 19.48
   },
   {
     "gain_db": 0,
     "kind": "sparkle",
     "params": {},
     "seed": 19,
-    "t": 17.523
+    "t": 21.003
   },
   {
     "gain_db": 0,
     "kind": "ding",
     "params": {},
     "seed": 20,
-    "t": 18.44
+    "t": 22.11
   },
   {
     "auto": true,
@@ -153,75 +153,74 @@
     "kind": "whoosh",
     "params": {},
     "seed": 21,
-    "t": 20.975
+    "t": 25.29
   },
   {
     "gain_db": 0,
     "kind": "bonk",
     "params": {},
     "seed": 22,
-    "t": 21.96
+    "t": 26.580000000000002
+  },
+  {
+    "gain_db": -3,
+    "kind": "thud",
+    "params": {},
+    "seed": 23,
+    "t": 27.955
   },
   {
     "auto": true,
     "gain_db": -3,
     "kind": "whoosh",
     "params": {},
-    "seed": 23,
-    "t": 24.94
+    "seed": 24,
+    "t": 29.765
   },
   {
     "gain_db": 0,
     "kind": "pop",
     "params": {},
-    "seed": 24,
-    "t": 24.990000000000002
+    "seed": 25,
+    "t": 29.815
   },
   {
     "gain_db": 0,
     "kind": "boom",
     "params": {},
-    "seed": 25,
-    "t": 29.009
+    "seed": 26,
+    "t": 34.498
   },
   {
     "gain_db": -3,
     "kind": "riser",
     "params": {
-      "length": 1.0899999999999999
+      "length": 1.1899999999999977
     },
-    "seed": 26,
-    "t": 30.75
+    "seed": 27,
+    "t": 36.14
   },
   {
     "gain_db": 0,
     "kind": "whoosh",
     "params": {},
-    "seed": 27,
-    "t": 31.3495
+    "seed": 28,
+    "t": 36.7945
   },
   {
     "auto": true,
     "gain_db": -3,
     "kind": "whoosh",
     "params": {},
-    "seed": 28,
-    "t": 31.84
+    "seed": 29,
+    "t": 37.33
   },
   {
     "gain_db": 0,
     "kind": "boom",
     "params": {},
-    "seed": 29,
-    "t": 31.89
-  },
-  {
-    "auto": true,
-    "gain_db": -3,
-    "kind": "whoosh",
-    "params": {},
     "seed": 30,
-    "t": 32.825
+    "t": 37.379999999999995
   },
   {
     "auto": true,
@@ -229,7 +228,7 @@
     "kind": "whoosh",
     "params": {},
     "seed": 31,
-    "t": 35.07
+    "t": 38.28
   },
   {
     "auto": true,
@@ -237,37 +236,37 @@
     "kind": "whoosh",
     "params": {},
     "seed": 32,
-    "t": 35.98
+    "t": 40.755
+  },
+  {
+    "auto": true,
+    "gain_db": -3,
+    "kind": "whoosh",
+    "params": {},
+    "seed": 33,
+    "t": 41.63
   },
   {
     "gain_db": 0,
     "kind": "thud",
     "params": {},
-    "seed": 33,
-    "t": 36.08
+    "seed": 34,
+    "t": 41.730000000000004
   },
   {
     "auto": true,
     "gain_db": -3,
     "kind": "whoosh",
     "params": {},
-    "seed": 34,
-    "t": 36.835
+    "seed": 35,
+    "t": 42.46
   },
   {
     "gain_db": 0,
     "kind": "whoosh",
     "params": {},
-    "seed": 35,
-    "t": 37.959
-  },
-  {
-    "auto": true,
-    "gain_db": -3,
-    "kind": "whoosh",
-    "params": {},
     "seed": 36,
-    "t": 38.64
+    "t": 43.7544
   },
   {
     "auto": true,
@@ -275,86 +274,86 @@
     "kind": "whoosh",
     "params": {},
     "seed": 37,
-    "t": 39.805
-  },
-  {
-    "gain_db": 0,
-    "kind": "tick",
-    "params": {},
-    "seed": 38,
-    "t": 40.005
-  },
-  {
-    "gain_db": 0,
-    "kind": "pop",
-    "params": {},
-    "seed": 39,
-    "t": 40.769999999999996
-  },
-  {
-    "gain_db": 2,
-    "kind": "pop",
-    "params": {},
-    "seed": 40,
-    "t": 41.07
-  },
-  {
-    "gain_db": 0,
-    "kind": "tick",
-    "params": {},
-    "seed": 41,
-    "t": 42.605
-  },
-  {
-    "gain_db": -3,
-    "kind": "tick",
-    "params": {},
-    "seed": 42,
-    "t": 45.165
-  },
-  {
-    "gain_db": -3,
-    "kind": "thud",
-    "params": {},
-    "seed": 43,
-    "t": 46.629999999999995
+    "t": 44.556
   },
   {
     "auto": true,
     "gain_db": -3,
     "kind": "whoosh",
     "params": {},
-    "seed": 44,
-    "t": 47.12
+    "seed": 38,
+    "t": 45.48
   },
   {
     "gain_db": 0,
-    "kind": "sparkle",
+    "kind": "tick",
+    "params": {},
+    "seed": 39,
+    "t": 45.68
+  },
+  {
+    "gain_db": 0,
+    "kind": "pop",
+    "params": {},
+    "seed": 40,
+    "t": 46.665
+  },
+  {
+    "gain_db": 2,
+    "kind": "pop",
+    "params": {},
+    "seed": 41,
+    "t": 46.98
+  },
+  {
+    "gain_db": 0,
+    "kind": "tick",
+    "params": {},
+    "seed": 42,
+    "t": 48.669999999999995
+  },
+  {
+    "gain_db": -3,
+    "kind": "tick",
+    "params": {},
+    "seed": 43,
+    "t": 51.235
+  },
+  {
+    "gain_db": -3,
+    "kind": "thud",
+    "params": {},
+    "seed": 44,
+    "t": 52.919999999999995
+  },
+  {
+    "auto": true,
+    "gain_db": -3,
+    "kind": "whoosh",
     "params": {},
     "seed": 45,
-    "t": 47.785000000000004
+    "t": 53.58
   },
   {
     "gain_db": 0,
     "kind": "sparkle",
     "params": {},
     "seed": 46,
-    "t": 49.865
+    "t": 54.370000000000005
+  },
+  {
+    "gain_db": 0,
+    "kind": "sparkle",
+    "params": {},
+    "seed": 47,
+    "t": 56.75
   },
   {
     "gain_db": 0,
     "kind": "boom",
     "params": {},
-    "seed": 47,
-    "t": 50.788999999999994
-  },
-  {
-    "auto": true,
-    "gain_db": -3,
-    "kind": "whoosh",
-    "params": {},
     "seed": 48,
-    "t": 52.375
+    "t": 58.004
   },
   {
     "auto": true,
@@ -362,13 +361,21 @@
     "kind": "whoosh",
     "params": {},
     "seed": 49,
-    "t": 54.34
+    "t": 59.7
+  },
+  {
+    "auto": true,
+    "gain_db": -3,
+    "kind": "whoosh",
+    "params": {},
+    "seed": 50,
+    "t": 61.983
   },
   {
     "gain_db": 0,
     "kind": "tick",
     "params": {},
-    "seed": 50,
-    "t": 54.74
+    "seed": 51,
+    "t": 62.382999999999996
   }
 ]

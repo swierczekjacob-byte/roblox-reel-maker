@@ -1,350 +1,374 @@
 [
   {
-    "e": 1.202,
+    "e": 1.605,
     "id": "s01",
-    "note": "the dock at night, the narrator looking out at the lake",
+    "note": "HOOK: the narrator on the dock at night, pointing at us, the stone skipping behind him",
     "s": 0
   },
   {
-    "e": 2.77,
+    "e": 2.341,
     "id": "s03",
-    "note": "the stone skipping far out on the dark lake",
-    "s": 1.202
+    "note": "the stone skipping far out on the dark lake (scenery <= 0.9 s)",
+    "s": 1.605
   },
   {
-    "e": 3.69,
+    "e": 3.255,
+    "id": "s03b",
+    "note": "for forty years: old Gus alone at the dock end at night, watching it (seeds Gus)",
+    "s": 2.341
+  },
+  {
+    "e": 4.39,
     "id": "s05",
-    "note": "a kid in the plaza at night, hands on head",
-    "s": 2.77
+    "note": "two kids in the plaza at night, hands on heads (staggered rows)",
+    "s": 3.255
   },
   {
-    "e": 4.525,
+    "e": 5.91,
     "id": "s06b",
     "note": "Tick. Tick. Tick: the stone skipping low across the night lake",
-    "s": 3.69
+    "s": 4.39
   },
   {
-    "e": 5.74,
+    "e": 7.295,
     "id": "s07",
     "note": "kids on the beach, not throwing",
-    "s": 4.525
+    "s": 5.91
   },
   {
-    "e": 6.305,
+    "e": 8.04,
     "id": "s09",
-    "note": "the mayor: Nobody.",
-    "s": 5.74
+    "note": "PUNCH: the mayor: Nobody. (low CU, finger at the lens)",
+    "s": 7.295
   },
   {
-    "e": 7.184,
+    "e": 9.188,
     "id": "s11",
-    "note": "the pile of round pebbles",
-    "s": 6.305
+    "note": "INS: the pile of round pebbles, filling the frame",
+    "s": 8.04
   },
   {
-    "e": 8.029,
+    "e": 10.38,
     "id": "s12",
     "note": "two kids at the pebbles, shrugging",
-    "s": 7.184
+    "s": 9.188
   },
   {
-    "e": 9.185,
+    "e": 11.86,
     "id": "s12b",
-    "note": "a kid crouched, searching the pebbles for a flat one",
-    "s": 8.029
+    "note": "a kid crouched behind the pebble pile (pile in the foreground), a friend shrugging behind",
+    "s": 10.38
   },
   {
-    "e": 10.264,
+    "e": 12.948,
     "id": "s14",
-    "note": "the mayor catches him",
-    "s": 9.185
+    "note": "the mayor catches him (low two-shot: the mayor looms)",
+    "s": 11.86
   },
   {
-    "e": 10.89,
+    "e": 13.57,
     "id": "s15",
-    "note": "close on the kid, crying",
-    "s": 10.264
+    "note": "close on the kid, crying, from a little above; the mayor blurred behind",
+    "s": 12.948
   },
   {
-    "e": 12.085,
+    "e": 14.892,
     "id": "s16",
-    "note": "the chained trophies",
-    "s": 10.89
+    "note": "the chained trophies big in the foreground, old Gus behind them looking down",
+    "s": 13.57
   },
   {
-    "e": 12.715,
+    "e": 15.54,
     "id": "s18",
     "note": "close on Gus",
-    "s": 12.085
+    "s": 14.892
   },
   {
-    "e": 14.285,
+    "e": 16.202,
     "id": "s18b",
-    "note": "the mayor guarding the old throwing dock, arms crossed",
-    "s": 12.715
+    "note": "WIDE: the old throwing dock from the shore, the mayor small at the end",
+    "s": 15.54
   },
   {
-    "e": 15.13,
+    "e": 17.14,
+    "id": "s18c",
+    "note": "the mayor guarding the dock, arms crossed, low lens",
+    "s": 16.202
+  },
+  {
+    "e": 18.16,
     "id": "s19",
-    "note": "the narrator walks into town",
-    "s": 14.285
+    "note": "the narrator walks into town, two townsfolk eyeing him",
+    "s": 17.14
   },
   {
-    "e": 16.275,
+    "e": 19.48,
     "id": "s20",
-    "note": "the narrator waves",
-    "s": 15.13
+    "note": "the narrator waves; the townsfolk behind turn their backs",
+    "s": 18.16
   },
   {
-    "e": 17.423,
+    "e": 20.903,
     "id": "s22",
-    "note": "the narrator crouches beside the dock",
-    "s": 16.275
+    "note": "low from behind: the narrator crawls toward the dark under the dock",
+    "s": 19.48
   },
   {
-    "e": 18.39,
+    "e": 22.06,
     "id": "s23",
-    "note": "a flat stone in the narrator's hand",
-    "s": 17.423
+    "note": "PROP TO LENS: the flat stone held out at us, the narrator's face behind, the dock behind him",
+    "s": 20.903
   },
   {
-    "e": 19.005,
+    "e": 23.12,
     "id": "s24",
     "note": "close: shocked",
-    "s": 18.39
+    "s": 22.06
   },
   {
-    "e": 19.685,
+    "e": 23.755,
     "id": "s25",
     "note": "the narrator smiles at the stone",
-    "s": 19.005
+    "s": 23.12
   },
   {
-    "e": 20.975,
+    "e": 25.29,
     "id": "s25b",
     "note": "the narrator glances around under the dock, uneasy",
-    "s": 19.685
+    "s": 23.755
   },
   {
-    "e": 21.86,
+    "e": 26.48,
     "id": "s26",
-    "note": "old Gus fishing on the dock",
-    "s": 20.975
+    "note": "old Gus fishing at the dock end, side-on, rod across the frame",
+    "s": 25.29
   },
   {
-    "e": 22.639,
+    "e": 27.555,
     "id": "s27",
     "note": "Gus turns: shock",
-    "s": 21.86
+    "s": 26.48
   },
   {
-    "e": 23.395,
+    "e": 28.125,
     "id": "s28",
-    "note": "Gus faces the narrator and the stone",
-    "s": 22.639
+    "note": "ACTION: Gus recoils and the rod falls across the planks in front of him",
+    "s": 27.555
   },
   {
-    "e": 24.94,
+    "e": 28.82,
     "id": "s28b",
-    "note": "Gus tells the narrator everything, side by side on the dock",
-    "s": 23.395
+    "note": "He sat me down: Gus and the narrator face to face on the dock",
+    "s": 28.125
   },
   {
-    "e": 25.64,
+    "e": 29.765,
+    "id": "s28c",
+    "note": "OTS: over the narrator's shoulder onto Gus telling him everything",
+    "s": 28.82
+  },
+  {
+    "e": 30.625,
     "id": "s29",
     "note": "young Gus and Wyn cheering",
-    "s": 24.94
+    "s": 29.765
   },
   {
-    "e": 26.551,
+    "e": 31.762,
     "id": "s30",
-    "note": "young Gus, proud",
-    "s": 25.64
+    "note": "young Gus proud in front, his best friend Wyn grinning over his shoulder",
+    "s": 30.625
   },
   {
-    "e": 28.435,
+    "e": 32.56,
     "id": "s31",
     "note": "Wyn with the stone",
-    "s": 26.551
+    "s": 31.762
   },
   {
-    "e": 28.959,
+    "e": 33.92,
+    "id": "s31x",
+    "note": "BACK: the two boys side by side facing the huge lake, Wyn pointing out at it",
+    "s": 32.56
+  },
+  {
+    "e": 34.448,
     "id": "s31b",
     "note": "young Gus and Wyn grin at each other",
-    "s": 28.435
+    "s": 33.92
   },
   {
-    "e": 29.505,
+    "e": 34.97,
     "id": "s31c",
-    "note": "The Last Skip: close on the stone in Wyn's hand",
-    "s": 28.959
+    "note": "PUNCH + PROP TO LENS: The Last Skip, Wyn holds the stone out at us",
+    "s": 34.448
   },
   {
-    "e": 30.75,
+    "e": 36.14,
     "id": "s32",
-    "note": "the whole town watching",
-    "s": 29.505
+    "note": "the whole town watching: two staggered rows, the back row cut by the frame edges",
+    "s": 34.97
   },
   {
-    "e": 31.84,
+    "e": 37.33,
     "id": "s33",
-    "note": "Wyn winds up and throws",
-    "s": 30.75
+    "note": "Wyn winds up and throws, young Gus watching behind",
+    "s": 36.14
   },
   {
-    "e": 32.825,
+    "e": 38.28,
     "id": "s34",
     "note": "from behind Wyn: the stone flies",
-    "s": 31.84
+    "s": 37.33
   },
   {
-    "e": 33.409,
+    "e": 38.859,
     "id": "s37",
     "note": "Wyn runs",
-    "s": 32.825
+    "s": 38.28
   },
   {
-    "e": 34.18,
+    "e": 39.865,
     "id": "s38",
-    "note": "Gus reaches after him",
-    "s": 33.409
+    "note": "young Gus reaching in the foreground (left), Wyn running away to the water",
+    "s": 38.859
   },
   {
-    "e": 35.07,
+    "e": 40.755,
     "id": "s39",
-    "note": "young Gus crying",
-    "s": 34.18
+    "note": "young Gus crying, from a little above",
+    "s": 39.865
   },
   {
-    "e": 35.98,
+    "e": 41.63,
     "id": "s40",
-    "note": "old Gus alone on the dock",
-    "s": 35.07
+    "note": "old Gus alone on the dock, from above",
+    "s": 40.755
   },
   {
-    "e": 36.835,
+    "e": 42.46,
     "id": "s42",
-    "note": "the NO SKIPPING sign",
-    "s": 35.98
+    "note": "INS: the NO SKIPPING sign",
+    "s": 41.63
   },
   {
-    "e": 37.505,
+    "e": 43.22,
     "id": "s43",
-    "note": "the narrator, determined, holding the stone",
-    "s": 36.835
+    "note": "HERO: the narrator, smug, stone in hand, low lens",
+    "s": 42.46
   },
   {
-    "e": 38.64,
+    "e": 44.556,
     "id": "s44",
-    "note": "from behind: the throw",
-    "s": 37.505
+    "note": "side-on low: the narrator winds up and throws at night, the stone skimming away",
+    "s": 43.22
   },
   {
-    "e": 39.805,
+    "e": 45.48,
     "id": "s45",
-    "note": "the town staring",
-    "s": 38.64
+    "note": "the town staring: front row of two, the mayor in the gap behind",
+    "s": 44.556
   },
   {
-    "e": 40.72,
+    "e": 46.615,
     "id": "s47",
     "note": "the stone skipping on",
-    "s": 39.805
+    "s": 45.48
   },
   {
-    "e": 41.625,
+    "e": 47.695,
     "id": "s48",
     "note": "the narrator: Twenty. Thirty-eight. (face snaps to shock on the second number)",
-    "s": 40.72
+    "s": 46.615
   },
   {
-    "e": 42.305,
+    "e": 48.37,
     "id": "s50",
-    "note": "the narrator, puzzled",
-    "s": 41.625
+    "note": "the narrator, puzzled, hand to chin",
+    "s": 47.695
   },
   {
-    "e": 43.425,
+    "e": 49.48,
     "id": "s51",
     "note": "behind the narrator: the empty lake",
-    "s": 42.305
+    "s": 48.37
   },
   {
-    "e": 44.865,
+    "e": 50.935,
     "id": "s51b",
-    "note": "old Gus runs down the dock at night",
-    "s": 43.425
+    "note": "old Gus runs down the dock at night, low lens",
+    "s": 49.48
   },
   {
-    "e": 45.625,
+    "e": 51.715,
     "id": "s52",
     "note": "close on old Gus",
-    "s": 44.865
+    "s": 50.935
   },
   {
-    "e": 46.58,
+    "e": 52.87,
     "id": "s53",
-    "note": "Gus whispers to the narrator",
-    "s": 45.625
+    "note": "Gus stares at the water, the narrator behind him on the dock watching him",
+    "s": 51.715
   },
   {
-    "e": 47.12,
+    "e": 53.58,
     "id": "s54",
-    "note": "Gus: Wyn.",
-    "s": 46.58
+    "note": "PUNCH: Gus: Wyn.",
+    "s": 52.87
   },
   {
-    "e": 47.685,
+    "e": 54.27,
     "id": "s55",
-    "note": "morning on the beach",
-    "s": 47.12
+    "note": "WIDE: morning on the beach",
+    "s": 53.58
   },
   {
-    "e": 48.995,
+    "e": 55.675,
     "id": "s56",
-    "note": "a bottle at the narrator's feet",
-    "s": 47.685
+    "note": "INS low: the bottle on the sand in the foreground, the narrator crouching to it behind",
+    "s": 54.27
   },
   {
-    "e": 49.765,
+    "e": 56.65,
     "id": "s57",
-    "note": "the narrator holds up the bottle",
-    "s": 48.995
+    "note": "the narrator holds the bottle up to his face, a townsperson behind",
+    "s": 55.675
   },
   {
-    "e": 50.739,
+    "e": 57.954,
     "id": "s58",
-    "note": "the letter: Keep throwing",
-    "s": 49.765
+    "note": "INS: the letter, held by both hands, filling the frame: Keep throwing",
+    "s": 56.65
   },
   {
-    "e": 51.385,
+    "e": 58.695,
     "id": "s60",
-    "note": "W.M.",
-    "s": 50.739
+    "note": "PUNCH: W.M. (closer on the letter's foot)",
+    "s": 57.954
   },
   {
-    "e": 52.375,
+    "e": 59.7,
     "id": "s61",
-    "note": "close: scared",
-    "s": 51.385
+    "note": "close: scared, the letter still in his hand",
+    "s": 58.695
   },
   {
-    "e": 53.223,
+    "e": 60.735,
     "id": "s61b",
-    "note": "the town gathered, all eyes on the narrator",
-    "s": 52.375
+    "note": "the town gathered, all eyes (and a finger) on the narrator: staggered rows",
+    "s": 59.7
   },
   {
-    "e": 54.34,
+    "e": 61.983,
     "id": "s61c",
-    "note": "close on the narrator, unsure",
-    "s": 53.223
+    "note": "close on the narrator, unsure, two townsfolk blurred behind",
+    "s": 60.735
   },
   {
-    "e": 56.925999999999995,
+    "e": 64.421,
     "id": "s62",
-    "note": "the narrator at the dock end, stone in hand",
-    "s": 54.34
+    "note": "END: the narrator at the dock end at sunset, holding the stone out to us",
+    "s": 61.983
   }
 ]

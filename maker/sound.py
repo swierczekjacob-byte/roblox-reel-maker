@@ -29,7 +29,16 @@ CLASS = {  # kind -> (class, target LUFS)
     "pop": "blip", "ding": "blip", "click": "blip", "tick": "blip",
 }
 LEVEL = {"hit": -14.0, "move": -20.0, "blip": -24.0}
-VOICE_LUFS, MASTER_LUFS, CEILING_DB = -16.0, -14.0, -2.0
+VOICE_LUFS, MASTER_LUFS, CEILING_DB = -17.3, -17.05, -1.0
+# Matched to the @stickman.deadzone reels (12 measured, Dec 13): mix -17.2 LUFS, peaks ~-1.2 dBFS, light limiting;
+# most effects sit 15-25 dB under the voice, only ~1.5 accents per 10 s come within 15 dB, the odd one reaches it.
+# Level of each kind's loudest 0.4 s, in dB relative to the voice's integrated loudness.
+KIND_REL = {
+    "boom": -6, "bonk": -10, "stomp": -10, "thud": -15, "splat": -12,
+    "riser": -16, "boing": -15, "gulp": -15, "squeak": -16, "sparkle": -17, "poof": -18, "slide_up": -18,
+    "slide_down": -18, "whoosh": -19, "zip": -19,
+    "ding": -15, "tick": -15, "pop": -15, "click": -18,
+}
 
 
 # ---------- loudness (ITU-R BS.1770 K-weighting at 48 kHz, gated) ----------
@@ -244,7 +253,7 @@ def render(kind: str, params: dict, seed: int) -> tuple[np.ndarray, int]:
         sys.exit(f"[ReelSound] unknown kind {kind!r}. Kinds: {' '.join(sorted(KINDS))}")
     x, pk = KINDS[kind](params or {}, np.random.default_rng(seed))
     x = x / (np.max(np.abs(x)) + 1e-9)
-    x = x * db(LEVEL[CLASS[kind]] - loudest(x))
+    x = x * db(VOICE_LUFS + KIND_REL[kind] - loudest(x))
     top = np.max(np.abs(x))
     return (x * db(-3) / top if top > db(-3) else x), pk  # very short hits: peak wins over loudness
 

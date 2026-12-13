@@ -152,7 +152,8 @@ local function resolveTarget(s: any, x: any, lt: number, dist: number): (Vector3
 	if type(x) == "table" and x.faces then -- an actor
 		local part = dist <= 4.2 and "head" or "chest"
 		local cf = actorCF(s, x, 0)
-		return actorPoint(s, x, part, lt) - (part == "head" and UP * 0.1 or Vector3.zero), cf.LookVector
+		local off = part == "head" and -UP * 0.1 or (dist <= 8 and UP * 0.5 or Vector3.zero)
+		return actorPoint(s, x, part, lt) + off, cf.LookVector
 	elseif type(x) == "table" and x.actor then -- a.head(t) / chest / feet
 		local cf = actorCF(s, x.actor, 0)
 		local lift = (x.part == "chest" and dist <= 4.2) and UP * 0.6 or Vector3.zero -- inserts keep the chin in frame
@@ -183,10 +184,10 @@ local OLD_FOV = function(d: number): number
 	return d <= 4.2 and 45 or (d <= 8 and 55 or 64)
 end
 local function fovFor(d: number): number
-	return d <= 4.2 and 64 or (d <= 8 and 70 or 74)
+	return d <= 4.2 and 55 or (d <= 8 and 62 or 68) -- lane run 8: 64/70/74 cropped heads in close shots
 end
 local function lensK(d: number): number -- distance factor that keeps the framing at the wider FOV, a touch tighter
-	return math.tan(math.rad(OLD_FOV(d) / 2)) / math.tan(math.rad(fovFor(d) / 2)) * 0.92
+	return math.tan(math.rad(OLD_FOV(d) / 2)) / math.tan(math.rad(fovFor(d) / 2))
 end
 -- portrait frames are narrow (vertical FOV 45 at close range shows only 2 x d x 0.41 studs): close distances are
 -- pushed out so a CU holds head + shoulders and a chest insert never fills the frame with a shirt
@@ -677,6 +678,51 @@ local function checkShot(s: any)
 		end
 		if not fixed then
 			log("gate CAM", s.id, "NOT FIXED", why)
+		end
+	end
+	-- FRAME gate: heads (hair included) of facing actors must sit inside the delivered 9:16 crop (the capture is
+	-- wider, ~0.65, and the stitch keeps the middle 9/16 of the height), with a little headroom; otherwise the camera
+	-- is pulled back (lane run 8: wide-lens close-ups cut foreheads, hands touched the crop edges)
+	local function frameBad(tm: number): string?
+		frame(s.t0 + tm)
+		local vp = cam.ViewportSize
+		local cropW = math.min(1, (vp.Y * 9 / 16) / vp.X)
+		local x0, x1 = 0.5 - cropW / 2 + 0.01, 0.5 + cropW / 2 - 0.01
+		for _, A in ipairs(s.actors) do
+			local c = CAST[A.key]
+			if c and not A.away then
+				local head = c.rig:FindFirstChild("Head") :: BasePart?
+				if head then
+					local hc = head.Position
+					for _, p in ipairs({ hc + UP * 1.05, hc - UP * 0.55, hc + head.CFrame.RightVector * 0.75, hc - head.CFrame.RightVector * 0.75 }) do
+						local v, onScreen = cam:WorldToViewportPoint(p)
+						local fx, fy = v.X / vp.X, v.Y / vp.Y
+						if not onScreen or fx < x0 or fx > x1 or fy < 0.02 or fy > 0.98 then
+							return A.key .. " head cut"
+						end
+					end
+				end
+			end
+		end
+		return nil
+	end
+	if kind == "push" or kind == "orbit" or kind == "track" then
+		local why2 = frameBad(s.dur * 0.5) or frameBad(endT)
+		if why2 then
+			local base = s._distFix or 1
+			local fixed = false
+			for _, f in ipairs({ 1.15, 1.3, 1.5, 1.75 }) do
+				s._distFix = base * f
+				if not frameBad(s.dur * 0.5) and not frameBad(endT) and not bad(s._yawFix or 0) then
+					log("gate FRAME", s.id, why2, "-> camera back x" .. string.format("%.2f", f))
+					fixed = true
+					break
+				end
+			end
+			if not fixed then
+				s._distFix = base
+				log("gate FRAME", s.id, "NOT FIXED", why2)
+			end
 		end
 	end
 	-- actors at the middle of the shot: facing the camera side, not hidden, not inside anything

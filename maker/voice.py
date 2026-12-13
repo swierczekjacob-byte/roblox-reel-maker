@@ -24,7 +24,9 @@ import soundfile as sf
 
 SR = 48000
 IN_SENTENCE = 0.07
-BETWEEN = 0.16
+BETWEEN = 0.15
+BEAT = 0.30  # around one- or two-word sentences and after questions (the reference holds these longer)
+COMMA = 0.135  # reference reels: comma pauses ~0.22 s and sentence pauses ~0.24 s as whisper hears them
 XFADE = 0.004
 
 
@@ -93,11 +95,34 @@ def silence_mask(y: np.ndarray) -> tuple[np.ndarray, int]:
     return rms < max(loud * 0.04, 10 ** (-52 / 20)), hop
 
 
+def short_sentence(words: list[dict], i: int, forward: bool = False) -> bool:
+    """True when the sentence ending at word i (or, forward, starting at word i) has at most 2 words."""
+    pat = r"[.!?…][\"')\]]*$"
+    if forward:
+        n = 0
+        for w in words[i:]:
+            n += 1
+            if re.search(pat, w["w"]):
+                break
+        return n <= 2
+    n = 1
+    for w in reversed(words[:i]):
+        if re.search(pat, w["w"]):
+            break
+        n += 1
+    return n <= 2
+
+
 def trim(y: np.ndarray, words: list[dict], speed: float) -> tuple[np.ndarray, list[dict]]:
     quiet, hop = silence_mask(y)
     cuts: list[tuple[int, int]] = []  # sample ranges to remove
+    inserts: list[tuple[int, int]] = []  # (sample, length) of silence to add
     for i in range(len(words) - 1):
-        keep = (BETWEEN if re.search(r"[.!?…][\"')\]]*$", words[i]["w"]) else IN_SENTENCE) * speed
+        end = re.search(r"[.!?…][\"')\]]*$", words[i]["w"])
+        if end and (words[i]["w"].rstrip("\"')]").endswith("?") or short_sentence(words, i) or short_sentence(words, i + 1, forward=True)):
+            keep = BEAT * speed
+        else:
+            keep = (BETWEEN if re.search(r"[.!?…][\"')\]]*$", words[i]["w"]) else COMMA if re.search(r"[,;:—][\"')\]]*$", words[i]["w"]) else IN_SENTENCE) * speed
         lo = int(max(words[i]["e"] - 0.08, words[i]["s"]) * SR / hop)
         hi = int(min(words[i + 1]["s"] + 0.08, words[i + 1]["e"]) * SR / hop)
         best, run = (0, 0), None
@@ -113,6 +138,9 @@ def trim(y: np.ndarray, words: list[dict], speed: float) -> tuple[np.ndarray, li
         if extra > int(0.01 * SR):
             mid = (a + b) // 2
             cuts.append((mid - extra // 2, mid - extra // 2 + extra))
+        elif extra < -int(0.02 * SR) and keep > IN_SENTENCE * speed and (b - a) >= int(0.015 * SR):
+            # pause shorter than the reference's: lengthen it with silence in the middle of the real pause
+            inserts.append(((a + b) // 2, -extra))
     # leading and trailing silence
     lead = int(max(words[0]["s"] - 0.05, 0) * SR)
     tail = int(min(words[-1]["e"] + 0.25, len(y) / SR) * SR)
@@ -120,11 +148,15 @@ def trim(y: np.ndarray, words: list[dict], speed: float) -> tuple[np.ndarray, li
     cuts = [(a, b) for a, b in cuts if b > a]
 
     xf = int(XFADE * SR)
-    pieces, pos, removed_before = [], 0, []
-    for a, b in cuts:
-        pieces.append(y[pos:a].copy())
-        removed_before.append((a, b))
-        pos = b
+    edits = sorted([(a, b - a, 0) for a, b in cuts] + [(at, 0, n) for at, n in inserts])
+    pieces, pos = [], 0
+    for at, rem, ins in edits:
+        if at < pos:
+            continue
+        pieces.append(y[pos:at].copy())
+        if ins:
+            pieces.append(np.zeros(ins, dtype=y.dtype))
+        pos = at + rem
     pieces.append(y[pos:].copy())
     out = pieces[0]
     for p in pieces[1:]:
@@ -137,13 +169,13 @@ def trim(y: np.ndarray, words: list[dict], speed: float) -> tuple[np.ndarray, li
 
     def shift(t: float) -> float:
         s = t * SR
-        gone = 0.0
-        for a, b in removed_before:
-            if s >= b:
-                gone += b - a
-            elif s > a:
-                gone += s - a
-        return max((s - gone) / SR, 0.0)
+        d = 0.0
+        for at, rem, ins in edits:
+            if s >= at + rem:
+                d += ins - rem
+            elif s > at:
+                d += ins - (s - at)
+        return max((s + d) / SR, 0.0)
 
     moved = [{**w, "s": shift(w["s"]), "e": shift(w["e"])} for w in words]
     return out, moved
