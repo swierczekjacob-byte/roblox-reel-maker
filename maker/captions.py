@@ -49,6 +49,7 @@ def main() -> None:
     ap.add_argument("out")
     ap.add_argument("--font", default="/usr/share/fonts/opentype/inter/Inter-Black.otf")
     ap.add_argument("--audio", default=None)
+    ap.add_argument("--y", type=float, default=0.64, help="caption centre, fraction of height (0.64 keeps it on the chest, off faces)")
     ap.add_argument("--names", default="gus,wyn,wyn's,mayor,last,skip,skip.")
     a = ap.parse_args()
     words = json.load(open(a.words))["words"]
@@ -69,7 +70,7 @@ def main() -> None:
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
     ci = 0
-    y = round(H * 0.53)
+    y = round(H * a.y)
     for i, w in enumerate(words):
         word = w["w"]
         prev = words[i - 1]["w"] if i > 0 else ""
