@@ -55,6 +55,11 @@ return function(K: any)
 	-- the stone skipping out across the lake from the dock end (rings where it touched); params: t (time offset), speed
 	local fxParts: any = nil
 	K.fx("skip", function(_s: any, lt: number, p: any, env: any)
+		-- the shot checks rebuild the set folder before filming, which took the stone with it (runs F6/F7: no stone):
+		-- rebuild whenever our parts are gone
+		if fxParts and fxParts.stone.Parent == nil then
+			fxParts = nil
+		end
 		if not fxParts then
 			local stone = env.part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.18, 0.9, 0.9), Color = Color3.fromRGB(120, 128, 135), Material = Enum.Material.Slate })
 			local glow = Instance.new("PointLight")
@@ -234,7 +239,7 @@ return function(K: any)
 	end)
 	shot("s11", 29, 33, "the mayor tips a box of round pebbles onto the beach, the pile in the foreground", function(s)
 		s.set("beach")
-		local m = s.add("Mayor", { pos = { 2.2, -2.0 }, yaw = 5, pose = "give", face = "smug", hold = "box" })
+		local m = s.add("Mayor", { pos = { 1.6, 1.2 }, yaw = 5, pose = "give", face = "smug", hold = "box" })
 		m.clip(0.1, "tsk")
 		s.push(m, "FULL", 7.6, { yaw = 10, h = 1.0 })
 		s.sfx(0.1, "thud", nil, -3)
@@ -341,7 +346,7 @@ return function(K: any)
 		s.set("underdock")
 		local n = s.add("Narr", { pose = "hold", face = "gasp", hold = "stone" })
 		n.clip(0, "examine", { speed = 1.4 })
-		s.push(n, "MCU", 4.4, { yaw = 25, h = 0.3 })
+		s.push(n, "MCU", 4.4, { yaw = 25, h = 0.3, still = true })
 	end)
 	shot("s25b", 94, 100, "the narrator glances around under the dock, uneasy", function(s)
 		s.set("underdock")

@@ -2562,7 +2562,17 @@ local function applyActor(s: any, A: any, lt: number)
 	-- a warm practical light on the face at night (gate review: night shots were flat navy; the reference lights faces)
 	local headP = c.rig:FindFirstChild("Head")
 	if headP then
-		local key = headP:FindFirstChild("ReelKey") :: PointLight?
+		-- the light sits on an attachment 2.2 studs in front of the face: a light INSIDE the head never lights the
+		-- head's own surface (its normals point away from it), so runs F6/F7 saw no change on the faces
+		local att = headP:FindFirstChild("ReelKeyAt") :: Attachment?
+		if not att then
+			local na = Instance.new("Attachment")
+			na.Name = "ReelKeyAt"
+			na.Position = Vector3.new(0, 0.4, -2.2)
+			na.Parent = headP
+			att = na
+		end
+		local key = (att :: Attachment):FindFirstChild("ReelKey") :: PointLight?
 		if not key then
 			local k = Instance.new("PointLight")
 			k.Name = "ReelKey"
@@ -2570,7 +2580,7 @@ local function applyActor(s: any, A: any, lt: number)
 			k.Brightness = 0.55 -- run 14: 1.4 blew faces white in groups (lights add up)
 			k.Range = 6
 			k.Shadows = false
-			k.Parent = headP
+			k.Parent = att
 			key = k
 		end
 		-- interiors too (run F6: skin and blond hair went brown under the rooms' warm store lamps): a near-white fill
