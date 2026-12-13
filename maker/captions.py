@@ -51,7 +51,15 @@ def main() -> None:
     ap.add_argument("--audio", default=None)
     ap.add_argument("--y", type=float, default=0.64, help="caption centre, fraction of height (0.64 keeps it on the chest, off faces)")
     ap.add_argument("--names", default="gus,wyn,wyn's,mayor,last,skip,skip.")
+    ap.add_argument("--shots", help="shots.json, for --place")
+    ap.add_argument("--place", default="", help="per-shot caption height, e.g. s42=0.86,s58=0.8 (needs --shots)")
     a = ap.parse_args()
+    place = []
+    if a.place and a.shots:
+        sd = json.load(open(a.shots))
+        sl = sd["shots"] if isinstance(sd, dict) else sd
+        want = dict(kv.split("=") for kv in a.place.split(","))
+        place = [(x["s"], x["e"], float(want[x["id"]])) for x in sl if x["id"] in want]
     words = json.load(open(a.words))["words"]
     names = set(x.strip() for x in a.names.lower().split(","))
     probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
@@ -84,7 +92,8 @@ def main() -> None:
             ci += 1
         # quick pop-in like the reference (105% -> 100% in 80 ms)
         pop = "{\\fscx108\\fscy108\\t(0,80,\\fscx100\\fscy100)}"
-        lines.append(f"Dialogue: 0,{ts(start)},{ts(end)},Cap,,0,0,0,,{{\\pos({W // 2},{y})}}{pop}{colour}{text}")
+        yy = next((round(H * py) for (ps, pe, py) in place if ps <= start < pe), y)
+        lines.append(f"Dialogue: 0,{ts(start)},{ts(end)},Cap,,0,0,0,,{{\\pos({W // 2},{yy})}}{pop}{colour}{text}")
     with tempfile.NamedTemporaryFile("w", suffix=".ass", delete=False) as f:
         f.write("\n".join(lines) + "\n")
         ass = f.name
