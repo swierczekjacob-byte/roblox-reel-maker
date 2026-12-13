@@ -861,7 +861,7 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 		local A = {
 			key = key, pos = o.pos or { 0, 0 }, yaw = o.yaw, away = o.away == true,
 			faces = { { t = -1, v = o.face or "neutral" } }, poses = { { t = -1, v = o.pose or "rest" } },
-			moves = {}, turns = {}, looks = {}, talks = {}, jumps = {}, nods = {}, shakes = {}, holds = {},
+			moves = {}, turns = {}, looks = {}, talks = {}, jumps = {}, nods = {}, shakes = {}, holds = {}, anims = {},
 		}
 		function A.face(t: number, name: string)
 			table.insert(A.faces, { t = t, v = name })
@@ -872,9 +872,20 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 		function A.act(t: number, name: string, hold: number?)
 			table.insert(A.poses, { t = t, v = name, act = hold or 0.8 })
 		end
-		function A.emote(t: number, name: string) -- stock emotes come later; until then the nearest pose
-			local map = { wave = "wave", cheer = "cheer", point = "point", shrug = "shrug", dance = "cheer" }
-			A.act(t, map[name] or "wave", 1.0)
+		-- a real Roblox R6 animation (kit ANIMS: wave, point, cheer, laugh, dance, dance2, dance3, sit, jump, fall,
+		-- climb, slash, tool) layered on the pose and scrubbed from the shot clock. o.speed (1), o.dur (nil = until
+		-- the next anim key), o.at (start this many seconds into the clip). anim(t, nil) = back to idle.
+		function A.anim(t: number, name: string?, o: any?)
+			o = o or {}
+			table.insert(A.anims, { t = t, v = name, speed = o.speed or 1, dur = o.dur, at = o.at or 0 })
+		end
+		function A.emote(t: number, name: string, dur: number?) -- the stock R6 emote when there is one, else a pose
+			local real = { wave = true, point = true, cheer = true, laugh = true, dance = true, dance2 = true, dance3 = true }
+			if real[name] then
+				A.anim(t, name, { dur = dur })
+			else
+				A.act(t, name == "shrug" and "shrug" or "wave", dur or 1.0)
+			end
 		end
 		local function addMove(t0: number, t1: number, to: { number }, kind: string)
 			table.insert(A.moves, { t = t0, t1 = math.max(t1, t0 + 0.01), to = to, kind = kind })
@@ -1026,7 +1037,7 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 		end
 		s.fn(s)
 		for _, A in ipairs(s.actors) do
-			for _, l in ipairs({ A.faces, A.poses, A.moves, A.turns, A.looks, A.talks, A.jumps, A.nods, A.shakes, A.holds }) do
+			for _, l in ipairs({ A.faces, A.poses, A.moves, A.turns, A.looks, A.talks, A.jumps, A.nods, A.shakes, A.holds, A.anims }) do
 				sortKeys(l)
 			end
 		end
@@ -1213,6 +1224,76 @@ local SETS: { [string]: CFrame } = {
 	street = CFrame.lookAt(PLAZA:Lerp(DOCK, 0.55), PLAZA:Lerp(DOCK, 0.55) + flat(SIDE)),
 	underdock = CFrame.lookAt(DOCK + OUT * 3 + SIDE * 3, DOCK + OUT * 3), -- beside the dock, facing it
 }
+-- interiors and dressing models: free Creator Store packs the lane inserts into ReplicatedStorage.ReelSets before Play
+-- (never saved). Each interior used is cloned once, client-only, into its own spot high over the Pond (no streaming,
+-- no neighbours in the lens). The folder is NOT in the ground-ray ignore list, so actors stand on its floors.
+local reelSets = ReplicatedStorage:FindFirstChild("ReelSets")
+local interiors = Instance.new("Folder")
+interiors.Name = "ReelInteriors"
+interiors.Parent = workspace
+local function cleanClone(src: Instance): Instance
+	local m = src:Clone()
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("LuaSourceContainer") then
+			d:Destroy() -- store models are untrusted: no scripts ever run from them
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanTouch = false
+			d.CanQuery = true
+		end
+	end
+	return m
+end
+local INTERIOR_AT: { [string]: CFrame } = {}
+local nInterior = 0
+local function interiorFrame(name: string): CFrame?
+	if INTERIOR_AT[name] then
+		return INTERIOR_AT[name]
+	end
+	local src = reelSets and reelSets:FindFirstChild(name)
+	if not src then
+		warn("[Reel] interior missing in ReplicatedStorage.ReelSets: " .. name)
+		return nil
+	end
+	nInterior += 1
+	local m = cleanClone(src) :: any
+	local at = CFrame.new(DOCK + Vector3.new(nInterior * 700, 600, 0))
+	if m:IsA("Model") then
+		m:PivotTo(at)
+	elseif m:IsA("BasePart") then
+		m.CFrame = at
+	end
+	m.Parent = interiors
+	INTERIOR_AT[name] = at
+	log("interior", name, at.Position)
+	return at
+end
+for k, v in pairs(REC.sets) do -- interior sets: { interior = "<ReelSets name>", x, y, z (studs in its pivot frame), yaw, lamps }
+	if v.interior then
+		local at = interiorFrame(v.interior)
+		if at then
+			local p = at * CFrame.new(v.x or 0, (v.y or 0) + 3, -(v.z or 0))
+			local g = ground(p.Position)
+			SETS[k] = CFrame.new(g) * (at - at.Position) * CFrame.Angles(0, math.rad(v.yaw or 0), 0)
+			for _, l in ipairs(v.lamps or {}) do -- warm practical lights: { x, y, z, brightness, range } in the set frame
+				local a = Instance.new("Part")
+				a.Anchored, a.CanCollide, a.CanQuery, a.CanTouch, a.Transparency = true, false, false, false, 1
+				a.Size = Vector3.new(0.2, 0.2, 0.2)
+				a.CFrame = SETS[k] * CFrame.new(l[1], l[2], -l[3])
+				local pl = Instance.new("PointLight")
+				pl.Color = Color3.fromRGB(255, 200, 150)
+				pl.Brightness = l[4] or 1.2
+				pl.Range = l[5] or 16
+				pl.Shadows = true
+				pl.Parent = a
+				a.Parent = interiors
+			end
+		else
+			SETS[k] = SETS[v.fallback or "plaza"]
+		end
+	end
+end
 for k, v in pairs(REC.sets) do -- a part may add sets as offsets from these: { from = "beach", x, z, yaw }
 	local base = SETS[v.from]
 	if base then
@@ -1383,6 +1464,32 @@ for name, d in pairs(REC.dress) do
 			first = first or p
 		end
 		DRESS[name] = first :: BasePart
+	elseif d.kind == "model" then -- a store model from ReplicatedStorage.ReelSets: { model = name, scale, y, child = path }
+		local src = reelSets and reelSets:FindFirstChild(d.model)
+		if src and d.child then
+			for seg in string.gmatch(d.child, "[^/]+") do
+				src = src and src:FindFirstChild(seg)
+			end
+		end
+		if src then
+			local m = cleanClone(src) :: any
+			if m:IsA("Model") then
+				if d.scale then
+					m:ScaleTo(d.scale)
+				end
+				-- stand it on the ground: its box bottom on the hit point
+				local cf, size = m:GetBoundingBox()
+				local pivotUp = m:GetPivot().Position.Y - (cf.Position.Y - size.Y / 2)
+				m:PivotTo(at * CFrame.new(0, pivotUp + (d.y or 0), 0))
+				DRESS[name] = m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart", true)
+			elseif m:IsA("BasePart") then
+				m.CFrame = at * CFrame.new(0, m.Size.Y / 2 + (d.y or 0), 0)
+				DRESS[name] = m
+			end
+			m.Parent = interiors -- actors may stand on dressing (crates, benches)
+		else
+			warn("[Reel] dressing model missing in ReplicatedStorage.ReelSets: " .. tostring(d.model) .. " " .. tostring(d.child))
+		end
 	elseif d.kind == "trophies" then
 		local table_ = part({ Size = Vector3.new(5, 0.3, 2.4), CFrame = at * CFrame.new(0, 2.6, 0), Color = Color3.fromRGB(110, 80, 55), Material = Enum.Material.Wood })
 		for _, x in ipairs({ -1.6, 0, 1.6 }) do
@@ -1825,6 +1932,141 @@ cardLabel.Visible = false
 cardLabel.Parent = cardGui
 cardGui.Parent = pg
 
+-- ============================================================ animation layer
+-- Real Roblox R6 animations (Roblox-made ids, so they play in any place) layered on top of the C0 poses: a Motor6D
+-- ends up at C0 * Transform and the Animator writes Transform. Tracks run at speed 0 and are scrubbed from the shot
+-- clock every frame, so a take is the same every time. Idle always runs underneath (people never stand frozen).
+local ANIMS: { [string]: { id: number, loop: boolean, pri: Enum.AnimationPriority } } = {
+	idle = { id = 180435571, loop = true, pri = Enum.AnimationPriority.Idle },
+	walk = { id = 180426354, loop = true, pri = Enum.AnimationPriority.Movement },
+	tool = { id = 182393478, loop = true, pri = Enum.AnimationPriority.Action },
+	wave = { id = 128777973, loop = false, pri = Enum.AnimationPriority.Action2 },
+	point = { id = 128853357, loop = false, pri = Enum.AnimationPriority.Action2 },
+	cheer = { id = 129423030, loop = false, pri = Enum.AnimationPriority.Action2 },
+	laugh = { id = 129423131, loop = true, pri = Enum.AnimationPriority.Action2 },
+	dance = { id = 182435998, loop = true, pri = Enum.AnimationPriority.Action2 },
+	dance2 = { id = 182436842, loop = true, pri = Enum.AnimationPriority.Action2 },
+	dance3 = { id = 182436935, loop = true, pri = Enum.AnimationPriority.Action2 },
+	sit = { id = 178130996, loop = true, pri = Enum.AnimationPriority.Action2 },
+	jump = { id = 125750702, loop = false, pri = Enum.AnimationPriority.Action2 },
+	fall = { id = 180436148, loop = true, pri = Enum.AnimationPriority.Action2 },
+	climb = { id = 180436334, loop = true, pri = Enum.AnimationPriority.Action2 },
+	slash = { id = 129967390, loop = false, pri = Enum.AnimationPriority.Action3 },
+}
+local ANIM_OBJ: { [string]: Animation } = {}
+for name, a in pairs(ANIMS) do
+	local o = Instance.new("Animation")
+	o.Name = "Reel_" .. name
+	o.AnimationId = "rbxassetid://" .. a.id
+	ANIM_OBJ[name] = o
+end
+local ANIM_ON = false
+task.spawn(function()
+	local ok, err = pcall(function()
+		local list = {}
+		for _, o in pairs(ANIM_OBJ) do
+			table.insert(list, o)
+		end
+		game:GetService("ContentProvider"):PreloadAsync(list)
+	end)
+	ANIM_ON = true
+	log("anims", ok and "loaded" or ("preload failed " .. tostring(err)))
+end)
+local OUR_TRACK: { [AnimationTrack]: boolean } = {}
+local function rigTracks(c: any): { [string]: AnimationTrack }?
+	if c.tracks then
+		return c.tracks
+	end
+	local hum = c.rig:FindFirstChildOfClass("Humanoid")
+	if not hum or not ANIM_ON then
+		return nil
+	end
+	local an = hum:FindFirstChildOfClass("Animator")
+	if not an then
+		an = Instance.new("Animator")
+		an.Parent = hum
+	end
+	local out = {}
+	for name, o in pairs(ANIM_OBJ) do
+		local ok, tr = pcall(function()
+			return (an :: Animator):LoadAnimation(o)
+		end)
+		if ok and tr then
+			tr.Priority = ANIMS[name].pri
+			tr.Looped = ANIMS[name].loop
+			OUR_TRACK[tr] = true
+			out[name] = tr
+		else
+			warn("[Reel] anim load failed", name, tr)
+		end
+	end
+	c.tracks = out
+	return out
+end
+-- desired weight + clip time per track this frame; returns how much an action clip owns the arms (0..1)
+local function applyAnims(s: any, c: any, A: any, lt: number, moving: boolean, kind: string?, holding: boolean, poseArm: boolean): number
+	local tracks = rigTracks(c)
+	if not tracks then
+		return 0
+	end
+	local want: { [string]: { number } } = {}
+	local abs = lt + s.t0 + #A.key * 0.61
+	want.idle = { 1, abs }
+	if moving then
+		want.walk = { 1, abs * (kind == "run" and 1.7 or 1.0) }
+	end
+	if holding and not poseArm then
+		want.tool = { 1, abs }
+	end
+	local action = 0
+	local k, p = lastKey(A.anims, lt)
+	local function addKey(key: any, w: number)
+		if not key or not key.v or not ANIMS[key.v] or w <= 0.001 then
+			return
+		end
+		local u = (lt - key.t) * key.speed + key.at
+		if key.dur then
+			w *= 1 - smooth((lt - key.t - key.dur) / 0.2)
+		end
+		if w <= 0.001 then
+			return
+		end
+		local prevW = want[key.v] and want[key.v][1] or 0
+		want[key.v] = { math.max(prevW, w), u }
+		if key.v ~= "sit" then
+			action = math.max(action, w)
+		end
+	end
+	if k then
+		local kin = smooth((lt - k.t) / 0.2)
+		addKey(k, kin)
+		addKey(p, 1 - kin)
+	end
+	for name, tr in pairs(tracks) do
+		local wv = want[name]
+		if wv then
+			if not tr.IsPlaying then
+				tr:Play(0, wv[1], 0)
+			end
+			tr:AdjustSpeed(0)
+			tr:AdjustWeight(wv[1], 0)
+			local len = tr.Length
+			if len > 0 then
+				local u = wv[2]
+				if ANIMS[name].loop then
+					u = u % len
+				else
+					u = math.clamp(u, 0, len - 0.02)
+				end
+				tr.TimePosition = u
+			end
+		elseif tr.IsPlaying then
+			tr:Stop(0)
+		end
+	end
+	return action
+end
+
 local function applyActor(s: any, A: any, lt: number)
 	local c = CAST[A.key]
 	if not c then
@@ -1859,14 +2101,38 @@ local function applyActor(s: any, A: any, lt: number)
 	-- joints
 	local hum = c.rig:FindFirstChildOfClass("Humanoid")
 	local an = hum and hum:FindFirstChildOfClass("Animator")
-	if an then
+	if an then -- stop anything that is not ours (the rig's own Animate script)
 		for _, tr in ipairs(an:GetPlayingAnimationTracks()) do
-			tr:Stop(0)
+			if not OUR_TRACK[tr] then
+				tr:Stop(0)
+			end
 		end
 	end
 	local pa, pb = P[prev] or P.rest, P[pose] or P.rest
 	local k = smooth((lt - since) / 0.18)
-	local amp = moving and (kind == "run" and 1.0 or 0.45) or 0
+	local holdingNow = false
+	do
+		local hk0 = lastKey(A.holds, lt)
+		holdingNow = hk0 ~= nil and hk0.v ~= nil
+	end
+	local poseArm = pb.RightShoulder ~= nil and pose ~= "rest"
+	local action = applyAnims(s, c, A, lt, moving, kind, holdingNow, poseArm)
+	local animOn = c.tracks ~= nil
+	if action > 0 then -- an action clip owns the arms and head: ease the pose back to rest under it
+		local rest = P.rest
+		local function toward(tbl: any): any
+			local o = {}
+			for _, jn in ipairs({ "RightShoulder", "LeftShoulder", "Neck", "Waist", "RightHip", "LeftHip" }) do
+				local v = tbl[jn] or { 0, 0, 0 }
+				local r = rest[jn] or { 0, 0, 0 }
+				o[jn] = { lerpN(v[1], r[1], action), lerpN(v[2], r[2], action), lerpN(v[3], r[3], action) }
+			end
+			return o
+		end
+		pa, pb = toward(pa), toward(pb)
+	end
+	-- the walk clip replaces the drawn leg swing once animations are on
+	local amp = (moving and not animOn) and (kind == "run" and 1.0 or 0.45) or 0
 	local ph = lt * (kind == "run" and 11 or 6.5)
 	local lk, lp = lastKey(A.looks, lt)
 	local lookYaw, lookPitch = 0, 0

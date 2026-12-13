@@ -344,6 +344,141 @@ cardLabel.Visible = false
 cardLabel.Parent = cardGui
 cardGui.Parent = pg
 
+-- ============================================================ animation layer
+-- Real Roblox R6 animations (Roblox-made ids, so they play in any place) layered on top of the C0 poses: a Motor6D
+-- ends up at C0 * Transform and the Animator writes Transform. Tracks run at speed 0 and are scrubbed from the shot
+-- clock every frame, so a take is the same every time. Idle always runs underneath (people never stand frozen).
+local ANIMS: { [string]: { id: number, loop: boolean, pri: Enum.AnimationPriority } } = {
+	idle = { id = 180435571, loop = true, pri = Enum.AnimationPriority.Idle },
+	walk = { id = 180426354, loop = true, pri = Enum.AnimationPriority.Movement },
+	tool = { id = 182393478, loop = true, pri = Enum.AnimationPriority.Action },
+	wave = { id = 128777973, loop = false, pri = Enum.AnimationPriority.Action2 },
+	point = { id = 128853357, loop = false, pri = Enum.AnimationPriority.Action2 },
+	cheer = { id = 129423030, loop = false, pri = Enum.AnimationPriority.Action2 },
+	laugh = { id = 129423131, loop = true, pri = Enum.AnimationPriority.Action2 },
+	dance = { id = 182435998, loop = true, pri = Enum.AnimationPriority.Action2 },
+	dance2 = { id = 182436842, loop = true, pri = Enum.AnimationPriority.Action2 },
+	dance3 = { id = 182436935, loop = true, pri = Enum.AnimationPriority.Action2 },
+	sit = { id = 178130996, loop = true, pri = Enum.AnimationPriority.Action2 },
+	jump = { id = 125750702, loop = false, pri = Enum.AnimationPriority.Action2 },
+	fall = { id = 180436148, loop = true, pri = Enum.AnimationPriority.Action2 },
+	climb = { id = 180436334, loop = true, pri = Enum.AnimationPriority.Action2 },
+	slash = { id = 129967390, loop = false, pri = Enum.AnimationPriority.Action3 },
+}
+local ANIM_OBJ: { [string]: Animation } = {}
+for name, a in pairs(ANIMS) do
+	local o = Instance.new("Animation")
+	o.Name = "Reel_" .. name
+	o.AnimationId = "rbxassetid://" .. a.id
+	ANIM_OBJ[name] = o
+end
+local ANIM_ON = false
+task.spawn(function()
+	local ok, err = pcall(function()
+		local list = {}
+		for _, o in pairs(ANIM_OBJ) do
+			table.insert(list, o)
+		end
+		game:GetService("ContentProvider"):PreloadAsync(list)
+	end)
+	ANIM_ON = true
+	log("anims", ok and "loaded" or ("preload failed " .. tostring(err)))
+end)
+local OUR_TRACK: { [AnimationTrack]: boolean } = {}
+local function rigTracks(c: any): { [string]: AnimationTrack }?
+	if c.tracks then
+		return c.tracks
+	end
+	local hum = c.rig:FindFirstChildOfClass("Humanoid")
+	if not hum or not ANIM_ON then
+		return nil
+	end
+	local an = hum:FindFirstChildOfClass("Animator")
+	if not an then
+		an = Instance.new("Animator")
+		an.Parent = hum
+	end
+	local out = {}
+	for name, o in pairs(ANIM_OBJ) do
+		local ok, tr = pcall(function()
+			return (an :: Animator):LoadAnimation(o)
+		end)
+		if ok and tr then
+			tr.Priority = ANIMS[name].pri
+			tr.Looped = ANIMS[name].loop
+			OUR_TRACK[tr] = true
+			out[name] = tr
+		else
+			warn("[Reel] anim load failed", name, tr)
+		end
+	end
+	c.tracks = out
+	return out
+end
+-- desired weight + clip time per track this frame; returns how much an action clip owns the arms (0..1)
+local function applyAnims(s: any, c: any, A: any, lt: number, moving: boolean, kind: string?, holding: boolean, poseArm: boolean): number
+	local tracks = rigTracks(c)
+	if not tracks then
+		return 0
+	end
+	local want: { [string]: { number } } = {}
+	local abs = lt + s.t0 + #A.key * 0.61
+	want.idle = { 1, abs }
+	if moving then
+		want.walk = { 1, abs * (kind == "run" and 1.7 or 1.0) }
+	end
+	if holding and not poseArm then
+		want.tool = { 1, abs }
+	end
+	local action = 0
+	local k, p = lastKey(A.anims, lt)
+	local function addKey(key: any, w: number)
+		if not key or not key.v or not ANIMS[key.v] or w <= 0.001 then
+			return
+		end
+		local u = (lt - key.t) * key.speed + key.at
+		if key.dur then
+			w *= 1 - smooth((lt - key.t - key.dur) / 0.2)
+		end
+		if w <= 0.001 then
+			return
+		end
+		local prevW = want[key.v] and want[key.v][1] or 0
+		want[key.v] = { math.max(prevW, w), u }
+		if key.v ~= "sit" then
+			action = math.max(action, w)
+		end
+	end
+	if k then
+		local kin = smooth((lt - k.t) / 0.2)
+		addKey(k, kin)
+		addKey(p, 1 - kin)
+	end
+	for name, tr in pairs(tracks) do
+		local wv = want[name]
+		if wv then
+			if not tr.IsPlaying then
+				tr:Play(0, wv[1], 0)
+			end
+			tr:AdjustSpeed(0)
+			tr:AdjustWeight(wv[1], 0)
+			local len = tr.Length
+			if len > 0 then
+				local u = wv[2]
+				if ANIMS[name].loop then
+					u = u % len
+				else
+					u = math.clamp(u, 0, len - 0.02)
+				end
+				tr.TimePosition = u
+			end
+		elseif tr.IsPlaying then
+			tr:Stop(0)
+		end
+	end
+	return action
+end
+
 local function applyActor(s: any, A: any, lt: number)
 	local c = CAST[A.key]
 	if not c then
@@ -378,14 +513,38 @@ local function applyActor(s: any, A: any, lt: number)
 	-- joints
 	local hum = c.rig:FindFirstChildOfClass("Humanoid")
 	local an = hum and hum:FindFirstChildOfClass("Animator")
-	if an then
+	if an then -- stop anything that is not ours (the rig's own Animate script)
 		for _, tr in ipairs(an:GetPlayingAnimationTracks()) do
-			tr:Stop(0)
+			if not OUR_TRACK[tr] then
+				tr:Stop(0)
+			end
 		end
 	end
 	local pa, pb = P[prev] or P.rest, P[pose] or P.rest
 	local k = smooth((lt - since) / 0.18)
-	local amp = moving and (kind == "run" and 1.0 or 0.45) or 0
+	local holdingNow = false
+	do
+		local hk0 = lastKey(A.holds, lt)
+		holdingNow = hk0 ~= nil and hk0.v ~= nil
+	end
+	local poseArm = pb.RightShoulder ~= nil and pose ~= "rest"
+	local action = applyAnims(s, c, A, lt, moving, kind, holdingNow, poseArm)
+	local animOn = c.tracks ~= nil
+	if action > 0 then -- an action clip owns the arms and head: ease the pose back to rest under it
+		local rest = P.rest
+		local function toward(tbl: any): any
+			local o = {}
+			for _, jn in ipairs({ "RightShoulder", "LeftShoulder", "Neck", "Waist", "RightHip", "LeftHip" }) do
+				local v = tbl[jn] or { 0, 0, 0 }
+				local r = rest[jn] or { 0, 0, 0 }
+				o[jn] = { lerpN(v[1], r[1], action), lerpN(v[2], r[2], action), lerpN(v[3], r[3], action) }
+			end
+			return o
+		end
+		pa, pb = toward(pa), toward(pb)
+	end
+	-- the walk clip replaces the drawn leg swing once animations are on
+	local amp = (moving and not animOn) and (kind == "run" and 1.0 or 0.45) or 0
 	local ph = lt * (kind == "run" and 11 or 6.5)
 	local lk, lp = lastKey(A.looks, lt)
 	local lookYaw, lookPitch = 0, 0

@@ -113,6 +113,76 @@ local SETS: { [string]: CFrame } = {
 	street = CFrame.lookAt(PLAZA:Lerp(DOCK, 0.55), PLAZA:Lerp(DOCK, 0.55) + flat(SIDE)),
 	underdock = CFrame.lookAt(DOCK + OUT * 3 + SIDE * 3, DOCK + OUT * 3), -- beside the dock, facing it
 }
+-- interiors and dressing models: free Creator Store packs the lane inserts into ReplicatedStorage.ReelSets before Play
+-- (never saved). Each interior used is cloned once, client-only, into its own spot high over the Pond (no streaming,
+-- no neighbours in the lens). The folder is NOT in the ground-ray ignore list, so actors stand on its floors.
+local reelSets = ReplicatedStorage:FindFirstChild("ReelSets")
+local interiors = Instance.new("Folder")
+interiors.Name = "ReelInteriors"
+interiors.Parent = workspace
+local function cleanClone(src: Instance): Instance
+	local m = src:Clone()
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("LuaSourceContainer") then
+			d:Destroy() -- store models are untrusted: no scripts ever run from them
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanTouch = false
+			d.CanQuery = true
+		end
+	end
+	return m
+end
+local INTERIOR_AT: { [string]: CFrame } = {}
+local nInterior = 0
+local function interiorFrame(name: string): CFrame?
+	if INTERIOR_AT[name] then
+		return INTERIOR_AT[name]
+	end
+	local src = reelSets and reelSets:FindFirstChild(name)
+	if not src then
+		warn("[Reel] interior missing in ReplicatedStorage.ReelSets: " .. name)
+		return nil
+	end
+	nInterior += 1
+	local m = cleanClone(src) :: any
+	local at = CFrame.new(DOCK + Vector3.new(nInterior * 700, 600, 0))
+	if m:IsA("Model") then
+		m:PivotTo(at)
+	elseif m:IsA("BasePart") then
+		m.CFrame = at
+	end
+	m.Parent = interiors
+	INTERIOR_AT[name] = at
+	log("interior", name, at.Position)
+	return at
+end
+for k, v in pairs(REC.sets) do -- interior sets: { interior = "<ReelSets name>", x, y, z (studs in its pivot frame), yaw, lamps }
+	if v.interior then
+		local at = interiorFrame(v.interior)
+		if at then
+			local p = at * CFrame.new(v.x or 0, (v.y or 0) + 3, -(v.z or 0))
+			local g = ground(p.Position)
+			SETS[k] = CFrame.new(g) * (at - at.Position) * CFrame.Angles(0, math.rad(v.yaw or 0), 0)
+			for _, l in ipairs(v.lamps or {}) do -- warm practical lights: { x, y, z, brightness, range } in the set frame
+				local a = Instance.new("Part")
+				a.Anchored, a.CanCollide, a.CanQuery, a.CanTouch, a.Transparency = true, false, false, false, 1
+				a.Size = Vector3.new(0.2, 0.2, 0.2)
+				a.CFrame = SETS[k] * CFrame.new(l[1], l[2], -l[3])
+				local pl = Instance.new("PointLight")
+				pl.Color = Color3.fromRGB(255, 200, 150)
+				pl.Brightness = l[4] or 1.2
+				pl.Range = l[5] or 16
+				pl.Shadows = true
+				pl.Parent = a
+				a.Parent = interiors
+			end
+		else
+			SETS[k] = SETS[v.fallback or "plaza"]
+		end
+	end
+end
 for k, v in pairs(REC.sets) do -- a part may add sets as offsets from these: { from = "beach", x, z, yaw }
 	local base = SETS[v.from]
 	if base then
@@ -283,6 +353,32 @@ for name, d in pairs(REC.dress) do
 			first = first or p
 		end
 		DRESS[name] = first :: BasePart
+	elseif d.kind == "model" then -- a store model from ReplicatedStorage.ReelSets: { model = name, scale, y, child = path }
+		local src = reelSets and reelSets:FindFirstChild(d.model)
+		if src and d.child then
+			for seg in string.gmatch(d.child, "[^/]+") do
+				src = src and src:FindFirstChild(seg)
+			end
+		end
+		if src then
+			local m = cleanClone(src) :: any
+			if m:IsA("Model") then
+				if d.scale then
+					m:ScaleTo(d.scale)
+				end
+				-- stand it on the ground: its box bottom on the hit point
+				local cf, size = m:GetBoundingBox()
+				local pivotUp = m:GetPivot().Position.Y - (cf.Position.Y - size.Y / 2)
+				m:PivotTo(at * CFrame.new(0, pivotUp + (d.y or 0), 0))
+				DRESS[name] = m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart", true)
+			elseif m:IsA("BasePart") then
+				m.CFrame = at * CFrame.new(0, m.Size.Y / 2 + (d.y or 0), 0)
+				DRESS[name] = m
+			end
+			m.Parent = interiors -- actors may stand on dressing (crates, benches)
+		else
+			warn("[Reel] dressing model missing in ReplicatedStorage.ReelSets: " .. tostring(d.model) .. " " .. tostring(d.child))
+		end
 	elseif d.kind == "trophies" then
 		local table_ = part({ Size = Vector3.new(5, 0.3, 2.4), CFrame = at * CFrame.new(0, 2.6, 0), Color = Color3.fromRGB(110, 80, 55), Material = Enum.Material.Wood })
 		for _, x in ipairs({ -1.6, 0, 1.6 }) do

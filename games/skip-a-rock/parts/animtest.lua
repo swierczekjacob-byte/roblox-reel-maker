@@ -1,0 +1,92 @@
+-- ReelShots  (ModuleScript)  -- games/skip-a-rock/parts: ANIMATION + INTERIOR TEST (Dec 13 rework). Real Roblox R6
+-- animations layered on the poses, and the first interiors from free store packs (ReplicatedStorage.ReelSets, inserted
+-- by the lane). Film as one video segment. Needs no ReelWords: one word every 2 s.
+return function(K: any)
+	K.name("animtest")
+	K.look("day")
+	K.cast({ Narr = "Narrator", Gus = "Gus", Mayor = "Mayor", Bea = "Bea", Kid1 = "Kid1", Kid2 = "Kid2" })
+	K.hideNpcs({ "Gus", "Puddle", "Bea", "Finn" })
+	K.sets({
+		bedroom = { interior = "Bedroom", x = 0, z = 0 },
+		basement = { interior = "Basement", x = 0, z = 0 },
+		shop = { interior = "Shop", x = 0, z = 0 },
+		cabin = { interior = "Cabin", x = 0, z = 0 },
+	})
+	K.dress({
+		crates = { kind = "model", model = "Crates", set = "dock", x = -3.5, z = -1.5 },
+		boat = { kind = "model", model = "Boat", set = "underdock", x = 4, z = 2 },
+		lantern = { kind = "model", model = "Lantern", set = "dock", x = 2.6, z = -2 },
+	})
+	local words = {}
+	for i = 1, 11 do
+		table.insert(words, { w = "w" .. i, s = (i - 1) * 2.0, e = (i - 1) * 2.0 + 1.8 })
+	end
+	K.words(words)
+	local shot = K.shot
+	shot("a01", 0, 0, "idle under everyone + a real wave", function(s)
+		s.set("plaza")
+		local a = s.add("Narr", { pos = { -2.6, 0 }, yaw = 15, face = "happy" })
+		local b = s.add("Kid2", { pos = { 2.6, 0 }, yaw = -15, face = "grin" })
+		b.emote(0.2, "wave")
+		s.track(a, b, nil, { h = 0.2 })
+	end)
+	shot("a02", 1, 1, "point + cheer", function(s)
+		s.set("plaza")
+		local a = s.add("Gus", { pos = { -2.6, 0 }, yaw = 15, face = "angry" })
+		local b = s.add("Mayor", { pos = { 2.6, 0 }, yaw = -15, face = "joy" })
+		a.emote(0.1, "point")
+		b.emote(0.3, "cheer")
+		s.track(a, b, nil, { h = 0.2 })
+	end)
+	shot("a03", 2, 2, "laugh + dance", function(s)
+		s.set("plaza")
+		local a = s.add("Kid1", { pos = { -2.6, 0 }, yaw = 15, face = "laugh" })
+		local b = s.add("Bea", { pos = { 2.6, 0 }, yaw = -15, face = "joy" })
+		a.anim(0, "laugh")
+		b.anim(0, "dance2")
+		s.track(a, b, nil, { h = 0.2 })
+	end)
+	shot("a04", 3, 3, "walk + run clips", function(s)
+		s.set("plaza")
+		local a = s.add("Narr", { pos = { -5, 1 }, face = "determined" })
+		local b = s.add("Kid2", { pos = { -6, -2.5 }, face = "grin" })
+		a.walk(0, 1.9, { 2, 1 })
+		b.run(0.2, 1.4, { 6, -2.5 })
+		s.push({ 0, 3, 0 }, "FULL", "FULL", { h = 1 })
+	end)
+	shot("a05", 4, 4, "holding the stone (tool clip) + fishing pose", function(s)
+		s.set("dock")
+		local a = s.add("Narr", { pos = { -2.4, 0 }, yaw = 15, face = "smug", hold = "stone" })
+		local b = s.add("Gus", { pos = { 2.4, 0 }, yaw = -15, pose = "fish", face = "neutral", hold = "rod" })
+		s.track(a, b, nil, { h = 0.2 })
+	end)
+	shot("a06", 5, 5, "sit clip on the dock edge", function(s)
+		s.set("dock")
+		local a = s.add("Kid1", { pos = { 0, 0 }, face = "sad" })
+		a.anim(0, "sit")
+		s.push(a, "MED", "MED", { h = 0.3 })
+	end)
+	shot("a07", 6, 6, "interior: bedroom", function(s)
+		s.set("bedroom")
+		local a = s.add("Narr", { face = "happy" })
+		s.push(a, "FULL", "MED", { h = 1 })
+	end)
+	shot("a08", 7, 7, "interior: basement", function(s)
+		s.set("basement", "night")
+		local a = s.add("Gus", { face = "sad" })
+		s.push(a, "FULL", "MED", { h = 1 })
+	end)
+	shot("a09", 8, 8, "interior: shop", function(s)
+		s.set("shop")
+		local a = s.add("Gus", { face = "neutral" })
+		s.push(a, "FULL", "MED", { h = 1 })
+	end)
+	shot("a10", 9, 9, "interior: cabin", function(s)
+		s.set("cabin")
+		local a = s.add("Narr", { face = "worried" })
+		local b = s.add("Gus", { pos = { 3, 0 }, yaw = "Narr", face = "neutral" })
+		b.talk(0.2, 1.5)
+		s.track(a, b, nil, { h = 0.3 })
+	end)
+	K.tail(1.0)
+end

@@ -1,0 +1,62 @@
+[
+  {
+    "e": 2,
+    "id": "a01",
+    "note": "idle under everyone + a real wave",
+    "s": 0
+  },
+  {
+    "e": 4,
+    "id": "a02",
+    "note": "point + cheer",
+    "s": 2
+  },
+  {
+    "e": 6,
+    "id": "a03",
+    "note": "laugh + dance",
+    "s": 4
+  },
+  {
+    "e": 8,
+    "id": "a04",
+    "note": "walk + run clips",
+    "s": 6
+  },
+  {
+    "e": 10,
+    "id": "a05",
+    "note": "holding the stone (tool clip) + fishing pose",
+    "s": 8
+  },
+  {
+    "e": 12,
+    "id": "a06",
+    "note": "sit clip on the dock edge",
+    "s": 10
+  },
+  {
+    "e": 14,
+    "id": "a07",
+    "note": "interior: bedroom",
+    "s": 12
+  },
+  {
+    "e": 16,
+    "id": "a08",
+    "note": "interior: basement",
+    "s": 14
+  },
+  {
+    "e": 18,
+    "id": "a09",
+    "note": "interior: shop",
+    "s": 16
+  },
+  {
+    "e": 22.8,
+    "id": "a10",
+    "note": "interior: cabin",
+    "s": 18
+  }
+]
