@@ -18,14 +18,14 @@
     "kind": "tick",
     "params": {},
     "seed": 3,
-    "t": 0.81
+    "t": 1.01
   },
   {
     "gain_db": 0,
     "kind": "tick",
     "params": {},
     "seed": 4,
-    "t": 1.26
+    "t": 1.46
   },
   {
     "gain_db": 0,
