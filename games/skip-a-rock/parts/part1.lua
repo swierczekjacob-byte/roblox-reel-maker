@@ -68,6 +68,12 @@ return function(K: any)
 			end
 			fxParts = { stone = stone, glow = glow, rings = rings }
 		end
+		-- size: the hook shots read the stone from far off (lane runs F6/H1: at size 1 the night stone was a still
+		-- blurred dot on the far shore), so it can be drawn bigger with a brighter glow and wider rings
+		local sz = p.size or 1
+		fxParts.stone.Size = Vector3.new(0.18 * sz, 0.9 * sz, 0.9 * sz)
+		fxParts.glow.Range = 10 * math.sqrt(sz)
+		fxParts.glow.Brightness = 3 + sz
 		local base = env.sets.dockout
 		local from = base.Position + env.OUT * 2 + Vector3.new(0, 1.6, 0)
 		local t = lt + (p.t or 0)
@@ -75,7 +81,7 @@ return function(K: any)
 		local hop = 7
 		local dist = math.max(t, 0) * speed
 		local k = dist / hop
-		local h = math.abs(math.sin(math.pi * k)) * 1.6 * math.max(0.35, 1 - k * 0.02)
+		local h = math.abs(math.sin(math.pi * k)) * 1.6 * math.max(0.35, 1 - k * 0.02) * math.max(1, sz * 0.6)
 		local y = (t < 0.15) and (from.Y - (from.Y - env.W) * (math.max(t, 0) / 0.15)) or (env.W + 0.1 + h)
 		local pos = from + env.OUT * dist
 		fxParts.stone.CFrame = CFrame.new(pos.X, y, pos.Z) * CFrame.Angles(0, 0, math.rad(90)) * CFrame.Angles(t * 25, 0, 0)
@@ -85,10 +91,10 @@ return function(K: any)
 			local age = (k - touchK) * hop / speed
 			if touchK >= 1 and age < 1.6 then
 				local rp = from + env.OUT * (touchK * hop)
-				local size = 1 + age * 5
+				local size = (1 + age * 5) * math.max(1, sz * 0.7)
 				r.Size = Vector3.new(0.05, size, size)
 				r.CFrame = CFrame.new(rp.X, env.W + 0.06, rp.Z) * CFrame.Angles(0, 0, math.rad(90))
-				r.Transparency = 0.25 + age / 1.6 * 0.75
+				r.Transparency = 0.1 + age / 1.6 * 0.9
 			else
 				r.Transparency = 1
 			end
@@ -144,7 +150,7 @@ return function(K: any)
 	-- skipping on the night lake right behind him, then the stone itself
 	shot("s01", 0, 3, "HOOK: close on the narrator at night, eyes wide, the glowing stone skipping on the lake behind him", function(s)
 		s.set("dockout", "night")
-		s.fx("skip", { t = 1.4, glow = true, speed = 12 })
+		s.fx("skip", { t = 0.5, glow = true, speed = 7, size = 2.6 })
 		local n = s.add("Narr", { yaw = 180, face = "shock" })
 		n.clip(0.25, "lookaround", { speed = 1.6 })
 		s.push(n, "MCU", 3.4, { yaw = 28, h = -0.3, roll = -6 })
@@ -155,7 +161,7 @@ return function(K: any)
 	end)
 	shot("s01b", 4, 6, "the glowing stone skipping across the night lake by itself, low over the water, rings on every hop", function(s)
 		s.set("dockout", "night")
-		s.fx("skip", { t = 0.05, glow = true, speed = 14 })
+		s.fx("skip", { t = 0.05, glow = true, speed = 10, size = 2.2 })
 		lakeLow(s)
 		s.sfx(0.05, "tick")
 		s.sfx(0.5, "tick")
@@ -271,9 +277,9 @@ return function(K: any)
 	end)
 	shot("s16", 51, 56, "the basement: old Gus with a lantern beside the chained trophies, looking down", function(s)
 		s.set("basement", "night")
-		local g = s.add("Gus", { pos = { -2.6, 0.6 }, yaw = 30, pose = "lantern", face = "sad", hold = "lantern" })
-		g.look(0, 25, -15)
-		s.push(g, "FULL", 8.0, { yaw = -25, h = 0.9 })
+		local g = s.add("Gus", { pos = { -2.0, 0.6 }, yaw = 0, pose = "lantern", face = "sad", hold = "lantern" })
+		g.look(0, 0, -12)
+		s.push(g, "FULL", 8.0, { yaw = 18, h = 0.9 })
 		s.sfx(0.15, "ding", nil, -3)
 	end)
 	shot("s18", 57, 59, "close on Gus in the basement, lantern light on his face", function(s)
@@ -396,7 +402,7 @@ return function(K: any)
 		local a = s.add("YGus", { pos = { -2.4, 0 }, yaw = 15, face = "joy" })
 		local b = s.add("YWyn", { pos = { 2.4, 0 }, yaw = -15, face = "laugh" })
 		a.clip(0, "pump")
-		b.emote(0.15, "cheer")
+		b.clip(0.1, "pump")
 		a.jump(0.1, 1.2)
 		s.track(a, b, nil, { h = -0.2 })
 		s.sfx(0.05, "pop")
@@ -474,7 +480,7 @@ return function(K: any)
 		s.push(w, "FULL", 10, { side = 1, h = 0.4 })
 	end)
 	shot("s38", 165, 168, "Wyn running off with the stone, young Gus reaching after him behind", function(s)
-		s.set("beachland", "flash")
+		s.set("beach", "flash")
 		local w = s.add("YWyn", { pos = { 1.2, -2 }, face = "determined" })
 		w.run(0, s.dur, { 1.2, 1.5 })
 		s.add("YGus", { pos = { -2.4, -3.0 }, pose = "reach", face = "scared" })
@@ -607,8 +613,7 @@ return function(K: any)
 	shot("s58", 241, 243, "the narrator reads the note in his room, held up to his face: Keep throwing", function(s)
 		s.set("bedroom", "morning")
 		local n = s.add("Narr", { pose = "hold", face = "gasp", hold = "letter" })
-		n.clip(0, "examine")
-		s.push(n, "MCU", 4.4, { yaw = 20 })
+		s.push(n, "MED", 5.6, { yaw = 20, h = 0.4 })
 		s.sfx(0.1, "sparkle")
 		s.sfx(0.15, "riser", nil, 2) -- builds into the W.M. boom
 	end)

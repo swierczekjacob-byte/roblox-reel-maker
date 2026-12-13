@@ -535,7 +535,14 @@ local function applyActor(s: any, A: any, lt: number)
 			k.Parent = headP
 			key = k
 		end
-		(key :: PointLight).Enabled = curLook == "night"
+		-- interiors too (run F6: skin and blond hair went brown under the rooms' warm store lamps): a near-white fill
+		local spec = REC.sets and s.setName and REC.sets[s.setName]
+		local indoor = spec ~= nil and spec.interior ~= nil
+		local kl = key :: PointLight
+		kl.Enabled = curLook == "night" or indoor
+		kl.Color = indoor and Color3.fromRGB(255, 236, 220) or Color3.fromRGB(255, 196, 140)
+		kl.Brightness = indoor and 0.9 or 0.55
+		kl.Range = indoor and 7 or 6
 	end
 	local cf, moving, kind = actorCF(s, A, lt)
 	local pose, prev, since = curPose(A, lt)
