@@ -759,6 +759,122 @@ local P: { [string]: { [string]: { number } } } = {
 }
 local DROP = { sit = 1.0, crouch = 0.6 } -- crouch 1.4 sank legs into the sand (gate review s56) -- poses that lower the body (studs); sit = on a 1-stud seat
 
+-- ============================================================ acting clips (keyframed joint moves, Dec 13)
+-- Our own story moves on the R6 rig (Roblox ships only a few stock R6 clips: no throw, talk, pick up, cry...).
+-- Same joint values as the poses. Each clip: dur (s), loop, keys = { { t, { Joint = { x, y, z } } } }; joints a clip
+-- names override the pose while it plays (eased in/out 0.15 s); root = { lift (studs), lean } optional per key.
+-- add(name) keys use the pose list's joints; anything not named stays with the pose (and the idle clip under it).
+local CLIPS: { [string]: any } = {
+	-- explaining with both hands, head bobbing (talking people in the reference never hold still)
+	talk = { dur = 1.6, loop = true, keys = {
+		{ 0, { RightShoulder = { 0.7, 0, 0.15 }, LeftShoulder = { 0.25, 0, -0.1 }, Neck = { 0.05, 0.1, 0 } } },
+		{ 0.4, { RightShoulder = { 1.1, 0, 0.35 }, LeftShoulder = { 0.35, 0, -0.15 }, Neck = { -0.05, 0.05, 0 } } },
+		{ 0.8, { RightShoulder = { 0.5, 0, 0.1 }, LeftShoulder = { 0.9, 0, -0.35 }, Neck = { 0.08, -0.1, 0 } } },
+		{ 1.2, { RightShoulder = { 0.35, 0, 0.1 }, LeftShoulder = { 1.15, 0, -0.3 }, Neck = { -0.03, -0.05, 0 } } },
+		{ 1.6, { RightShoulder = { 0.7, 0, 0.15 }, LeftShoulder = { 0.25, 0, -0.1 }, Neck = { 0.05, 0.1, 0 } } },
+	} },
+	-- a full sidearm skip throw: wind back, step, whip through, follow through
+	throw = { dur = 1.0, keys = {
+		{ 0, { RightShoulder = { 0.1, 0, 0.1 }, LeftShoulder = { 0.3, 0, -0.1 }, Waist = { 0, 0, 0 } } },
+		{ 0.35, { RightShoulder = { -0.9, 0, 1.1 }, LeftShoulder = { 1.3, 0, -0.2 }, Waist = { 0.1, 0.7, 0 }, RightHip = { 0.25, 0, 0 }, LeftHip = { -0.35, 0, 0 }, Neck = { 0, -0.4, 0 } } },
+		{ 0.55, { RightShoulder = { 1.7, 0, 0.6 }, LeftShoulder = { -0.3, 0, -0.4 }, Waist = { -0.25, -0.7, 0 }, RightHip = { -0.3, 0, 0 }, LeftHip = { 0.55, 0, 0 }, Neck = { 0.1, 0.3, 0 } } },
+		{ 0.8, { RightShoulder = { 1.0, 0, -0.5 }, LeftShoulder = { -0.4, 0, -0.3 }, Waist = { -0.3, -0.9, 0 }, RightHip = { -0.35, 0, 0 }, LeftHip = { 0.6, 0, 0 }, Neck = { 0.15, 0.45, 0 } } },
+		{ 1.0, { RightShoulder = { 0.8, 0, -0.4 }, LeftShoulder = { -0.2, 0, -0.2 }, Waist = { -0.2, -0.8, 0 }, RightHip = { -0.3, 0, 0 }, LeftHip = { 0.5, 0, 0 }, Neck = { 0.2, 0.45, 0 } } },
+	} },
+	-- bend down, reach, come up holding it to the eyes
+	pickup = { dur = 1.2, keys = {
+		{ 0, { RightShoulder = { 0.1, 0, 0 }, Waist = { 0, 0, 0 }, Neck = { 0, 0, 0 } } },
+		{ 0.45, { RightShoulder = { 0.9, 0, 0 }, LeftShoulder = { 0.4, 0, 0 }, Waist = { -0.55, 0, 0 }, Neck = { -0.35, 0, 0 } } },
+		{ 0.7, { RightShoulder = { 1.0, 0, 0 }, LeftShoulder = { 0.4, 0, 0 }, Waist = { -0.5, 0, 0 }, Neck = { -0.3, 0, 0 } } },
+		{ 1.2, { RightShoulder = { 1.9, 0, -0.3 }, LeftShoulder = { 0.2, 0, 0 }, Waist = { 0.05, 0, 0 }, Neck = { 0.05, 0.15, 0 } } },
+	} },
+	-- holding something up at the face, turning it, looking it over
+	examine = { dur = 1.4, loop = true, keys = {
+		{ 0, { RightShoulder = { 1.9, 0, -0.3 }, LeftShoulder = { 1.5, 0, 0.35 }, Neck = { 0.05, 0.12, 0 } } },
+		{ 0.7, { RightShoulder = { 2.0, 0.25, -0.35 }, LeftShoulder = { 1.6, 0.2, 0.4 }, Neck = { 0.1, 0.2, 0.08 } } },
+		{ 1.4, { RightShoulder = { 1.9, 0, -0.3 }, LeftShoulder = { 1.5, 0, 0.35 }, Neck = { 0.05, 0.12, 0 } } },
+	} },
+	-- hands over the face, shoulders shaking
+	cry = { dur = 0.5, loop = true, keys = {
+		{ 0, { RightShoulder = { 2.3, 0, -0.55 }, LeftShoulder = { 2.3, 0, 0.55 }, Neck = { -0.25, 0, 0 }, Waist = { -0.12, 0, 0 } } },
+		{ 0.25, { RightShoulder = { 2.4, 0, -0.5 }, LeftShoulder = { 2.4, 0, 0.5 }, Neck = { -0.32, 0, 0 }, Waist = { -0.16, 0, 0 } } },
+		{ 0.5, { RightShoulder = { 2.3, 0, -0.55 }, LeftShoulder = { 2.3, 0, 0.55 }, Neck = { -0.25, 0, 0 }, Waist = { -0.12, 0, 0 } } },
+	} },
+	-- scratching the head, puzzled
+	scratch = { dur = 0.6, loop = true, keys = {
+		{ 0, { RightShoulder = { 2.7, 0, 0.35 }, Neck = { 0.05, 0, -0.12 } } },
+		{ 0.3, { RightShoulder = { 2.85, 0, 0.25 }, Neck = { 0.05, 0, -0.15 } } },
+		{ 0.6, { RightShoulder = { 2.7, 0, 0.35 }, Neck = { 0.05, 0, -0.12 } } },
+	} },
+	-- come here
+	beckon = { dur = 0.7, loop = true, keys = {
+		{ 0, { RightShoulder = { 1.3, 0, 0.1 }, Neck = { 0.05, 0, 0.08 } } },
+		{ 0.35, { RightShoulder = { 1.75, 0, 0.1 }, Neck = { 0.05, 0, 0.08 } } },
+		{ 0.7, { RightShoulder = { 1.3, 0, 0.1 }, Neck = { 0.05, 0, 0.08 } } },
+	} },
+	-- a nervous look left and right
+	lookaround = { dur = 1.6, keys = {
+		{ 0, { Neck = { 0, 0, 0 }, Waist = { 0, 0, 0 } } },
+		{ 0.45, { Neck = { 0, 0.7, 0 }, Waist = { 0, 0.15, 0 } } },
+		{ 1.0, { Neck = { 0, -0.7, 0 }, Waist = { 0, -0.15, 0 } } },
+		{ 1.6, { Neck = { 0.05, 0, 0 }, Waist = { 0, 0, 0 } } },
+	} },
+	-- an angry finger jabbing (side-on so it crosses the frame)
+	jab = { dur = 0.4, loop = true, keys = {
+		{ 0, { RightShoulder = { 1.4, 0, 0.1 }, LeftShoulder = { 0.2, 0, -0.25 }, Neck = { -0.05, 0, 0 }, Waist = { -0.1, 0, 0 } } },
+		{ 0.2, { RightShoulder = { 1.7, 0, 0.05 }, LeftShoulder = { 0.2, 0, -0.25 }, Neck = { 0.02, 0, 0 }, Waist = { -0.15, 0, 0 } } },
+		{ 0.4, { RightShoulder = { 1.4, 0, 0.1 }, LeftShoulder = { 0.2, 0, -0.25 }, Neck = { -0.05, 0, 0 }, Waist = { -0.1, 0, 0 } } },
+	} },
+	-- arms pumping overhead
+	pump = { dur = 0.5, loop = true, keys = {
+		{ 0, { RightShoulder = { 2.6, 0, 0.5 }, LeftShoulder = { 2.6, 0, -0.5 }, Neck = { 0.2, 0, 0 } } },
+		{ 0.25, { RightShoulder = { 3.0, 0, 0.3 }, LeftShoulder = { 3.0, 0, -0.3 }, Neck = { 0.25, 0, 0 } } },
+		{ 0.5, { RightShoulder = { 2.6, 0, 0.5 }, LeftShoulder = { 2.6, 0, -0.5 }, Neck = { 0.2, 0, 0 } } },
+	} },
+	-- clapping hands
+	clap = { dur = 0.36, loop = true, keys = {
+		{ 0, { RightShoulder = { 1.35, 0, 0.35 }, LeftShoulder = { 1.35, 0, -0.35 } } },
+		{ 0.18, { RightShoulder = { 1.35, 0, -0.08 }, LeftShoulder = { 1.35, 0, 0.08 } } },
+		{ 0.36, { RightShoulder = { 1.35, 0, 0.35 }, LeftShoulder = { 1.35, 0, -0.35 } } },
+	} },
+	-- arms folded, foot tapping impatience is not on R6: a head shake with arms crossed
+	tsk = { dur = 0.8, keys = {
+		{ 0, { RightShoulder = { 1.25, 0, -0.65 }, LeftShoulder = { 1.15, 0, 0.65 }, Neck = { 0, 0, 0 } } },
+		{ 0.2, { RightShoulder = { 1.25, 0, -0.65 }, LeftShoulder = { 1.15, 0, 0.65 }, Neck = { 0, 0.35, 0 } } },
+		{ 0.45, { RightShoulder = { 1.25, 0, -0.65 }, LeftShoulder = { 1.15, 0, 0.65 }, Neck = { 0, -0.35, 0 } } },
+		{ 0.8, { RightShoulder = { 1.25, 0, -0.65 }, LeftShoulder = { 1.15, 0, 0.65 }, Neck = { 0, 0, 0 } } },
+	} },
+}
+local function clipAt(c: any, u: number): { [string]: { number } }
+	local keys = c.keys
+	if c.loop then
+		u = u % c.dur
+	else
+		u = math.clamp(u, 0, c.dur)
+	end
+	local a, b = keys[1], keys[#keys]
+	for i = 1, #keys - 1 do
+		if u >= keys[i][1] and u <= keys[i + 1][1] then
+			a, b = keys[i], keys[i + 1]
+			break
+		end
+	end
+	local span = b[1] - a[1]
+	local k = span > 0 and (u - a[1]) / span or 1
+	k = k * k * (3 - 2 * k)
+	local out = {}
+	for jn, va in pairs(a[2]) do
+		local vb = b[2][jn] or va
+		out[jn] = { va[1] + (vb[1] - va[1]) * k, va[2] + (vb[2] - va[2]) * k, va[3] + (vb[3] - va[3]) * k }
+	end
+	for jn, vb in pairs(b[2]) do
+		if not out[jn] then
+			out[jn] = { vb[1] * k, vb[2] * k, vb[3] * k }
+		end
+	end
+	return out
+end
+
 -- ============================================================ small helpers
 local function smooth(a: number): number
 	a = math.clamp(a, 0, 1)
@@ -865,7 +981,7 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 		local A = {
 			key = key, pos = o.pos or { 0, 0 }, yaw = o.yaw, away = o.away == true,
 			faces = { { t = -1, v = o.face or "neutral" } }, poses = { { t = -1, v = o.pose or "rest" } },
-			moves = {}, turns = {}, looks = {}, talks = {}, jumps = {}, nods = {}, shakes = {}, holds = {}, anims = {},
+			moves = {}, turns = {}, looks = {}, talks = {}, jumps = {}, nods = {}, shakes = {}, holds = {}, anims = {}, clips = {},
 		}
 		function A.face(t: number, name: string)
 			table.insert(A.faces, { t = t, v = name })
@@ -883,6 +999,13 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 		function A.anim(t: number, name: string?, o: any?)
 			o = o or {}
 			table.insert(A.anims, { t = t, v = name, speed = o.speed or 1, dur = o.dur, at = o.at or 0, drop = o.drop or 0 })
+		end
+		-- one of our keyframed acting clips (kit CLIPS: talk, throw, pickup, examine, cry, scratch, beckon, lookaround,
+		-- jab, pump, clap, tsk) from t; o.dur (nil = until the next clip key; a one-shot clip holds its last frame),
+		-- o.speed. clip(t, nil) = stop.
+		function A.clip(t: number, name: string?, o: any?)
+			o = o or {}
+			table.insert(A.clips, { t = t, v = name, speed = o.speed or 1, dur = o.dur })
 		end
 		function A.emote(t: number, name: string, dur: number?) -- the stock R6 emote when there is one, else a pose
 			local real = { wave = true, point = true, cheer = true, laugh = true, dance = true, dance2 = true, dance3 = true }
@@ -1042,7 +1165,7 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 		end
 		s.fn(s)
 		for _, A in ipairs(s.actors) do
-			for _, l in ipairs({ A.faces, A.poses, A.moves, A.turns, A.looks, A.talks, A.jumps, A.nods, A.shakes, A.holds, A.anims }) do
+			for _, l in ipairs({ A.faces, A.poses, A.moves, A.turns, A.looks, A.talks, A.jumps, A.nods, A.shakes, A.holds, A.anims, A.clips }) do
 				sortKeys(l)
 			end
 		end
@@ -2369,6 +2492,22 @@ local function applyActor(s: any, A: any, lt: number)
 		lookYaw = lerpN(lp and lp.yaw or 0, lk.yaw, kk)
 		lookPitch = lerpN(lp and lp.pitch or 0, lk.pitch, kk)
 	end
+	-- acting clip this frame (eased in/out over 0.15 s)
+	local clipV: { [string]: { number } }? = nil
+	local clipW = 0
+	do
+		local ck = lastKey(A.clips, lt)
+		if ck and ck.v and CLIPS[ck.v] then
+			local u = (lt - ck.t) * ck.speed
+			clipW = smooth((lt - ck.t) / 0.15)
+			if ck.dur then
+				clipW *= 1 - smooth((lt - ck.t - ck.dur) / 0.15)
+			end
+			if clipW > 0.001 then
+				clipV = clipAt(CLIPS[ck.v], u)
+			end
+		end
+	end
 	A.talkNow = 0
 	for _, tw in ipairs(A.talks) do
 		if lt >= tw.t and lt <= tw.t1 then
@@ -2417,7 +2556,7 @@ local function applyActor(s: any, A: any, lt: number)
 		-- never an A-pose (blind gate F1: arms hanging still read as a T/A-pose on R6): a resting actor always has
 		-- a hand up and moving, like the reference's people mid-sentence; talking makes it bigger
 		local gest = 0
-		if action < 0.5 and not moving and pose == "rest" and not holdingNow and not A.still then
+		if action < 0.5 and not moving and pose == "rest" and not holdingNow and not A.still and clipW < 0.5 then
 			gest = math.max(0.75, A.talkNow or 0) * (1 - action * 2)
 		end
 		if gest > 0 then
@@ -2450,6 +2589,12 @@ local function applyActor(s: any, A: any, lt: number)
 					y += math.sin(u * math.pi * 4) * 0.35
 				end
 			end
+		end
+		if clipV and clipV[name] then
+			local cv = clipV[name]
+			x = lerpN(x, cv[1], clipW)
+			y = lerpN(y, cv[2], clipW)
+			z = lerpN(z, cv[3], clipW)
 		end
 		setJoint(j, x, y, z)
 	end

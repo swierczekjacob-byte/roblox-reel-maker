@@ -53,6 +53,14 @@ for _, s in ipairs(REC.shots) do
 				print("WARN", s.id, A.key, "unknown pose", k.v)
 			end
 		end
+		local CLIPN = { talk = 1, throw = 1, pickup = 1, examine = 1, cry = 1, scratch = 1, beckon = 1, lookaround = 1,
+			jab = 1, pump = 1, clap = 1, tsk = 1 }
+		for _, k in ipairs(A.clips or {}) do
+			if k.v and not CLIPN[k.v] then
+				warnings += 1
+				print("WARN", s.id, A.key, "unknown clip", k.v)
+			end
+		end
 		for _, k in ipairs(A.faces) do
 			if not FACES[k.v] then
 				warnings += 1

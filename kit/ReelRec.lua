@@ -87,7 +87,7 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 		local A = {
 			key = key, pos = o.pos or { 0, 0 }, yaw = o.yaw, away = o.away == true,
 			faces = { { t = -1, v = o.face or "neutral" } }, poses = { { t = -1, v = o.pose or "rest" } },
-			moves = {}, turns = {}, looks = {}, talks = {}, jumps = {}, nods = {}, shakes = {}, holds = {}, anims = {},
+			moves = {}, turns = {}, looks = {}, talks = {}, jumps = {}, nods = {}, shakes = {}, holds = {}, anims = {}, clips = {},
 		}
 		function A.face(t: number, name: string)
 			table.insert(A.faces, { t = t, v = name })
@@ -105,6 +105,13 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 		function A.anim(t: number, name: string?, o: any?)
 			o = o or {}
 			table.insert(A.anims, { t = t, v = name, speed = o.speed or 1, dur = o.dur, at = o.at or 0, drop = o.drop or 0 })
+		end
+		-- one of our keyframed acting clips (kit CLIPS: talk, throw, pickup, examine, cry, scratch, beckon, lookaround,
+		-- jab, pump, clap, tsk) from t; o.dur (nil = until the next clip key; a one-shot clip holds its last frame),
+		-- o.speed. clip(t, nil) = stop.
+		function A.clip(t: number, name: string?, o: any?)
+			o = o or {}
+			table.insert(A.clips, { t = t, v = name, speed = o.speed or 1, dur = o.dur })
 		end
 		function A.emote(t: number, name: string, dur: number?) -- the stock R6 emote when there is one, else a pose
 			local real = { wave = true, point = true, cheer = true, laugh = true, dance = true, dance2 = true, dance3 = true }
@@ -264,7 +271,7 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 		end
 		s.fn(s)
 		for _, A in ipairs(s.actors) do
-			for _, l in ipairs({ A.faces, A.poses, A.moves, A.turns, A.looks, A.talks, A.jumps, A.nods, A.shakes, A.holds, A.anims }) do
+			for _, l in ipairs({ A.faces, A.poses, A.moves, A.turns, A.looks, A.talks, A.jumps, A.nods, A.shakes, A.holds, A.anims, A.clips }) do
 				sortKeys(l)
 			end
 		end

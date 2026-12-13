@@ -568,6 +568,22 @@ local function applyActor(s: any, A: any, lt: number)
 		lookYaw = lerpN(lp and lp.yaw or 0, lk.yaw, kk)
 		lookPitch = lerpN(lp and lp.pitch or 0, lk.pitch, kk)
 	end
+	-- acting clip this frame (eased in/out over 0.15 s)
+	local clipV: { [string]: { number } }? = nil
+	local clipW = 0
+	do
+		local ck = lastKey(A.clips, lt)
+		if ck and ck.v and CLIPS[ck.v] then
+			local u = (lt - ck.t) * ck.speed
+			clipW = smooth((lt - ck.t) / 0.15)
+			if ck.dur then
+				clipW *= 1 - smooth((lt - ck.t - ck.dur) / 0.15)
+			end
+			if clipW > 0.001 then
+				clipV = clipAt(CLIPS[ck.v], u)
+			end
+		end
+	end
 	A.talkNow = 0
 	for _, tw in ipairs(A.talks) do
 		if lt >= tw.t and lt <= tw.t1 then
@@ -616,7 +632,7 @@ local function applyActor(s: any, A: any, lt: number)
 		-- never an A-pose (blind gate F1: arms hanging still read as a T/A-pose on R6): a resting actor always has
 		-- a hand up and moving, like the reference's people mid-sentence; talking makes it bigger
 		local gest = 0
-		if action < 0.5 and not moving and pose == "rest" and not holdingNow and not A.still then
+		if action < 0.5 and not moving and pose == "rest" and not holdingNow and not A.still and clipW < 0.5 then
 			gest = math.max(0.75, A.talkNow or 0) * (1 - action * 2)
 		end
 		if gest > 0 then
@@ -649,6 +665,12 @@ local function applyActor(s: any, A: any, lt: number)
 					y += math.sin(u * math.pi * 4) * 0.35
 				end
 			end
+		end
+		if clipV and clipV[name] then
+			local cv = clipV[name]
+			x = lerpN(x, cv[1], clipW)
+			y = lerpN(y, cv[2], clipW)
+			z = lerpN(z, cv[3], clipW)
 		end
 		setJoint(j, x, y, z)
 	end
