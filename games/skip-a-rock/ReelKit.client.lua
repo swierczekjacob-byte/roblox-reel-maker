@@ -1158,6 +1158,18 @@ local function ground(p: Vector3): (Vector3, boolean)
 	if not r then
 		return Vector3.new(p.X, W, p.Z), true
 	end
+	-- a roof, sign or lamp top is not a floor (lane run 9: the Mayor stood on the well roof): when there is a dry
+	-- surface 4.5+ studs under the hit, with room for a person between, stand on that instead
+	for _ = 1, 4 do
+		if r.Material == Enum.Material.Water then
+			break
+		end
+		local r2 = workspace:Raycast(r.Position - Vector3.new(0, 0.05, 0), Vector3.new(0, -14, 0), rayP)
+		if not r2 or r2.Material == Enum.Material.Water or r.Position.Y - r2.Position.Y < 4.5 then
+			break
+		end
+		r = r2
+	end
 	return r.Position, r.Material == Enum.Material.Water
 end
 local function flat(v: Vector3): Vector3
@@ -1680,7 +1692,7 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 		local d = o.dist or 6.5
 		local aim, front = resolveTarget(s, c.target, lt, d)
 		local yaw = math.rad(lerpN(o.yaw0 or -30, o.yaw1 or 30, u) + yawFix)
-		return aim + (CFrame.Angles(0, yaw, 0) * front) * (d * lensK(d)) + UP * (o.h or heightFor(d)), aim, o.fov or fovFor(d)
+		return aim + (CFrame.Angles(0, yaw, 0) * front) * (d * lensK(d) * (s._distFix or 1)) + UP * (o.h or heightFor(d)), aim, o.fov or fovFor(d)
 	elseif c.kind == "drone" then
 		local d = o.dist or 16
 		local aim, front = resolveTarget(s, c.target, lt, d)
@@ -1720,8 +1732,22 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 	end
 	return setCF(s).Position + UP * 6, setCF(s).Position, 60
 end
+-- the camera solver's changes on top of the written move: glides and drones are turned/pulled round their aim
+-- point (push/orbit/track take yaw and distance inside camRaw), every kind can be raised (_hFix)
+local function camPos(s: any, lt: number, yawFix: number): (Vector3, Vector3, number)
+	local pos, aim, fov = camRaw(s, lt, yawFix)
+	local k = s.camMove and s.camMove.kind
+	if k == "glide" or k == "drone" then
+		local off = pos - aim
+		if k == "glide" and yawFix ~= 0 then
+			off = CFrame.Angles(0, math.rad(yawFix), 0) * off
+		end
+		pos = aim + off * (s._distFix or 1)
+	end
+	return pos + UP * (s._hFix or 0), aim, fov
+end
 local function camAt(s: any, lt: number): (CFrame, number, number)
-	local pos, aim, fov = camRaw(s, lt, s._yawFix or 0)
+	local pos, aim, fov = camPos(s, lt, s._yawFix or 0)
 	-- a slight dutch tilt on two shots in three, like the reference (o.roll overrides; glides stay level)
 	local roll = s.camMove and s.camMove.o and s.camMove.o.roll
 	if roll == nil then
@@ -2072,7 +2098,7 @@ local lineP = RaycastParams.new()
 lineP.FilterType = Enum.RaycastFilterType.Exclude
 lineP.IgnoreWater = true
 local function lensBad(s: any, lt: number, yawFix: number): string?
-	local pos, aim = camRaw(s, lt, yawFix)
+	local pos, aim = camPos(s, lt, yawFix)
 	local g = ground(pos)
 	if pos.Y < g.Y + 1.2 then
 		return "low"
@@ -2106,88 +2132,203 @@ local function lensBad(s: any, lt: number, yawFix: number): string?
 	end
 	return nil
 end
-local TRIES = { 0, 35, -35, 70, -70, 110, -110, 180 }
 local overlapP = OverlapParams.new()
 overlapP.FilterType = Enum.RaycastFilterType.Exclude
+-- ============================================================ camera solver (lane run 9: piecemeal CAM/FRAME gates left
+-- heads cut, faces behind other actors or props, and the lens on a sign). Every shot is solved in one search: the
+-- written camera first, then turned / pulled back / raised in small steps, cheapest change first, until at start,
+-- middle and end (1) the lens is clear (not low, not inside or touching anything, line to the aim open) and (2) every
+-- actor meant to be seen has the face inside the 9:16 crop and not covered (other actors and props count), with the
+-- whole head and hat inside on anything wider than a close-up. Crowd extras (C1..) count half.
+local SOLVE_YAW = { 0, 20, -20, 40, -40, 60, -60, 90, -90, 120, -120, 180 }
+local SOLVE_DIST = { 1, 0.85, 1.15, 1.35, 1.6, 1.9 }
+local SOLVE_H = { 0, 0.8, -0.4, 1.6 }
+local SOLVE_CANDS: { { number } } = {}
+for _, y in ipairs(SOLVE_YAW) do
+	for _, d in ipairs(SOLVE_DIST) do
+		for _, h in ipairs(SOLVE_H) do
+			table.insert(SOLVE_CANDS, { y, d, h, math.abs(y) / 90 + math.abs(math.log(d)) * 2.2 + math.abs(h) * 0.35 })
+		end
+	end
+end
+table.sort(SOLVE_CANDS, function(p, q)
+	return p[4] < q[4]
+end)
+local faceRay = RaycastParams.new()
+faceRay.FilterType = Enum.RaycastFilterType.Exclude
+faceRay.IgnoreWater = true
+local headPartsCache: { [Model]: { BasePart } } = {}
+local function headParts(rig: Model): { BasePart }
+	local l = headPartsCache[rig]
+	if l then
+		return l
+	end
+	l = {}
+	local head = rig:FindFirstChild("Head") :: BasePart?
+	if head then
+		table.insert(l, head)
+	end
+	for _, acc in ipairs(rig:GetChildren()) do
+		if acc:IsA("Accessory") then
+			local h = acc:FindFirstChild("Handle") :: BasePart?
+			if h and head and (h.Position - head.Position).Magnitude < 3 then
+				table.insert(l, h)
+			end
+		end
+	end
+	headPartsCache[rig] = l
+	return l
+end
+local function boxCorners(p: BasePart): { Vector3 }
+	local out = {}
+	local h = p.Size / 2
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sy in ipairs({ -1, 1 }) do
+			for _, sz in ipairs({ -1, 1 }) do
+				table.insert(out, (p.CFrame * CFrame.new(h.X * sx, h.Y * sy, h.Z * sz)).Position)
+			end
+		end
+	end
+	return out
+end
+-- where a point lands in the delivered 9:16 crop: (x 0..1, y 0..1, in front of the lens)
+local function cropXY(cf: CFrame, fov: number, p: Vector3): (number, number, boolean)
+	local vp = cam.ViewportSize
+	local aspect = vp.X / math.max(vp.Y, 1)
+	local cropW = math.min(1, (vp.Y * 9 / 16) / math.max(vp.X, 1))
+	local l = cf:PointToObjectSpace(p)
+	if l.Z > -0.05 then
+		return 0, 0, false
+	end
+	local th = math.tan(math.rad(fov / 2))
+	local nx = (l.X / -l.Z) / (th * aspect)
+	local ny = (l.Y / -l.Z) / th
+	local fx = 0.5 + nx / 2
+	return 0.5 + (fx - 0.5) / cropW, 0.5 - ny / 2, true
+end
+-- the faces and heads the solver must keep, at the current frame
+local function subjectsNow(s: any, lt: number): { any }
+	local out = {}
+	for _, A in ipairs(s.actors) do
+		local c = CAST[A.key]
+		local head = c and c.rig:FindFirstChild("Head") :: BasePart?
+		if c and head and not A.away then
+			local hc = head.Position
+			local r, u, f = head.CFrame.RightVector, head.CFrame.UpVector, head.CFrame.LookVector
+			local corners = {}
+			for _, hp in ipairs(headParts(c.rig)) do
+				for _, q in ipairs(boxCorners(hp)) do
+					table.insert(corners, q)
+				end
+			end
+			table.insert(out, {
+				key = A.key,
+				rig = c.rig,
+				w = string.match(A.key, "^C%d") and 0.5 or 1,
+				look = actorCF(s, A, lt).LookVector,
+				pos = hc,
+				face = { hc + f * 0.55, hc + f * 0.5 + r * 0.38 + u * 0.15, hc + f * 0.5 - r * 0.38 + u * 0.15, hc + f * 0.5 - u * 0.5 },
+				corners = corners,
+			})
+		end
+	end
+	return out
+end
+local function solveScore(s: any, lt: number, subs: { any }, close: boolean): (number, string?)
+	local cf, fov = camAt(s, lt)
+	local pen, why = 0, nil
+	for _, sb in ipairs(subs) do
+		local camP = cf.Position
+		local toCam = flat(camP - sb.pos)
+		if sb.look:Dot(toCam) < -0.15 then
+			pen += 6 * sb.w
+			why = why or (sb.key .. " faces away")
+		end
+		local inside, clear = 0, 0
+		faceRay.FilterDescendantsInstances = { char, sb.rig }
+		for _, q in ipairs(sb.face) do
+			local x, y, front = cropXY(cf, fov, q)
+			if front and x > 0.04 and x < 0.96 and y > 0.04 and y < 0.9 then
+				inside += 1
+			end
+			local r = workspace:Raycast(camP, q - camP, faceRay)
+			local h = r and r.Instance
+			if not h or (h:IsA("BasePart") and (h.Transparency > 0.5 or h.LocalTransparencyModifier > 0.5)) then
+				clear += 1
+			end
+		end
+		if inside < #sb.face then
+			pen += 10 * sb.w
+			why = why or (sb.key .. " face out of frame")
+		end
+		if clear < 3 then
+			pen += 10 * sb.w
+			why = why or (sb.key .. " face covered")
+		end
+		if not close then -- wider than a close-up: whole head and hat in the crop
+			for _, q in ipairs(sb.corners) do
+				local x, y, front = cropXY(cf, fov, q)
+				if not front or x < 0.01 or x > 0.99 or y < 0.015 or y > 0.985 then
+					pen += 4 * sb.w
+					why = why or (sb.key .. " head cut")
+					break
+				end
+			end
+		end
+	end
+	return pen, why
+end
 local function checkShot(s: any)
 	setupShot(s)
 	local kind = s.camMove and s.camMove.kind
 	local endT = math.max(s.dur - 0.02, 0)
-	local function bad(y: number): string?
-		return lensBad(s, 0, y) or lensBad(s, s.dur * 0.5, y) or lensBad(s, endT, y)
+	local times = { math.min(0.05, endT), s.dur * 0.5, endT }
+	local close = false
+	if s.camMove and (kind == "push" or kind == "orbit") then
+		close = math.min(distOf(s.camMove.d0 or 6.5), distOf(s.camMove.d1 or s.camMove.d0 or 6.5)) <= 4.2
 	end
-	frame(s.t0 + s.dur * 0.5) -- actors and props stand where they will be, so the lens check sees them
-	local why = bad(0)
-	if why then
-		local fixed = false
-		if kind == "push" or kind == "orbit" or kind == "drone" or kind == "track" then
-			for _, df in ipairs({ 1, 0.85, 1.2, 0.7 }) do
-				s._distFix = df
-				for _, y in ipairs(TRIES) do
-					if (y ~= 0 or df ~= 1) and not bad(y) then
-						s._yawFix = y
-						log("gate CAM", s.id, why, "-> moved", y, "deg, distance x" .. df)
-						fixed = true
-						break
-					end
-				end
-				if fixed then
-					break
-				end
-			end
-			if not fixed then
-				s._distFix = nil
-				s._yawFix = nil
-			end
-		end
-		if not fixed then
-			log("gate CAM", s.id, "NOT FIXED", why)
-		end
-	end
-	-- FRAME gate: heads (hair included) of facing actors must sit inside the delivered 9:16 crop (the capture is
-	-- wider, ~0.65, and the stitch keeps the middle 9/16 of the height), with a little headroom; otherwise the camera
-	-- is pulled back (lane run 8: wide-lens close-ups cut foreheads, hands touched the crop edges)
-	local function frameBad(tm: number): string?
+	-- poses and subjects per time do not depend on the camera: pose once per time, try every candidate there
+	local subsAt = {}
+	for i, tm in ipairs(times) do
 		frame(s.t0 + tm)
-		local vp = cam.ViewportSize
-		local cropW = math.min(1, (vp.Y * 9 / 16) / vp.X)
-		local x0, x1 = 0.5 - cropW / 2 + 0.01, 0.5 + cropW / 2 - 0.01
-		for _, A in ipairs(s.actors) do
-			local c = CAST[A.key]
-			if c and not A.away then
-				local head = c.rig:FindFirstChild("Head") :: BasePart?
-				if head then
-					local hc = head.Position
-					for _, p in ipairs({ hc + UP * 1.05, hc - UP * 0.55, hc + head.CFrame.RightVector * 0.75, hc - head.CFrame.RightVector * 0.75 }) do
-						local v, onScreen = cam:WorldToViewportPoint(p)
-						local fx, fy = v.X / vp.X, v.Y / vp.Y
-						if not onScreen or fx < x0 or fx > x1 or fy < 0.02 or fy > 0.98 then
-							return A.key .. " head cut"
-						end
-					end
-				end
-			end
-		end
-		return nil
+		subsAt[i] = subjectsNow(s, tm)
 	end
-	if kind == "push" or kind == "orbit" or kind == "track" then
-		local why2 = frameBad(s.dur * 0.5) or frameBad(endT)
-		if why2 then
-			local base = s._distFix or 1
-			local fixed = false
-			for _, f in ipairs({ 1.15, 1.3, 1.5, 1.75 }) do
-				s._distFix = base * f
-				if not frameBad(s.dur * 0.5) and not frameBad(endT) and not bad(s._yawFix or 0) then
-					log("gate FRAME", s.id, why2, "-> camera back x" .. string.format("%.2f", f))
-					fixed = true
-					break
-				end
+	local best, bestPen, bestWhy, firstWhy = nil, math.huge, nil, nil
+	for ci, cnd in ipairs(SOLVE_CANDS) do
+		s._yawFix, s._distFix, s._hFix = cnd[1], cnd[2], cnd[3]
+		local pen, why = 0, nil
+		for i, tm in ipairs(times) do
+			frame(s.t0 + tm)
+			local lb = lensBad(s, tm, cnd[1])
+			if lb then
+				pen += 100
+				why = why or lb
+				break
 			end
-			if not fixed then
-				s._distFix = base
-				log("gate FRAME", s.id, "NOT FIXED", why2)
+			local p, w = solveScore(s, tm, subsAt[i], close)
+			pen += p
+			why = why or w
+			if pen >= bestPen then
+				break
 			end
 		end
+		if ci == 1 then
+			firstWhy = why
+		end
+		if pen < bestPen then
+			best, bestPen, bestWhy = cnd, pen, why
+		end
+		if pen == 0 then
+			break
+		end
+	end
+	if best then
+		s._yawFix, s._distFix, s._hFix = best[1], best[2], best[3]
+	end
+	if bestPen == 0 and best and best[4] > 0 then
+		log("gate SOLVE", s.id, firstWhy or "?", string.format("-> yaw %d, distance x%.2f, height %+.1f", best[1], best[2], best[3]))
+	elseif bestPen > 0 then
+		log("gate SOLVE", s.id, "NOT CLEAN", bestWhy or "?", string.format("(best: yaw %d, distance x%.2f, height %+.1f, score %d)", best and best[1] or 0, best and best[2] or 1, best and best[3] or 0, bestPen))
 	end
 	-- actors at the middle of the shot: facing the camera side, not hidden, not inside anything
 	local mid = s.dur * 0.5

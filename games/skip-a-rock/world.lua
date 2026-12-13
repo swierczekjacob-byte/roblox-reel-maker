@@ -58,6 +58,18 @@ local function ground(p: Vector3): (Vector3, boolean)
 	if not r then
 		return Vector3.new(p.X, W, p.Z), true
 	end
+	-- a roof, sign or lamp top is not a floor (lane run 9: the Mayor stood on the well roof): when there is a dry
+	-- surface 4.5+ studs under the hit, with room for a person between, stand on that instead
+	for _ = 1, 4 do
+		if r.Material == Enum.Material.Water then
+			break
+		end
+		local r2 = workspace:Raycast(r.Position - Vector3.new(0, 0.05, 0), Vector3.new(0, -14, 0), rayP)
+		if not r2 or r2.Material == Enum.Material.Water or r.Position.Y - r2.Position.Y < 4.5 then
+			break
+		end
+		r = r2
+	end
 	return r.Position, r.Material == Enum.Material.Water
 end
 local function flat(v: Vector3): Vector3
