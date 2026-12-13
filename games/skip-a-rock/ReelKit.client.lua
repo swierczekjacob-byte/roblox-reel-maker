@@ -3188,7 +3188,10 @@ local function checkShot(s: any)
 		subsAt[i] = subjectsNow(s, tm)
 	end
 	local best, bestPen, bestWhy, firstWhy = nil, math.huge, nil, nil
-	for ci, cnd in ipairs(SOLVE_CANDS) do
+	-- o.fixed: the move is exact (an effect is staged in front of it); the solver may not swing it round its far
+	-- aim point (run F10: a 40-stud lake glide swung ~15 studs sideways and lost the hook stone)
+	local fixed = s.camMove and s.camMove.o and s.camMove.o.fixed
+	for ci, cnd in ipairs(fixed and {} or SOLVE_CANDS) do
 		s._yawFix, s._distFix, s._hFix = cnd[1], cnd[2], cnd[3]
 		local pen, why = 0, nil
 		for i, tm in ipairs(times) do
@@ -3218,6 +3221,9 @@ local function checkShot(s: any)
 	end
 	if best then
 		s._yawFix, s._distFix, s._hFix = best[1], best[2], best[3]
+	elseif fixed then
+		s._yawFix, s._distFix, s._hFix = 0, 1, 0
+		bestPen = 0
 	end
 	if bestPen == 0 and best and best[4] > 0 then
 		log("gate SOLVE", s.id, firstWhy or "?", string.format("-> yaw %d, distance x%.2f, height %+.1f", best[1], best[2], best[3]))

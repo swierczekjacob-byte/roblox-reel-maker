@@ -136,7 +136,7 @@ return function(K: any)
 		s.glide({ 1.6, 2.6, -2.5 }, { 1.2, 2.4, -1.5 }, { 0, 0.6, 26 })
 	end
 	local function lakeLow(s: any)
-		s.glide({ -1.2, 1.4, -1.5 }, { -1.0, 1.3, -0.8 }, { 0, 0.9, 40 })
+		s.glide({ -1.2, 1.4, -1.5 }, { -1.0, 1.3, -0.8 }, { 0, 0.9, 40 }, nil, { fixed = true })
 	end
 	-- ---------------------------------------------------------------- reference grammar helpers (Dec 13 review)
 	-- @stickman.deadzone shows a prop HELD OUT TO THE LENS: the prop big and sharp in the foreground, the face behind it.
@@ -172,7 +172,7 @@ return function(K: any)
 	-- skipping on the night lake right behind him, then the stone itself
 	shot("s01", 0, 3, "HOOK: close on the narrator at night, eyes wide, the glowing stone skipping on the lake behind him", function(s)
 		s.set("dockout", "night")
-		s.fx("skip", { t = 0.5, glow = true, speed = 7, size = 2.6 })
+		s.fx("skip", { t = 1.6, glow = true, speed = 7, size = 2.6 })
 		local n = s.add("Narr", { yaw = 180, face = "shock" })
 		n.clip(0.25, "lookaround", { speed = 1.6 })
 		s.push(n, "MCU", 3.4, { yaw = 28, h = -0.3, roll = -6 })
