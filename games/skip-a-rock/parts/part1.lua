@@ -80,7 +80,11 @@ return function(K: any)
 		fxParts.glow.Range = 10 * math.sqrt(sz)
 		fxParts.glow.Brightness = 3 + sz
 		local base = env.sets.dockout
-		local from = base.Position + env.OUT * 2 + Vector3.new(0, 1.6, 0)
+		-- out over the water = the dockout set's own facing (run F9: env.OUT is the lane's forward, which on the narrow
+		-- Pond is not the dock's, so the stone skipped off frame to the right of every lake shot)
+		local lv = base.LookVector
+		local out = Vector3.new(lv.X, 0, lv.Z).Unit
+		local from = base.Position + out * 2 + Vector3.new(0, 1.6, 0)
 		-- the real water surface, found once by a ray at the terrain water 12 studs out: GameConfig.WaterLevel is not
 		-- the Pond's surface here, so the stone ran under the water in every take (F1-F8: never seen)
 		if not fxParts.wy then
@@ -88,7 +92,7 @@ return function(K: any)
 			rp.FilterType = Enum.RaycastFilterType.Include
 			rp.FilterDescendantsInstances = { workspace.Terrain }
 			rp.IgnoreWater = false
-			local probe = from + env.OUT * 12
+			local probe = from + out * 12
 			local hit = workspace:Raycast(probe + Vector3.new(0, 60, 0), Vector3.new(0, -160, 0), rp)
 			fxParts.wy = hit and hit.Position.Y or env.W
 			print(string.format("[Reel] skip fx: water surface %.2f (WaterLevel %.2f, %s)", fxParts.wy, env.W, hit and hit.Material.Name or "no hit"))
@@ -101,14 +105,14 @@ return function(K: any)
 		local k = dist / hop
 		local h = math.abs(math.sin(math.pi * k)) * 1.6 * math.max(0.35, 1 - k * 0.02) * math.max(1, sz * 0.6)
 		local y = (t < 0.15) and (from.Y - (from.Y - W) * (math.max(t, 0) / 0.15)) or (W + 0.1 + h)
-		local pos = from + env.OUT * dist
+		local pos = from + out * dist
 		fxParts.stone.CFrame = CFrame.new(pos.X, y, pos.Z) * CFrame.Angles(0, 0, math.rad(90)) * CFrame.Angles(t * 25, 0, 0)
 		fxParts.glow.Enabled = p.glow == true or (env.look == "night" and p.glow ~= false)
 		for i, r in ipairs(fxParts.rings) do
 			local touchK = math.floor(k) - (i - 1)
 			local age = (k - touchK) * hop / speed
 			if touchK >= 1 and age < 1.6 then
-				local rp = from + env.OUT * (touchK * hop)
+				local rp = from + out * (touchK * hop)
 				local size = (1 + age * 5) * math.max(1, sz * 0.7)
 				r.Size = Vector3.new(0.05, size, size)
 				r.CFrame = CFrame.new(rp.X, W + 0.06, rp.Z) * CFrame.Angles(0, 0, math.rad(90))
@@ -359,7 +363,7 @@ return function(K: any)
 		s.set("underdock")
 		local n = s.add("Narr", { pose = "hold", face = "gasp", hold = "stone" })
 		n.clip(0, "examine", { speed = 1.4 })
-		s.push(n, "MCU", 4.4, { yaw = 25, h = 0.3, still = true })
+		s.push(n, "MCU", 4.4, { yaw = 60, h = 0.6, still = true })
 	end)
 	shot("s25b", 94, 100, "the narrator glances around under the dock, uneasy", function(s)
 		s.set("underdock")
@@ -562,7 +566,7 @@ return function(K: any)
 		local t38 = s.w(200)
 		g.face(t38, "shock")
 		g.pose(t38, "shock")
-		s.push(g, "MCU", 4.4, { side = -1, h = -0.4 })
+		s.push(g, "MCU", 4.4, { side = -1, h = 0.2, still = true })
 		s.crash(0.05, 0.85)
 		s.shake(0.06, t38, t38 + 0.25)
 		s.sfx(0.05, "pop")
@@ -651,7 +655,7 @@ return function(K: any)
 	shot("s61b", 250, 254, "the town gathered, all eyes and a real point on the narrator: staggered rows", function(s)
 		s.set("plaza", "morning")
 		local m = s.add("Mayor", { pos = { 0, 3.2 }, pose = "cross", face = "angry" })
-		local f = s.add("Finn", { pos = { -3.0, 0.2 }, pose = "cross", face = "suspicious" })
+		local f = s.add("Finn", { pos = { -3.5, 0.7 }, pose = "cross", face = "suspicious" })
 		f.clip(0.3, "tsk")
 		local k = s.add("Kid1", { pos = { 3.1, 0.4 }, yaw = -10, face = "lookup" })
 		k.emote(0.1, "point")
