@@ -240,6 +240,11 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 		function s.track(a: any, b: any, dist: number?, o: any?)
 			s.camMove = { kind = "track", a = a, b = b, dist = dist, o = o or {} }
 		end
+		-- over the near actor b's shoulder onto actor a (b is filmed from behind: marked away automatically)
+		function s.ots(a: any, b: any, o: any?)
+			b.away = true
+			s.camMove = { kind = "ots", a = a, b = b, o = o or {} }
+		end
 		function s.glide(p0: { number }, p1: { number }, aim0: { number }, aim1: { number }?, o: any?)
 			s.camMove = { kind = "glide", p0 = p0, p1 = p1, aim0 = aim0, aim1 = aim1 or aim0, o = o or {} }
 		end

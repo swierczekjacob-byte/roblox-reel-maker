@@ -24,10 +24,22 @@
     "s": 3.255
   },
   {
-    "e": 5.91,
+    "e": 4.86,
     "id": "s06b",
-    "note": "Tick. Tick. Tick: a kid on the dock at night, the stone skipping behind her",
+    "note": "Tick: a kid on the dock at night, hands over her ears",
     "s": 4.39
+  },
+  {
+    "e": 5.34,
+    "id": "s06c",
+    "note": "Tick: a townsperson in the plaza at night jumps and looks round",
+    "s": 4.86
+  },
+  {
+    "e": 5.91,
+    "id": "s06d",
+    "note": "Tick: the mayor in the plaza at night, scowling at the lake",
+    "s": 5.34
   },
   {
     "e": 7.295,
@@ -98,7 +110,7 @@
   {
     "e": 18.16,
     "id": "s19",
-    "note": "the new kid walks into town carrying a moving box, two townsfolk watching him from the side",
+    "note": "the new kid carries a moving box into his new room, boxes everywhere",
     "s": 17.14
   },
   {
@@ -254,7 +266,7 @@
   {
     "e": 43.22,
     "id": "s43",
-    "note": "HERO: the narrator, smug, stone in hand, low lens",
+    "note": "HERO: the narrator in his room at night, smug, stone in hand, low lens",
     "s": 42.46
   },
   {
@@ -332,7 +344,7 @@
   {
     "e": 56.65,
     "id": "s57",
-    "note": "the narrator holds the bottle up to his face, a townsperson behind",
+    "note": "back in his room, the narrator holds the bottle up to his face",
     "s": 55.675
   },
   {

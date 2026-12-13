@@ -184,7 +184,9 @@ local OLD_FOV = function(d: number): number
 	return d <= 4.2 and 45 or (d <= 8 and 55 or 64)
 end
 local function fovFor(d: number): number
-	return d <= 4.2 and 55 or (d <= 8 and 62 or 68) -- lane run 8: 64/70/74 cropped heads in close shots
+	-- gate 3 (Dec 13): the close wide lens splayed R6 arms into an "A-pose" and read as a showroom; the refs sit near a
+	-- normal lens, so the camera stands further back on a longer lens (framing kept by lensK)
+	return d <= 4.2 and 48 or (d <= 8 and 54 or 62)
 end
 local function lensK(d: number): number -- distance factor that keeps the framing at the wider FOV, a touch tighter
 	return math.tan(math.rad(OLD_FOV(d) / 2)) / math.tan(math.rad(fovFor(d) / 2))
@@ -197,6 +199,12 @@ local function lensDist(d: number): number
 	end
 	return d
 end
+-- gate 3: "camera nearly always eye level, square on": unless a shot names its height, shots rotate eye / low /
+-- high / eye so cuts change angle like the reference (low = hero up-angle, high = looking down on the subject)
+local ANGLE_STEP = { 0, -0.75, 1.1, 0.25 }
+local function autoH(s: any, d: number): number
+	return heightFor(d) + ANGLE_STEP[((s.i or 0) % #ANGLE_STEP) + 1] * (d <= 4.2 and 0.8 or 1)
+end
 local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, number)
 	local c = s.camMove
 	local u = smooth(lt / math.max(s.dur, 0.01))
@@ -207,11 +215,30 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 	local o = c.o or {}
 	local side = o.side or 1
 	if c.kind == "push" then
-		local d = lerpN(distOf(c.d0), distOf(c.d1), u)
+		local d0, d1 = distOf(c.d0), distOf(c.d1)
+		if d1 == d0 and not o.still then
+			d1 = d0 * 0.86 -- gate 3: in-shot motion was 2/3 of the refs': a held size still creeps in
+		end
+		local d = lerpN(d0, d1, u)
 		local aim, front = resolveTarget(s, c.target, lt, d)
 		local yaw = math.rad((o.yaw or 25) * side + yawFix)
 		local dir = CFrame.Angles(0, yaw, 0) * front
-		return aim + dir * (lensDist(d) * lensK(d) * (s._distFix or 1)) + UP * (o.h or heightFor(d)), aim, o.fov or fovFor(d)
+		return aim + dir * (lensDist(d) * lensK(d) * (s._distFix or 1)) + UP * (o.h or autoH(s, d)), aim, o.fov or fovFor(d)
+	elseif c.kind == "ots" then
+		-- over the near actor's shoulder onto the far actor's face: the lens sits behind the near head, out to one side
+		-- far enough that the line to the far face passes clear of the near hair (lateral ~1.5 at head height)
+		local fa = actorPoint(s, c.a, "head", lt)
+		local nb = actorPoint(s, c.b, "head", lt)
+		local ab = flat(fa - nb)
+		local fwd = ab.Magnitude > 0.1 and ab.Unit or setCF(s).LookVector
+		local perp = Vector3.new(-fwd.Z, 0, fwd.X) * side
+		local back = (o.back or 1.9) * (s._distFix or 1)
+		local pos = nb - fwd * back + perp * (o.out or 1.5) + UP * (o.h or 0.15)
+		local aim = fa - UP * 0.3 + perp * 0.2
+		if yawFix ~= 0 then
+			pos = aim + CFrame.Angles(0, math.rad(yawFix * 0.3), 0) * (pos - aim)
+		end
+		return pos:Lerp(pos + fwd * 0.35, u), aim, o.fov or 50
 	elseif c.kind == "orbit" then
 		local d = o.dist or 6.5
 		local aim, front = resolveTarget(s, c.target, lt, d)
@@ -291,6 +318,10 @@ local function camAt(s: any, lt: number): (CFrame, number, number)
 			pos += Vector3.new(math.sin(lt * 37.1) * n, math.sin(lt * 41.7 + 1) * n * 0.6, math.cos(lt * 33.3) * n)
 		end
 	end
+	-- handheld drift (gate 3: the refs' camera always breathes): ~0.06 stud sway, slow, different per shot
+	local ph = (s.i or 0) * 1.7
+	local tt = s.t0 + lt
+	pos += Vector3.new(math.sin(tt * 1.3 + ph) * 0.06, math.sin(tt * 1.7 + ph * 0.6) * 0.04, math.cos(tt * 1.1 + ph) * 0.06)
 	return CFrame.lookAt(pos, aim) * CFrame.Angles(0, 0, math.rad(roll)), fov, (aim - pos).Magnitude
 end
 
