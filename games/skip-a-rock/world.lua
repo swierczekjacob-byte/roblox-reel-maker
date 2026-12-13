@@ -123,12 +123,12 @@ dof.Parent = Lighting
 for _, e in ipairs({ cc, bloom, dof }) do
 	ours[e] = true
 end
-local LOOKS = {
-	day = { clock = 15.6, bright = 3.0, amb = Color3.fromRGB(150, 140, 130), sat = 0.18, con = 0.1, tint = Color3.fromRGB(255, 240, 222), expo = 0.15, dens = 0.22, haze = 0.8, atmoC = Color3.fromRGB(210, 220, 240) },
-	gold = { clock = 17.3, bright = 2.8, amb = Color3.fromRGB(160, 130, 115), sat = 0.2, con = 0.12, tint = Color3.fromRGB(255, 226, 196), expo = 0.2, dens = 0.28, haze = 1.4, atmoC = Color3.fromRGB(255, 210, 170) },
-	night = { clock = 0.3, bright = 1.4, amb = Color3.fromRGB(80, 95, 140), sat = 0.12, con = 0.14, tint = Color3.fromRGB(205, 215, 255), expo = 1.4, dens = 0.32, haze = 1, atmoC = Color3.fromRGB(40, 50, 80) },
-	morning = { clock = 7.6, bright = 2.6, amb = Color3.fromRGB(140, 150, 170), sat = 0.1, con = 0.08, tint = Color3.fromRGB(238, 244, 255), expo = 0.2, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(220, 230, 245) },
-	flash = { clock = 15.4, bright = 3.0, amb = Color3.fromRGB(160, 145, 130), sat = -0.15, con = 0.18, tint = Color3.fromRGB(255, 222, 180), expo = 0.2, dens = 0.25, haze = 1.2, atmoC = Color3.fromRGB(235, 220, 200) },
+local LOOKS = { -- warm, soft, high-key like the reference reels; skin must stay peach (lane run 7: faces washed white)
+	day = { clock = 14.6, bright = 2.1, amb = Color3.fromRGB(175, 155, 140), sat = 0.28, con = 0.04, tint = Color3.fromRGB(255, 236, 222), expo = -0.15, dens = 0.26, haze = 1.4, atmoC = Color3.fromRGB(230, 220, 215) },
+	gold = { clock = 17.0, bright = 2.2, amb = Color3.fromRGB(180, 145, 125), sat = 0.3, con = 0.05, tint = Color3.fromRGB(255, 226, 200), expo = -0.05, dens = 0.3, haze = 1.8, atmoC = Color3.fromRGB(255, 210, 175) },
+	night = { clock = 0.3, bright = 1.8, amb = Color3.fromRGB(115, 125, 175), sat = 0.18, con = 0.06, tint = Color3.fromRGB(215, 222, 255), expo = 1.0, dens = 0.3, haze = 1, atmoC = Color3.fromRGB(50, 60, 95) },
+	morning = { clock = 8.2, bright = 2.0, amb = Color3.fromRGB(165, 160, 165), sat = 0.24, con = 0.04, tint = Color3.fromRGB(255, 240, 230), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(230, 228, 240) },
+	flash = { clock = 15.0, bright = 2.1, amb = Color3.fromRGB(180, 160, 140), sat = 0.05, con = 0.08, tint = Color3.fromRGB(255, 225, 190), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(240, 222, 200) },
 }
 local curLook = ""
 -- called every frame: the game's own lake-look / weather scripts write Lighting too (lane 5 run 3: plaza shots of
@@ -154,9 +154,9 @@ local function applyLook(name: string)
 	cc.Saturation = L.sat
 	cc.Contrast = L.con
 	cc.TintColor = L.tint
-	bloom.Intensity = name == "night" and 0.9 or 0.45
-	bloom.Size = 26
-	bloom.Threshold = name == "night" and 1.3 or 1.7
+	bloom.Intensity = name == "night" and 0.7 or 0.35
+	bloom.Size = 30
+	bloom.Threshold = name == "night" and 1.4 or 1.95
 	-- the game's weather windows (WeatherClient) fade fog/colour shift/clouds in and out mid-shot: hold them still
 	Lighting.FogStart = 0
 	Lighting.FogEnd = 100000

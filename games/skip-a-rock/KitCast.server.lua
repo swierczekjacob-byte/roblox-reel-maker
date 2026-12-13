@@ -9,7 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local SKIN = Color3.fromRGB(234, 196, 164) -- measured from the reference reels
+local SKIN = Color3.fromRGB(238, 190, 152) -- reference reels' warm peach (234,196,164 washed to white under our sun)
 local SKIN_OLD = Color3.fromRGB(226, 186, 156)
 
 -- art ids for the people without a Studio rig (copied from src/ServerScriptService/NpcDress.lua, Dec 12)

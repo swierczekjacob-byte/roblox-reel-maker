@@ -168,14 +168,30 @@ do
 		s.Parent = ring
 		ring.Parent = clip
 	end
+	local function outline(fr: Frame, t: number)
+		local st = Instance.new("UIStroke")
+		st.Thickness = t
+		st.Color = INK
+		st.Parent = fr
+	end
+	-- the reference reels' anime eye: white sclera with an ink outline and a heavy top lash, a big dark pupil
+	-- with two highlights (dx/dy move the pupil)
+	local function animeEye(f: Instance, x: number, w: number, h: number, pupil: number, ox: number, oy: number)
+		local sc = box(f, x, 0.43, w, h, WHITE, 0.45)
+		outline(sc, 2.5)
+		box(f, x + ox, 0.45 + oy, pupil, pupil * 1.25, INK, 1)
+		box(f, x + ox + pupil * 0.18, 0.41 + oy, pupil * 0.36, pupil * 0.42, WHITE, 1)
+		box(f, x + ox - pupil * 0.2, 0.49 + oy, pupil * 0.18, pupil * 0.2, WHITE, 1)
+		box(f, x, 0.43 - h * 0.5, w * 1.12, 0.035, INK, 1, x < 0.5 and -6 or 6)
+	end
 	local function eye(f: Instance, x: number, kind: string, dx: number?, dy: number?)
 		local ox, oy = dx or 0, dy or 0
 		if kind == "wide" then
-			box(f, x, 0.42, 0.2, 0.25, WHITE, 1)
-			box(f, x + ox, 0.43 + oy, 0.085, 0.105, INK, 1)
+			animeEye(f, x, 0.21, 0.24, 0.1, ox, oy)
 		elseif kind == "tiny" then -- shock: big whites, pin pupils
-			box(f, x, 0.42, 0.22, 0.27, WHITE, 1)
-			box(f, x, 0.42, 0.04, 0.05, INK, 1)
+			local sc = box(f, x, 0.42, 0.22, 0.27, WHITE, 1)
+			outline(sc, 2.5)
+			box(f, x, 0.42, 0.045, 0.055, INK, 1)
 		elseif kind == "closed" then -- happy arcs
 			arc(f, x, 0.43, 0.15, false, 5)
 		elseif kind == "shut" then -- flat line (blink, sleepy)
@@ -192,9 +208,8 @@ do
 		elseif kind == "x" then
 			box(f, x, 0.43, 0.15, 0.035, INK, 1, 45)
 			box(f, x, 0.43, 0.15, 0.035, INK, 1, -45)
-		else -- dot, with a highlight; dx/dy move the pupil (look up / side)
-			box(f, x + ox, 0.43 + oy, 0.085, 0.15, INK, 1)
-			box(f, x + ox + 0.015, 0.4 + oy, 0.03, 0.04, WHITE, 1)
+		else -- the default open eye (anime style); dx/dy move the pupil (look up / side)
+			animeEye(f, x, 0.18, 0.18, 0.11, ox, oy)
 		end
 	end
 	local function eyes(f: Instance, kind: string, dx: number?, dy: number?)
@@ -212,12 +227,12 @@ do
 		elseif kind == "high" then
 			lift = -0.08
 		elseif kind == "one" then -- one raised (sly, suspicious, confused)
-			box(f, 0.34, 0.29, 0.16, 0.035, INK, 1, 0)
-			box(f, 0.66, 0.22, 0.16, 0.035, INK, 1, -12)
+			box(f, 0.34, 0.27, 0.18, 0.05, INK, 1, 0)
+			box(f, 0.66, 0.2, 0.18, 0.05, INK, 1, -12)
 			return
 		end
-		box(f, 0.34, y + lift, 0.16, 0.035, INK, 1, rot)
-		box(f, 0.66, y + lift, 0.16, 0.035, INK, 1, -rot)
+		box(f, 0.34, y + lift - 0.02, 0.18, 0.05, INK, 1, rot)
+		box(f, 0.66, y + lift - 0.02, 0.18, 0.05, INK, 1, -rot)
 	end
 	local function mouth(f: Instance, kind: string)
 		if kind == "smile" then
@@ -1027,12 +1042,12 @@ dof.Parent = Lighting
 for _, e in ipairs({ cc, bloom, dof }) do
 	ours[e] = true
 end
-local LOOKS = {
-	day = { clock = 15.6, bright = 3.0, amb = Color3.fromRGB(150, 140, 130), sat = 0.18, con = 0.1, tint = Color3.fromRGB(255, 240, 222), expo = 0.15, dens = 0.22, haze = 0.8, atmoC = Color3.fromRGB(210, 220, 240) },
-	gold = { clock = 17.3, bright = 2.8, amb = Color3.fromRGB(160, 130, 115), sat = 0.2, con = 0.12, tint = Color3.fromRGB(255, 226, 196), expo = 0.2, dens = 0.28, haze = 1.4, atmoC = Color3.fromRGB(255, 210, 170) },
-	night = { clock = 0.3, bright = 1.4, amb = Color3.fromRGB(80, 95, 140), sat = 0.12, con = 0.14, tint = Color3.fromRGB(205, 215, 255), expo = 1.4, dens = 0.32, haze = 1, atmoC = Color3.fromRGB(40, 50, 80) },
-	morning = { clock = 7.6, bright = 2.6, amb = Color3.fromRGB(140, 150, 170), sat = 0.1, con = 0.08, tint = Color3.fromRGB(238, 244, 255), expo = 0.2, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(220, 230, 245) },
-	flash = { clock = 15.4, bright = 3.0, amb = Color3.fromRGB(160, 145, 130), sat = -0.15, con = 0.18, tint = Color3.fromRGB(255, 222, 180), expo = 0.2, dens = 0.25, haze = 1.2, atmoC = Color3.fromRGB(235, 220, 200) },
+local LOOKS = { -- warm, soft, high-key like the reference reels; skin must stay peach (lane run 7: faces washed white)
+	day = { clock = 14.6, bright = 2.1, amb = Color3.fromRGB(175, 155, 140), sat = 0.28, con = 0.04, tint = Color3.fromRGB(255, 236, 222), expo = -0.15, dens = 0.26, haze = 1.4, atmoC = Color3.fromRGB(230, 220, 215) },
+	gold = { clock = 17.0, bright = 2.2, amb = Color3.fromRGB(180, 145, 125), sat = 0.3, con = 0.05, tint = Color3.fromRGB(255, 226, 200), expo = -0.05, dens = 0.3, haze = 1.8, atmoC = Color3.fromRGB(255, 210, 175) },
+	night = { clock = 0.3, bright = 1.8, amb = Color3.fromRGB(115, 125, 175), sat = 0.18, con = 0.06, tint = Color3.fromRGB(215, 222, 255), expo = 1.0, dens = 0.3, haze = 1, atmoC = Color3.fromRGB(50, 60, 95) },
+	morning = { clock = 8.2, bright = 2.0, amb = Color3.fromRGB(165, 160, 165), sat = 0.24, con = 0.04, tint = Color3.fromRGB(255, 240, 230), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(230, 228, 240) },
+	flash = { clock = 15.0, bright = 2.1, amb = Color3.fromRGB(180, 160, 140), sat = 0.05, con = 0.08, tint = Color3.fromRGB(255, 225, 190), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(240, 222, 200) },
 }
 local curLook = ""
 -- called every frame: the game's own lake-look / weather scripts write Lighting too (lane 5 run 3: plaza shots of
@@ -1058,9 +1073,9 @@ local function applyLook(name: string)
 	cc.Saturation = L.sat
 	cc.Contrast = L.con
 	cc.TintColor = L.tint
-	bloom.Intensity = name == "night" and 0.9 or 0.45
-	bloom.Size = 26
-	bloom.Threshold = name == "night" and 1.3 or 1.7
+	bloom.Intensity = name == "night" and 0.7 or 0.35
+	bloom.Size = 30
+	bloom.Threshold = name == "night" and 1.4 or 1.95
 	-- the game's weather windows (WeatherClient) fade fog/colour shift/clouds in and out mid-shot: hold them still
 	Lighting.FogStart = 0
 	Lighting.FogEnd = 100000
@@ -1445,8 +1460,16 @@ local function heightFor(d: number): number
 	end
 	return 3 + (d - 8) * 0.35 -- wide = the player camera: high, looking down at the place
 end
-local function fovFor(d: number): number
+-- the reference reels shoot on a wide lens close to the actors (strong perspective, big foreground):
+-- wider FOV than a plain camera, and the camera moved in so the framing (head+shoulders, waist-up, full) is kept
+local OLD_FOV = function(d: number): number
 	return d <= 4.2 and 45 or (d <= 8 and 55 or 64)
+end
+local function fovFor(d: number): number
+	return d <= 4.2 and 64 or (d <= 8 and 70 or 74)
+end
+local function lensK(d: number): number -- distance factor that keeps the framing at the wider FOV, a touch tighter
+	return math.tan(math.rad(OLD_FOV(d) / 2)) / math.tan(math.rad(fovFor(d) / 2)) * 0.92
 end
 -- portrait frames are narrow (vertical FOV 45 at close range shows only 2 x d x 0.41 studs): close distances are
 -- pushed out so a CU holds head + shoulders and a chest insert never fills the frame with a shirt
@@ -1470,12 +1493,12 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 		local aim, front = resolveTarget(s, c.target, lt, d)
 		local yaw = math.rad((o.yaw or 25) * side + yawFix)
 		local dir = CFrame.Angles(0, yaw, 0) * front
-		return aim + dir * (lensDist(d) * (s._distFix or 1)) + UP * (o.h or heightFor(d)), aim, o.fov or fovFor(d)
+		return aim + dir * (lensDist(d) * lensK(d) * (s._distFix or 1)) + UP * (o.h or heightFor(d)), aim, o.fov or fovFor(d)
 	elseif c.kind == "orbit" then
 		local d = o.dist or 6.5
 		local aim, front = resolveTarget(s, c.target, lt, d)
 		local yaw = math.rad(lerpN(o.yaw0 or -30, o.yaw1 or 30, u) + yawFix)
-		return aim + (CFrame.Angles(0, yaw, 0) * front) * d + UP * (o.h or heightFor(d)), aim, o.fov or fovFor(d)
+		return aim + (CFrame.Angles(0, yaw, 0) * front) * (d * lensK(d)) + UP * (o.h or heightFor(d)), aim, o.fov or fovFor(d)
 	elseif c.kind == "drone" then
 		local d = o.dist or 16
 		local aim, front = resolveTarget(s, c.target, lt, d)
@@ -1496,8 +1519,9 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 		end
 		perp = CFrame.Angles(0, math.rad(side < 0 and -20 or 0), 0) * perp
 		perp = CFrame.Angles(0, math.rad(yawFix), 0) * perp
-		local d = (c.dist or math.max(6, (a - b).Magnitude * 1.8 + 3)) * (s._distFix or 1)
-		return mid + perp * d + UP * (o.h or heightFor(d)), mid, o.fov or fovFor(d)
+		local d0 = c.dist or math.max(6, (a - b).Magnitude * 1.8 + 3)
+		local d = d0 * lensK(d0) * (s._distFix or 1)
+		return mid + perp * d + UP * (o.h or heightFor(d0)), mid, o.fov or fovFor(d0)
 	elseif c.kind == "glide" then
 		local b = setCF(s)
 		-- heights are from the floor the actors stand on (the set origin can sit on a dock lamp or a slope:
@@ -1516,7 +1540,13 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 end
 local function camAt(s: any, lt: number): (CFrame, number, number)
 	local pos, aim, fov = camRaw(s, lt, s._yawFix or 0)
-	local roll = (s.camMove and s.camMove.o and s.camMove.o.roll) or 0
+	-- a slight dutch tilt on two shots in three, like the reference (o.roll overrides; glides stay level)
+	local roll = s.camMove and s.camMove.o and s.camMove.o.roll
+	if roll == nil then
+		local k = s.camMove and s.camMove.kind
+		local n = (s.i or 0) % 3
+		roll = (k == "glide" or k == nil) and 0 or (n == 1 and 5 or (n == 2 and -5 or 0))
+	end
 	for _, a in ipairs(s.accents) do
 		if a.kind == "crash" and lt >= a.t then
 			fov *= lerpN(1, a.v, smooth((lt - a.t) / 0.1))
@@ -1837,10 +1867,11 @@ local function frame(t: number)
 	cam.FieldOfView = fov
 	cam.CFrame = cf
 	-- background blur on close shots only, focused on the subject
-	dof.Enabled = focus < 5
+	-- soft background on every shot like the reference (stronger on close shots)
+	dof.Enabled = true
 	dof.FocusDistance = focus
-	dof.InFocusRadius = 3.5
-	dof.FarIntensity = 0.35
+	dof.InFocusRadius = math.max(3.5, focus * 0.6)
+	dof.FarIntensity = focus < 5 and 0.35 or 0.18
 	dof.NearIntensity = 0
 end
 

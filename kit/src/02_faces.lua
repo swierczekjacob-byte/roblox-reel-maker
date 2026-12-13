@@ -50,14 +50,30 @@ do
 		s.Parent = ring
 		ring.Parent = clip
 	end
+	local function outline(fr: Frame, t: number)
+		local st = Instance.new("UIStroke")
+		st.Thickness = t
+		st.Color = INK
+		st.Parent = fr
+	end
+	-- the reference reels' anime eye: white sclera with an ink outline and a heavy top lash, a big dark pupil
+	-- with two highlights (dx/dy move the pupil)
+	local function animeEye(f: Instance, x: number, w: number, h: number, pupil: number, ox: number, oy: number)
+		local sc = box(f, x, 0.43, w, h, WHITE, 0.45)
+		outline(sc, 2.5)
+		box(f, x + ox, 0.45 + oy, pupil, pupil * 1.25, INK, 1)
+		box(f, x + ox + pupil * 0.18, 0.41 + oy, pupil * 0.36, pupil * 0.42, WHITE, 1)
+		box(f, x + ox - pupil * 0.2, 0.49 + oy, pupil * 0.18, pupil * 0.2, WHITE, 1)
+		box(f, x, 0.43 - h * 0.5, w * 1.12, 0.035, INK, 1, x < 0.5 and -6 or 6)
+	end
 	local function eye(f: Instance, x: number, kind: string, dx: number?, dy: number?)
 		local ox, oy = dx or 0, dy or 0
 		if kind == "wide" then
-			box(f, x, 0.42, 0.2, 0.25, WHITE, 1)
-			box(f, x + ox, 0.43 + oy, 0.085, 0.105, INK, 1)
+			animeEye(f, x, 0.21, 0.24, 0.1, ox, oy)
 		elseif kind == "tiny" then -- shock: big whites, pin pupils
-			box(f, x, 0.42, 0.22, 0.27, WHITE, 1)
-			box(f, x, 0.42, 0.04, 0.05, INK, 1)
+			local sc = box(f, x, 0.42, 0.22, 0.27, WHITE, 1)
+			outline(sc, 2.5)
+			box(f, x, 0.42, 0.045, 0.055, INK, 1)
 		elseif kind == "closed" then -- happy arcs
 			arc(f, x, 0.43, 0.15, false, 5)
 		elseif kind == "shut" then -- flat line (blink, sleepy)
@@ -74,9 +90,8 @@ do
 		elseif kind == "x" then
 			box(f, x, 0.43, 0.15, 0.035, INK, 1, 45)
 			box(f, x, 0.43, 0.15, 0.035, INK, 1, -45)
-		else -- dot, with a highlight; dx/dy move the pupil (look up / side)
-			box(f, x + ox, 0.43 + oy, 0.085, 0.15, INK, 1)
-			box(f, x + ox + 0.015, 0.4 + oy, 0.03, 0.04, WHITE, 1)
+		else -- the default open eye (anime style); dx/dy move the pupil (look up / side)
+			animeEye(f, x, 0.18, 0.18, 0.11, ox, oy)
 		end
 	end
 	local function eyes(f: Instance, kind: string, dx: number?, dy: number?)
@@ -94,12 +109,12 @@ do
 		elseif kind == "high" then
 			lift = -0.08
 		elseif kind == "one" then -- one raised (sly, suspicious, confused)
-			box(f, 0.34, 0.29, 0.16, 0.035, INK, 1, 0)
-			box(f, 0.66, 0.22, 0.16, 0.035, INK, 1, -12)
+			box(f, 0.34, 0.27, 0.18, 0.05, INK, 1, 0)
+			box(f, 0.66, 0.2, 0.18, 0.05, INK, 1, -12)
 			return
 		end
-		box(f, 0.34, y + lift, 0.16, 0.035, INK, 1, rot)
-		box(f, 0.66, y + lift, 0.16, 0.035, INK, 1, -rot)
+		box(f, 0.34, y + lift - 0.02, 0.18, 0.05, INK, 1, rot)
+		box(f, 0.66, y + lift - 0.02, 0.18, 0.05, INK, 1, -rot)
 	end
 	local function mouth(f: Instance, kind: string)
 		if kind == "smile" then

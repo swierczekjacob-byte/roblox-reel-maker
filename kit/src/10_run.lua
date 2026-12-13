@@ -177,8 +177,16 @@ local function heightFor(d: number): number
 	end
 	return 3 + (d - 8) * 0.35 -- wide = the player camera: high, looking down at the place
 end
-local function fovFor(d: number): number
+-- the reference reels shoot on a wide lens close to the actors (strong perspective, big foreground):
+-- wider FOV than a plain camera, and the camera moved in so the framing (head+shoulders, waist-up, full) is kept
+local OLD_FOV = function(d: number): number
 	return d <= 4.2 and 45 or (d <= 8 and 55 or 64)
+end
+local function fovFor(d: number): number
+	return d <= 4.2 and 64 or (d <= 8 and 70 or 74)
+end
+local function lensK(d: number): number -- distance factor that keeps the framing at the wider FOV, a touch tighter
+	return math.tan(math.rad(OLD_FOV(d) / 2)) / math.tan(math.rad(fovFor(d) / 2)) * 0.92
 end
 -- portrait frames are narrow (vertical FOV 45 at close range shows only 2 x d x 0.41 studs): close distances are
 -- pushed out so a CU holds head + shoulders and a chest insert never fills the frame with a shirt
@@ -202,12 +210,12 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 		local aim, front = resolveTarget(s, c.target, lt, d)
 		local yaw = math.rad((o.yaw or 25) * side + yawFix)
 		local dir = CFrame.Angles(0, yaw, 0) * front
-		return aim + dir * (lensDist(d) * (s._distFix or 1)) + UP * (o.h or heightFor(d)), aim, o.fov or fovFor(d)
+		return aim + dir * (lensDist(d) * lensK(d) * (s._distFix or 1)) + UP * (o.h or heightFor(d)), aim, o.fov or fovFor(d)
 	elseif c.kind == "orbit" then
 		local d = o.dist or 6.5
 		local aim, front = resolveTarget(s, c.target, lt, d)
 		local yaw = math.rad(lerpN(o.yaw0 or -30, o.yaw1 or 30, u) + yawFix)
-		return aim + (CFrame.Angles(0, yaw, 0) * front) * d + UP * (o.h or heightFor(d)), aim, o.fov or fovFor(d)
+		return aim + (CFrame.Angles(0, yaw, 0) * front) * (d * lensK(d)) + UP * (o.h or heightFor(d)), aim, o.fov or fovFor(d)
 	elseif c.kind == "drone" then
 		local d = o.dist or 16
 		local aim, front = resolveTarget(s, c.target, lt, d)
@@ -228,8 +236,9 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 		end
 		perp = CFrame.Angles(0, math.rad(side < 0 and -20 or 0), 0) * perp
 		perp = CFrame.Angles(0, math.rad(yawFix), 0) * perp
-		local d = (c.dist or math.max(6, (a - b).Magnitude * 1.8 + 3)) * (s._distFix or 1)
-		return mid + perp * d + UP * (o.h or heightFor(d)), mid, o.fov or fovFor(d)
+		local d0 = c.dist or math.max(6, (a - b).Magnitude * 1.8 + 3)
+		local d = d0 * lensK(d0) * (s._distFix or 1)
+		return mid + perp * d + UP * (o.h or heightFor(d0)), mid, o.fov or fovFor(d0)
 	elseif c.kind == "glide" then
 		local b = setCF(s)
 		-- heights are from the floor the actors stand on (the set origin can sit on a dock lamp or a slope:
@@ -248,7 +257,13 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 end
 local function camAt(s: any, lt: number): (CFrame, number, number)
 	local pos, aim, fov = camRaw(s, lt, s._yawFix or 0)
-	local roll = (s.camMove and s.camMove.o and s.camMove.o.roll) or 0
+	-- a slight dutch tilt on two shots in three, like the reference (o.roll overrides; glides stay level)
+	local roll = s.camMove and s.camMove.o and s.camMove.o.roll
+	if roll == nil then
+		local k = s.camMove and s.camMove.kind
+		local n = (s.i or 0) % 3
+		roll = (k == "glide" or k == nil) and 0 or (n == 1 and 5 or (n == 2 and -5 or 0))
+	end
 	for _, a in ipairs(s.accents) do
 		if a.kind == "crash" and lt >= a.t then
 			fov *= lerpN(1, a.v, smooth((lt - a.t) / 0.1))
@@ -569,10 +584,11 @@ local function frame(t: number)
 	cam.FieldOfView = fov
 	cam.CFrame = cf
 	-- background blur on close shots only, focused on the subject
-	dof.Enabled = focus < 5
+	-- soft background on every shot like the reference (stronger on close shots)
+	dof.Enabled = true
 	dof.FocusDistance = focus
-	dof.InFocusRadius = 3.5
-	dof.FarIntensity = 0.35
+	dof.InFocusRadius = math.max(3.5, focus * 0.6)
+	dof.FarIntensity = focus < 5 and 0.35 or 0.18
 	dof.NearIntensity = 0
 end
 
