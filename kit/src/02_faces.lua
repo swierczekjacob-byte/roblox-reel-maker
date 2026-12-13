@@ -10,7 +10,7 @@ local FACES = {
 	"smug", "sly", "wink", "determined", "oops", "embarrassed", "love", "sleepy", "bored", "confused", "suspicious",
 	"proud", "dizzy", "lookup", "talk",
 }
-local FACE = { guis = {} :: { [Model]: any } }
+local FACE = { guis = {} :: { [Model]: any }, decals = {} :: { [string]: number } }
 do
 	local INK = Color3.fromRGB(22, 18, 18)
 	local WHITE = Color3.new(1, 1, 1)
@@ -481,6 +481,39 @@ do
 		end
 		local head = rig:FindFirstChild("Head") :: BasePart?
 		if not head then
+			return
+		end
+		-- uploaded face decals (maker/faces.py art; ids in the game's world.lua as FACE.decals[name] / [name.."+"]):
+		-- a Decal on the Head wraps the head mesh like a real Roblox face, so it never slides off at side angles
+		local dkey = e .. (open and "+" or "")
+		local did = FACE.decals[dkey] or FACE.decals[e]
+		if not did and next(FACE.decals) ~= nil then -- a face with no decal (blink) never brings the card back
+			did = FACE.decals[e == "blink" and "sleepy" or "neutral"]
+		end
+		if did then
+			local dec = head:FindFirstChild("ReelFaceDecal") :: Decal?
+			if not dec then
+				for _, d in ipairs(head:GetChildren()) do
+					if d:IsA("Decal") then
+						d.Transparency = 1
+					end
+				end
+				local nd = Instance.new("Decal")
+				nd.Name = "ReelFaceDecal"
+				nd.Face = Enum.NormalId.Front
+				nd.Transparency = 0
+				nd.Parent = head
+				dec = nd
+				local card = rig:FindFirstChild("ReelFaceCard")
+				if card then
+					card:Destroy()
+					FACE.guis[rig] = nil
+				end
+			end
+			local tex = "rbxassetid://" .. tostring(did)
+			if (dec :: Decal).Texture ~= tex then
+				(dec :: Decal).Texture = tex
+			end
 			return
 		end
 		local g = FACE.guis[rig]

@@ -4,6 +4,9 @@ local LakeLayout = require(ReplicatedStorage:WaitForChild("LakeLayout"))
 local Towns = require(ReplicatedStorage:WaitForChild("Towns"))
 local GameConfig = require(ReplicatedStorage:WaitForChild("GameConfig"))
 local pond = Worlds.List[1]
+-- face decals drawn by maker/faces.py, uploaded under Jacob's account (name -> image asset id; "name+" = mouth open).
+-- Empty = the kit's own drawn face cards.
+FACE.decals = {}
 local char = player.Character or player.CharacterAdded:Wait()
 local castFolder = ReplicatedStorage:WaitForChild("ReelCast", 120) :: Folder
 if not castFolder then

@@ -1,0 +1,12 @@
+[
+  {"t": 0.0, "style": "tick", "key": "A", "bpm": 100},
+  {"t": 5.91, "style": "town"},
+  {"t": 29.77, "style": "flash", "bpm": 84},
+  {"t": 41.63, "style": "sparse", "bpm": 100},
+  {"t": 43.22, "style": "build", "bpm": 112},
+  {"t": 52.6, "style": "silence"},
+  {"t": 53.58, "style": "sparse", "bpm": 90},
+  {"t": 57.45, "style": "silence"},
+  {"t": 57.95, "style": "hit", "bpm": 100},
+  {"t": 61.98, "style": "end"}
+]

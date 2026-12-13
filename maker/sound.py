@@ -37,7 +37,7 @@ AMBIENCE_REL = -21.0  # lake ambience under everything, dB under the voice: no d
 # most effects sit 15-25 dB under the voice, only ~1.5 accents per 10 s come within 15 dB, the odd one reaches it.
 # Level of each kind's loudest 0.4 s, in dB relative to the voice's integrated loudness.
 KIND_REL = {
-    "boom": -9, "bonk": -13, "stomp": -13, "thud": -15, "splat": -12,
+    "boom": -6, "bonk": -11, "stomp": -11, "thud": -12, "splat": -11,
     "riser": -16, "boing": -15, "gulp": -15, "squeak": -16, "sparkle": -17, "poof": -18, "slide_up": -18,
     "slide_down": -18, "whoosh": -19, "zip": -19,
     "ding": -15, "tick": -15, "pop": -15, "click": -18,
@@ -276,7 +276,38 @@ def limit(x: np.ndarray, ceiling: float) -> np.ndarray:
     return x * g
 
 
-def mix(voice_path: str, cues: list[dict], out_path: str, duration: float | None, words: list[dict] | None) -> dict:
+MUSIC_REL = -8.0  # music bed level (integrated) under the voice before ducking (Jacob Dec 13: "sound needs to be better")
+DUCK_DB = -7.0  # extra cut while the narrator is talking; the bed comes up in the gaps and owns the silences
+
+
+def music_bed(path: str, voice: np.ndarray, n: int) -> np.ndarray:
+    mu, msr = sf.read(path, dtype="float64", always_2d=True)
+    if mu.shape[1] == 1:
+        mu = np.repeat(mu, 2, axis=1)
+    if msr != SR:
+        mu = np.stack([np.interp(np.linspace(0, len(mu) - 1, int(len(mu) * SR / msr)), np.arange(len(mu)), mu[:, c]) for c in range(2)], axis=1)
+    out = np.zeros((n, 2))
+    k = min(n, len(mu))
+    out[:k] = mu[:k]
+    out *= db(VOICE_LUFS + MUSIC_REL - lufs(out.mean(axis=1)))
+    # voice envelope (20 ms RMS) -> duck gain, fast attack / slow release
+    vv = np.zeros(n)
+    vv[: min(n, len(voice))] = voice[:n]
+    win = int(0.02 * SR)
+    rms = np.sqrt(np.convolve(vv ** 2, np.ones(win) / win, mode="same"))
+    talking = (rms > db(-45)).astype(float)
+    g = np.empty(n)
+    cur = 0.0
+    att, rel = 1 - np.exp(-1 / (0.03 * SR)), 1 - np.exp(-1 / (0.3 * SR))
+    for i in range(0, n, 48):  # 1 ms steps, held
+        tgt = talking[i]
+        cur += (tgt - cur) * (1 - (1 - (att if tgt > cur else rel)) ** 48)
+        g[i:i + 48] = cur
+    gain = db(DUCK_DB) ** g
+    return out * gain[:, None]
+
+
+def mix(voice_path: str, cues: list[dict], out_path: str, duration: float | None, words: list[dict] | None, music_path: str | None = None) -> dict:
     v, sr = sf.read(voice_path, dtype="float64", always_2d=True)
     v = v.mean(axis=1)
     if sr != SR:
@@ -326,6 +357,8 @@ def mix(voice_path: str, cues: list[dict], out_path: str, duration: float | None
     amb = np.stack(amb, axis=1)
     amb *= db(VOICE_LUFS + AMBIENCE_REL - lufs(amb.mean(axis=1)))
     m = m[:, None] + amb
+    if music_path:
+        m = m + music_bed(music_path, v * v_gain, len(m))
     mono = m.mean(axis=1)
     m *= db(MASTER_LUFS - lufs(mono))
     for _ in range(3):  # limit, then make up the loudness the limiter took
@@ -353,6 +386,7 @@ def main() -> None:
     ap.add_argument("--duration", type=float)
     ap.add_argument("--words", help="words.json from voice.py: cues landing on a word start get -4 dB")
     ap.add_argument("--demo", metavar="OUTDIR")
+    ap.add_argument("--music", help="music bed from maker/music.py, ducked under the voice")
     args = ap.parse_args()
     if args.demo:
         os.makedirs(args.demo, exist_ok=True)
@@ -365,7 +399,7 @@ def main() -> None:
         ap.error("need VOICE.wav CUES.json OUT.wav, or --demo OUTDIR")
     cues = json.load(open(args.cues))
     words = json.load(open(args.words))["words"] if args.words else None
-    rep = mix(args.voice, cues, args.out, args.duration, words)
+    rep = mix(args.voice, cues, args.out, args.duration, words, args.music)
     rep["cues"] = len(cues)
     print(json.dumps(rep))
     if abs(rep["master_lufs"] - MASTER_LUFS) > 0.5 or rep["effects"] != len(cues):

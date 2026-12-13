@@ -1,9 +1,15 @@
 [
   {
-    "e": 1.605,
+    "e": 0.76,
     "id": "s01",
-    "note": "HOOK: a glowing stone skipping across the night lake by itself, low over the water, rings on every hop",
+    "note": "HOOK: close on the narrator at night, eyes wide, the glowing stone skipping on the lake behind him",
     "s": 0
+  },
+  {
+    "e": 1.605,
+    "id": "s01b",
+    "note": "the glowing stone skipping across the night lake by itself, low over the water, rings on every hop",
+    "s": 0.76
   },
   {
     "e": 2.341,
