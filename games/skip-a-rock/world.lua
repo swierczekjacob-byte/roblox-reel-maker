@@ -138,6 +138,21 @@ local SETS: { [string]: CFrame } = {
 -- (never saved). Each interior used is cloned once, client-only, into its own spot high over the Pond (no streaming,
 -- no neighbours in the lens). The folder is NOT in the ground-ray ignore list, so actors stand on its floors.
 local reelSets = ReplicatedStorage:FindFirstChild("ReelSets")
+-- a lane run that just uploaded the faces can hand the ids over without a code change: ReelSets.ReelFaces holds one
+-- IntValue per face (Name = face, "name+" = mouth open; Value = image asset id). Ids in FACE.decals above win.
+do
+	local rf = reelSets and reelSets:FindFirstChild("ReelFaces")
+	if rf then
+		local n = 0
+		for _, v in ipairs(rf:GetChildren()) do
+			if (v:IsA("IntValue") or v:IsA("NumberValue")) and FACE.decals[v.Name] == nil and v.Value > 0 then
+				FACE.decals[v.Name] = v.Value
+				n += 1
+			end
+		end
+		print("[Reel] face decals from ReelSets.ReelFaces: " .. n)
+	end
+end
 local interiors = Instance.new("Folder")
 interiors.Name = "ReelInteriors"
 interiors.Parent = workspace
