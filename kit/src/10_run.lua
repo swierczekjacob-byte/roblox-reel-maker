@@ -357,8 +357,8 @@ local function applyActor(s: any, A: any, lt: number)
 			local k = Instance.new("PointLight")
 			k.Name = "ReelKey"
 			k.Color = Color3.fromRGB(255, 196, 140)
-			k.Brightness = 1.4
-			k.Range = 9
+			k.Brightness = 0.55 -- run 14: 1.4 blew faces white in groups (lights add up)
+			k.Range = 6
 			k.Shadows = false
 			k.Parent = headP
 			key = k
