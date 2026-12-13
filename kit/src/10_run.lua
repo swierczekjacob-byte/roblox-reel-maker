@@ -740,6 +740,7 @@ local function subjectsNow(s: any, lt: number): { any }
 			local hc = head.Position
 			local r, u, f = head.CFrame.RightVector, head.CFrame.UpVector, head.CFrame.LookVector
 			local corners = {}
+			local headCorners = boxCorners(head)
 			for _, hp in ipairs(headParts(c.rig)) do
 				for _, q in ipairs(boxCorners(hp)) do
 					table.insert(corners, q)
@@ -753,6 +754,7 @@ local function subjectsNow(s: any, lt: number): { any }
 				pos = hc,
 				face = { hc + f * 0.55, hc + f * 0.5 + r * 0.38 + u * 0.15, hc + f * 0.5 - r * 0.38 + u * 0.15, hc + f * 0.5 - u * 0.5 },
 				corners = corners,
+				headCorners = headCorners,
 			})
 		end
 	end
@@ -764,8 +766,9 @@ local function solveScore(s: any, lt: number, subs: { any }, close: boolean): (n
 	for _, sb in ipairs(subs) do
 		local camP = cf.Position
 		local toCam = flat(camP - sb.pos)
-		if sb.look:Dot(toCam) < -0.15 then
-			pen += 6 * sb.w
+		-- the face must turn toward the lens (within ~65 deg), not a profile or the back of the head (lane run 10)
+		if sb.look:Dot(toCam) < (sb.w < 1 and 0.1 or 0.42) then
+			pen += 8 * sb.w
 			why = why or (sb.key .. " faces away")
 		end
 		local inside, clear = 0, 0
@@ -785,12 +788,13 @@ local function solveScore(s: any, lt: number, subs: { any }, close: boolean): (n
 			pen += 10 * sb.w
 			why = why or (sb.key .. " face out of frame")
 		end
-		if clear < 3 then
+		if clear < (sb.w < 1 and 3 or #sb.face) then
 			pen += 10 * sb.w
 			why = why or (sb.key .. " face covered")
 		end
-		if not close then -- wider than a close-up: whole head and hat in the crop
-			for _, q in ipairs(sb.corners) do
+		-- whole head and hat in the crop; a close-up may lose the hat, never the head itself
+		do
+			for _, q in ipairs(close and sb.headCorners or sb.corners) do
 				local x, y, front = cropXY(cf, fov, q)
 				if not front or x < 0.01 or x > 0.99 or y < 0.015 or y > 0.985 then
 					pen += 4 * sb.w
