@@ -157,6 +157,16 @@ local function applyLook(name: string)
 	bloom.Intensity = name == "night" and 0.9 or 0.45
 	bloom.Size = 26
 	bloom.Threshold = name == "night" and 1.3 or 1.7
+	-- the game's weather windows (WeatherClient) fade fog/colour shift/clouds in and out mid-shot: hold them still
+	Lighting.FogStart = 0
+	Lighting.FogEnd = 100000
+	Lighting.ColorShift_Top = Color3.new(0, 0, 0)
+	Lighting.ColorShift_Bottom = Color3.new(0, 0, 0)
+	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
+	if clouds then
+		clouds.Cover = name == "night" and 0.45 or 0.55
+		clouds.Density = 0.6
+	end
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 	if atmo then
 		atmo.Density = L.dens

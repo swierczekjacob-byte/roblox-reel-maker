@@ -1061,6 +1061,16 @@ local function applyLook(name: string)
 	bloom.Intensity = name == "night" and 0.9 or 0.45
 	bloom.Size = 26
 	bloom.Threshold = name == "night" and 1.3 or 1.7
+	-- the game's weather windows (WeatherClient) fade fog/colour shift/clouds in and out mid-shot: hold them still
+	Lighting.FogStart = 0
+	Lighting.FogEnd = 100000
+	Lighting.ColorShift_Top = Color3.new(0, 0, 0)
+	Lighting.ColorShift_Bottom = Color3.new(0, 0, 0)
+	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
+	if clouds then
+		clouds.Cover = name == "night" and 0.45 or 0.55
+		clouds.Density = 0.6
+	end
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 	if atmo then
 		atmo.Density = L.dens
@@ -1490,8 +1500,15 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 		return mid + perp * d + UP * (o.h or heightFor(d)), mid, o.fov or fovFor(d)
 	elseif c.kind == "glide" then
 		local b = setCF(s)
+		-- heights are from the floor the actors stand on (the set origin can sit on a dock lamp or a slope:
+		-- lane 5 run 5, the dock-end shots came out 12 studs above the narrator, who was out of frame)
+		local floorY = b.Position.Y
+		if s.actors[1] then
+			floorY = actorPoint(s, s.actors[1], "feet", 0).Y
+		end
 		local function at(t3: { number }): Vector3
-			return (b * CFrame.new(t3[1], t3[2] or 0, -(t3[3] or 0))).Position
+			local p = (b * CFrame.new(t3[1], 0, -(t3[3] or 0))).Position
+			return Vector3.new(p.X, floorY + (t3[2] or 0), p.Z)
 		end
 		return at(c.p0):Lerp(at(c.p1), u), at(c.aim0):Lerp(at(c.aim1), u), o.fov or 60
 	end
@@ -1960,7 +1977,7 @@ do
 	local a, len = 1, 0
 	for i, s in ipairs(SHOTS) do
 		local d = (MODE == "stills") and STILL_HOLD or s.dur
-		if len + d > SEG_MAX - (MODE == "stills" and 2 or 0) and i > a then
+		if len + d > SEG_MAX - (MODE == "stills" and 1 or 0) and i > a then
 			table.insert(SEGS, { a, i - 1 })
 			a, len = i, 0
 		end
@@ -1996,7 +2013,7 @@ curShot = 0
 frame(t0)
 task.wait(1)
 log("READY", "segment", SEGMENT, MODE, "start capture now")
-task.wait(MODE == "stills" and 1 or LEAD_IN)
+task.wait(LEAD_IN)
 log("ROLL")
 black.Visible = false
 if MODE == "stills" then -- each shot held STILL_HOLD s at its middle (the cloud pulls one frame per shot)
