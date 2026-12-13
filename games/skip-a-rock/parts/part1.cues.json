@@ -441,9 +441,16 @@
   },
   {
     "gain_db": 0,
-    "kind": "tick",
+    "kind": "whoosh",
     "params": {},
     "seed": 60,
-    "t": 62.382999999999996
+    "t": 62.733
+  },
+  {
+    "gain_db": 0,
+    "kind": "tick",
+    "params": {},
+    "seed": 61,
+    "t": 63.183
   }
 ]
