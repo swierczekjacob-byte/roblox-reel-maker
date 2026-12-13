@@ -613,12 +613,22 @@ local function applyActor(s: any, A: any, lt: number)
 		if (A.sitW or 0) > 0 and (name == "RightHip" or name == "LeftHip") then
 			x += 1.57 * A.sitW
 		end
-		if A.talkNow and action < 0.5 and (pose == "rest" or pose == "slump") then -- a hand that moves while talking
-			if name == "RightShoulder" then
-				x += (0.35 + 0.25 * math.sin(lt * 5.3 + #A.key)) * A.talkNow
-				z -= 0.12 * A.talkNow
-			elseif name == "LeftShoulder" then
-				x += (0.15 + 0.12 * math.sin(lt * 4.1 + 1.3)) * A.talkNow
+		-- never an A-pose (blind gate F1: arms hanging still read as a T/A-pose on R6): a resting actor always has
+		-- a hand up and moving, like the reference's people mid-sentence; talking makes it bigger
+		local gest = 0
+		if action < 0.5 and not moving and (pose == "rest" or pose == "slump") and not holdingNow and not A.still then
+			gest = math.max(0.75, A.talkNow or 0) * (1 - action * 2)
+		end
+		if gest > 0 then
+			local lead = (#A.key % 2 == 0) and "RightShoulder" or "LeftShoulder"
+			local sgn = lead == "RightShoulder" and 1 or -1
+			if name == lead then
+				x += (0.55 + 0.3 * math.sin(lt * 4.6 + #A.key)) * gest
+				z -= 0.18 * sgn * gest
+			elseif name == "RightShoulder" or name == "LeftShoulder" then
+				x += (0.2 + 0.12 * math.sin(lt * 3.7 + 1.3)) * gest
+			elseif name == "Neck" then
+				z += 0.06 * math.sin(lt * 2.3 + #A.key) * gest -- head tilt while "talking"
 			end
 		end
 		if name == "RightShoulder" and pose == "wave" then
