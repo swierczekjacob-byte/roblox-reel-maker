@@ -32,4 +32,4 @@ local P: { [string]: { [string]: { number } } } = {
 	fish = { RightShoulder = { 0.7, 0, -0.15 }, LeftShoulder = { 0.7, 0, 0.15 }, Neck = { -0.1, 0, 0 } },
 	crouch = { RightHip = { 1.4, 0, 0 }, LeftHip = { 1.4, 0, 0 }, RightShoulder = { 0.5, 0, 0 }, LeftShoulder = { 0.3, 0, 0 }, Neck = { -0.35, 0, 0 } },
 }
-local DROP = { sit = 1.0, crouch = 1.4 } -- poses that lower the body (studs); sit = on a 1-stud seat
+local DROP = { sit = 1.0, crouch = 1.0 } -- crouch 1.4 sank legs into the sand (gate review s56) -- poses that lower the body (studs); sit = on a 1-stud seat

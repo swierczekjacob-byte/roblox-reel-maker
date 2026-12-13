@@ -229,7 +229,12 @@ local function propModel(kind: string): Model
 	m.Name = "ReelProp_" .. kind
 	local main: BasePart
 	if kind == "stone" then
-		main = part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.16, 0.85, 0.85), Color = Color3.fromRGB(105, 112, 118), Material = Enum.Material.Slate, Parent = m })
+		-- a real skipping stone: a flat rounded pebble, not a disc (gate review: the cylinder read as a sticker)
+		main = part({ Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(1, 1, 1), Color = Color3.fromRGB(112, 118, 122), Material = Enum.Material.Slate, Parent = m })
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Scale = Vector3.new(0.8, 0.3, 0.62)
+		mesh.Parent = main
 	elseif kind == "rod" then
 		main = part({ Size = Vector3.new(0.12, 0.12, 6), Color = Color3.fromRGB(110, 75, 45), Material = Enum.Material.Wood, Parent = m })
 	elseif kind == "bottle" then
