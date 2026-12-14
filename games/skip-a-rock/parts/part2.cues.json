@@ -69,56 +69,56 @@
     "kind": "pop",
     "params": {},
     "seed": 10,
-    "t": 9.235999999999999
+    "t": 9.241
   },
   {
     "gain_db": 0,
     "kind": "slide_down",
     "params": {},
     "seed": 11,
-    "t": 10.106
+    "t": 10.11
   },
   {
     "gain_db": 0,
     "kind": "sparkle",
     "params": {},
     "seed": 12,
-    "t": 11.822
+    "t": 11.838999999999999
   },
   {
     "gain_db": 0,
     "kind": "tick",
     "params": {},
     "seed": 13,
-    "t": 13.783000000000001
+    "t": 13.8
   },
   {
     "gain_db": -2,
     "kind": "tick",
     "params": {},
     "seed": 14,
-    "t": 14.283000000000001
+    "t": 14.3
   },
   {
     "gain_db": 0,
     "kind": "thud",
     "params": {},
     "seed": 15,
-    "t": 15.171999999999999
+    "t": 15.189
   },
   {
     "gain_db": 0,
     "kind": "splat",
     "params": {},
     "seed": 16,
-    "t": 16.277
+    "t": 16.296
   },
   {
     "gain_db": 0,
     "kind": "whoosh",
     "params": {},
     "seed": 17,
-    "t": 17.724
+    "t": 17.744
   },
   {
     "auto": true,
@@ -126,14 +126,14 @@
     "kind": "whoosh",
     "params": {},
     "seed": 18,
-    "t": 20.517
+    "t": 20.522
   },
   {
     "gain_db": 0,
     "kind": "whoosh",
     "params": {},
     "seed": 19,
-    "t": 20.567
+    "t": 20.572
   },
   {
     "auto": true,
@@ -141,7 +141,7 @@
     "kind": "whoosh",
     "params": {},
     "seed": 20,
-    "t": 21.856
+    "t": 21.861
   },
   {
     "gain_db": 0,
@@ -150,157 +150,185 @@
       "length": 1.2
     },
     "seed": 21,
-    "t": 23.589000000000002
+    "t": 23.594
   },
   {
     "gain_db": 0,
     "kind": "impact",
     "params": {},
     "seed": 22,
-    "t": 28.3
+    "t": 28.306
+  },
+  {
+    "gain_db": 0,
+    "kind": "boom",
+    "params": {},
+    "seed": 23,
+    "t": 29.707
+  },
+  {
+    "gain_db": -3,
+    "kind": "slide_down",
+    "params": {},
+    "seed": 24,
+    "t": 30.111
   },
   {
     "gain_db": 0,
     "kind": "tick",
     "params": {},
-    "seed": 23,
-    "t": 29.994
+    "seed": 25,
+    "t": 31.267000000000003
+  },
+  {
+    "gain_db": 0,
+    "kind": "tick",
+    "params": {},
+    "seed": 26,
+    "t": 31.461000000000002
+  },
+  {
+    "gain_db": 2,
+    "kind": "tick",
+    "params": {},
+    "seed": 27,
+    "t": 32.806
   },
   {
     "gain_db": 0,
     "kind": "zip",
     "params": {},
-    "seed": 24,
-    "t": 30.449
+    "seed": 28,
+    "t": 33.477
   },
   {
     "gain_db": 0,
     "kind": "squeak",
     "params": {},
-    "seed": 25,
-    "t": 31.287
+    "seed": 29,
+    "t": 34.314
   },
   {
     "gain_db": -2,
     "kind": "squeak",
     "params": {},
-    "seed": 26,
-    "t": 32.267
+    "seed": 30,
+    "t": 35.293
   },
   {
     "gain_db": 0,
     "kind": "slide_up",
     "params": {},
-    "seed": 27,
-    "t": 34.111
-  },
-  {
-    "gain_db": 3,
-    "kind": "splat",
-    "params": {},
-    "seed": 28,
-    "t": 35.071
+    "seed": 31,
+    "t": 37.15
   },
   {
     "gain_db": 0,
     "kind": "poof",
     "params": {},
-    "seed": 29,
-    "t": 35.071
+    "seed": 32,
+    "t": 38.138
+  },
+  {
+    "gain_db": 3,
+    "kind": "splat",
+    "params": {},
+    "seed": 33,
+    "t": 38.138
   },
   {
     "auto": true,
     "gain_db": -3,
     "kind": "whoosh",
     "params": {},
-    "seed": 30,
-    "t": 35.706
+    "seed": 34,
+    "t": 38.756
   },
   {
     "gain_db": -4,
     "kind": "tick",
     "params": {},
-    "seed": 31,
-    "t": 36.006
+    "seed": 35,
+    "t": 39.056
   },
   {
     "gain_db": 0,
     "kind": "tock",
     "params": {},
-    "seed": 32,
-    "t": 37.176
+    "seed": 36,
+    "t": 40.226000000000006
   },
   {
     "gain_db": 0,
     "kind": "zip",
     "params": {},
-    "seed": 33,
-    "t": 38.567
+    "seed": 37,
+    "t": 41.622
   },
   {
     "gain_db": -4,
     "kind": "whoosh",
     "params": {},
-    "seed": 34,
-    "t": 39.762
+    "seed": 38,
+    "t": 42.829
   },
   {
     "gain_db": 0,
     "kind": "sparkle",
     "params": {},
-    "seed": 35,
-    "t": 40.016
+    "seed": 39,
+    "t": 43.067
   },
   {
     "gain_db": -6,
     "kind": "pop",
     "params": {},
-    "seed": 36,
-    "t": 40.661
+    "seed": 40,
+    "t": 43.717
   },
   {
     "gain_db": -6,
     "kind": "pop",
     "params": {},
-    "seed": 37,
-    "t": 41.238
+    "seed": 41,
+    "t": 44.309
   },
   {
     "gain_db": 0,
     "kind": "impact",
     "params": {},
-    "seed": 38,
-    "t": 45.752
+    "seed": 42,
+    "t": 48.458
   },
   {
     "gain_db": 0,
     "kind": "bonk",
     "params": {},
-    "seed": 39,
-    "t": 47.461
+    "seed": 43,
+    "t": 50.172
   },
   {
     "gain_db": -2,
     "kind": "bonk",
     "params": {},
-    "seed": 40,
-    "t": 47.681
+    "seed": 44,
+    "t": 50.391999999999996
   },
   {
     "auto": true,
     "gain_db": -3,
     "kind": "whoosh",
     "params": {},
-    "seed": 41,
-    "t": 48.189
+    "seed": 45,
+    "t": 50.9
   },
   {
     "auto": true,
     "gain_db": -3,
     "kind": "whoosh",
     "params": {},
-    "seed": 42,
-    "t": 50.95
+    "seed": 46,
+    "t": 53.661
   },
   {
     "gain_db": 0,
@@ -308,51 +336,51 @@
     "params": {
       "length": 1
     },
-    "seed": 43,
-    "t": 51.050000000000004
+    "seed": 47,
+    "t": 53.761
   },
   {
     "auto": true,
     "gain_db": -3,
     "kind": "whoosh",
     "params": {},
-    "seed": 44,
-    "t": 52.056
+    "seed": 48,
+    "t": 54.761
   },
   {
     "gain_db": 0,
     "kind": "pop",
     "params": {},
-    "seed": 45,
-    "t": 52.256
+    "seed": 49,
+    "t": 54.961000000000006
   },
   {
     "gain_db": 0,
     "kind": "boom",
     "params": {},
-    "seed": 46,
-    "t": 54.809
+    "seed": 50,
+    "t": 57.431
   },
   {
     "auto": true,
     "gain_db": -3,
     "kind": "whoosh",
     "params": {},
-    "seed": 47,
-    "t": 57.228
+    "seed": 51,
+    "t": 59.822
   },
   {
     "gain_db": -8,
     "kind": "pop",
     "params": {},
-    "seed": 48,
-    "t": 57.828
+    "seed": 52,
+    "t": 60.422000000000004
   },
   {
     "gain_db": 0,
     "kind": "button",
     "params": {},
-    "seed": 49,
-    "t": 61.09
+    "seed": 53,
+    "t": 63.697
   }
 ]

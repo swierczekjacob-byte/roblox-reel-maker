@@ -3525,22 +3525,28 @@ local function propModel(kind: string): Model
 		mesh.MeshType = Enum.MeshType.Sphere
 		mesh.Scale = Vector3.new(0.9, 0.36, 0.72)
 		mesh.Parent = main
-		-- P2F1: the letters on a SurfaceGui faced away from the lens: a billboard on the stone always reads
-		local bb = Instance.new("BillboardGui")
-		bb.Size = UDim2.fromScale(0.8, 0.4)
-		bb.StudsOffsetWorldSpace = Vector3.new(0, 0.45, 0) -- P2F2 blank: the label sat inside the stone
-		bb.AlwaysOnTop = true
-		bb.LightInfluence = 0.3
-		bb.Parent = main
-		local l = Instance.new("TextLabel")
-		l.BackgroundTransparency = 1
-		l.Size = UDim2.fromScale(1, 1)
-		l.Text = "W.M."
-		l.TextScaled = true
-		l.Font = Enum.Font.Kalam
-		l.TextColor3 = Color3.fromRGB(255, 214, 150)
-		l.TextStrokeTransparency = 0.4
-		l.Parent = bb
+		-- P2F3: the billboard never drew in any take (the patch was done in post). Now the letters are SurfaceGuis on a
+		-- clear shell just round the stone, on every side and the top, so whichever side faces the lens reads W.M.
+		local shell = part({ Size = Vector3.new(0.94, 0.4, 0.76), Transparency = 1, CanQuery = false, CastShadow = false, Parent = m })
+		for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Top }) do
+			local sg = Instance.new("SurfaceGui")
+			sg.Face = face
+			sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			sg.PixelsPerStud = 200
+			sg.LightInfluence = 0
+			sg.Brightness = 1.6
+			sg.Parent = shell
+			local l = Instance.new("TextLabel")
+			l.BackgroundTransparency = 1
+			l.Size = UDim2.fromScale(1, 1)
+			l.Text = "W.M."
+			l.TextScaled = true
+			l.Font = Enum.Font.FredokaOne
+			l.TextColor3 = Color3.fromRGB(255, 214, 150)
+			l.TextStrokeTransparency = 0.3
+			l.TextStrokeColor3 = Color3.fromRGB(80, 50, 20)
+			l.Parent = sg
+		end
 		local l = Instance.new("PointLight")
 		l.Color = Color3.fromRGB(255, 205, 150)
 		l.Brightness = 0.5
@@ -5319,6 +5325,15 @@ local function applyActor(s: any, A: any, lt: number)
 				end
 			elseif hk.v == "lantern" then
 				grip = grip * CFrame.new(0, -0.45, 0)
+			end
+			if hk.v == "page" or hk.v == "map" or hk.v == "halfL" or hk.v == "halfR" or hk.v == "letter" then
+				-- Part 2 P2F3: paper turned with the arm, so a raised arm held it upside down. Paper stays upright in the
+				-- hand, faced the way the body faces (as at rest), whatever the arm is doing
+				local torso = c.rig:FindFirstChild("Torso") or c.rig:FindFirstChild("UpperTorso")
+				if torso then
+					local tc = (torso :: BasePart).CFrame
+					grip = CFrame.new(grip.Position) * (tc - tc.Position) * CFrame.Angles(0, math.rad(180), 0)
+				end
 			end
 			held:PivotTo(grip)
 		end

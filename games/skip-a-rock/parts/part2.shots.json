@@ -42,231 +42,249 @@
     "s": 7.05
   },
   {
-    "e": 9.206,
+    "e": 9.211,
     "id": "s08",
     "note": "The stone skipped once: out over the sunset lake, the stone skips away from the dock, a ring at each touch",
     "s": 7.9
   },
   {
-    "e": 9.878,
+    "e": 9.883,
     "id": "s09",
     "note": "Twice: Kid1 close, bouncing with joy, the crowd behind",
-    "s": 9.206
+    "s": 9.211
   },
   {
-    "e": 10.506,
+    "e": 10.511,
     "id": "s10",
     "note": "Then it stopped: far out on the sunset lake, the stone halts dead and floats, spinning",
-    "s": 9.878
+    "s": 9.883
   },
   {
-    "e": 11.622,
+    "e": 11.639,
     "id": "s11",
     "note": "Right in the middle of the lake: the crowd's backs at the dock end, everyone frozen, the tiny stone floating far out",
-    "s": 10.506
+    "s": 10.511
   },
   {
-    "e": 12.711,
+    "e": 12.733,
     "id": "s12",
     "note": "It just floated there: low over the water, the stone floating and slowly spinning, rings fading round it",
-    "s": 11.622
+    "s": 11.639
   },
   {
-    "e": 13.483,
+    "e": 13.5,
     "id": "s13",
     "note": "Spinning: the narrator and Gus side by side, heads tilted, baffled",
-    "s": 12.711
+    "s": 12.733
   },
   {
-    "e": 14.722,
+    "e": 14.739,
     "id": "s14",
     "note": "Then it skipped all the way back: the glowing stone skipping back toward the dock, the narrator's shocked face in the foreground",
-    "s": 13.483
+    "s": 13.5
   },
   {
-    "e": 15.589,
+    "e": 15.611,
     "id": "s15",
     "note": "Right to my feet: low on the planks, the stone skids in and stops at his shoes",
-    "s": 14.722
+    "s": 14.739
   },
   {
-    "e": 17.061,
+    "e": 17.078,
     "id": "s16",
     "note": "Stuck to it was a soggy page: he picks it up and peels a dripping page off the stone",
-    "s": 15.589
+    "s": 15.611
   },
   {
-    "e": 19.161,
+    "e": 19.183,
     "id": "s17",
     "note": "Old Gus grabbed it so fast he dropped his hat: Gus lunges in and snatches the page out of his hand",
-    "s": 17.061
+    "s": 17.078
   },
   {
-    "e": 20.517,
+    "e": 20.522,
     "id": "s18",
     "note": "This is from our logbook: close on Gus at dusk, holding the page up beside his face, eyes wide",
-    "s": 19.161
+    "s": 19.183
   },
   {
-    "e": 21.856,
+    "e": 21.861,
     "id": "s19",
     "note": "Forty years ago, he and Wyn: young Gus and Wyn on the beach, grinning, a notebook between them",
-    "s": 20.517
+    "s": 20.522
   },
   {
-    "e": 23.489,
+    "e": 23.494,
     "id": "s20",
     "note": "wrote down every throw they ever made: Wyn throws in the background, young Gus scribbling in the logbook in front",
-    "s": 21.856
+    "s": 21.861
   },
   {
-    "e": 25.672,
+    "e": 25.678,
     "id": "s21",
     "note": "The night Wyn vanished, the logbook vanished with him: young Wyn runs down the dock at night clutching the logbook",
-    "s": 23.489
+    "s": 23.494
   },
   {
     "e": 26.961,
     "id": "s22",
     "note": "The page was dated that night: PROP TO LENS: Gus holds the page out at us, the date line big, his face behind",
-    "s": 25.672
+    "s": 25.678
   },
   {
-    "e": 28.25,
+    "e": 28.256,
     "id": "s23",
     "note": "One line at the bottom: over Gus's shoulder the narrator leans in to read it",
     "s": 26.961
   },
   {
-    "e": 29.394,
+    "e": 29.117,
     "id": "s24",
     "note": "INSERT: Thirty-eight skips: the page's last line big in frame (crash)",
-    "s": 28.25
+    "s": 28.256
   },
   {
-    "e": 30.128,
+    "e": 30.061,
+    "id": "s24b",
+    "note": "The same as mine: close on the narrator, it lands on him, 38 was HIS number too (Part 1)",
+    "s": 29.117
+  },
+  {
+    "e": 30.667,
+    "id": "s24c",
+    "note": "And under it: the page again, the lens drops to the bottom line",
+    "s": 30.061
+  },
+  {
+    "e": 31.361,
     "id": "s25",
     "note": "It's still going: the narrator and Gus snap their heads to each other, then out at the lake",
-    "s": 29.394
+    "s": 30.667
   },
   {
-    "e": 31.267,
+    "e": 33.161,
+    "id": "s25b",
+    "note": "Forty years, and Wyn's stone never stopped: a glowing stone skipping on and on out over the sunset lake, out of sight",
+    "s": 31.361
+  },
+  {
+    "e": 34.294,
     "id": "s26",
     "note": "The mayor tore it in half: the mayor snatches the page and rips it, Gus reaching out behind",
-    "s": 30.128
+    "s": 33.161
   },
   {
-    "e": 32.956,
+    "e": 35.994,
     "id": "s27",
     "note": "No skipping. No pages: the mayor yells through the megaphone, low hero angle, crash on each line",
-    "s": 31.267
+    "s": 34.294
   },
   {
-    "e": 33.694,
+    "e": 36.728,
     "id": "s28",
     "note": "Go home: the crowd scatters back up the dock toward us, Kid1 running past the lens",
-    "s": 32.956
+    "s": 35.994
   },
   {
-    "e": 34.921,
+    "e": 37.988,
     "id": "s29",
     "note": "Then he slipped on the wet planks: the mayor stomps toward us down the dock, his feet fly up",
-    "s": 33.694
+    "s": 36.728
   },
   {
-    "e": 35.706,
+    "e": 38.756,
     "id": "s30",
     "note": "and fell in the lake: a big splash off the dock side, Kid1 and Bea burst out laughing at it",
-    "s": 34.921
+    "s": 37.988
   },
   {
-    "e": 37.156,
+    "e": 40.206,
     "id": "s31",
     "note": "That night, the ticking was back: the narrator in bed at night jolts awake, looking round",
-    "s": 35.706
+    "s": 38.756
   },
   {
-    "e": 37.867,
+    "e": 40.922,
     "id": "s32",
     "note": "PUNCH: Louder. (crash on his face)",
-    "s": 37.156
+    "s": 40.206
   },
   {
-    "e": 39.294,
+    "e": 42.344,
     "id": "s33",
     "note": "I taped the page back together: at his desk lamp, both halves pressed together, held out at us",
-    "s": 37.867
+    "s": 40.922
   },
   {
-    "e": 40.35,
+    "e": 43.406,
     "id": "s34",
     "note": "On the back was a map: PROP TO LENS: he turns the taped page round, the map side to us, and gasps",
-    "s": 39.294
+    "s": 42.344
   },
   {
-    "e": 43.728,
+    "e": 46.406,
     "id": "s35",
     "note": "Our lake. The river. Then a line running off the edge: INSERT: the map fills the frame, the lens sliding up it",
-    "s": 40.35
+    "s": 43.406
   },
   {
-    "e": 45.722,
+    "e": 48.428,
     "id": "s36",
     "note": "Seven circles on it. One was crossed out: the narrator scratches his head, puzzled, the map in his other hand",
-    "s": 43.728
+    "s": 46.406
   },
   {
-    "e": 46.444,
+    "e": 49.15,
     "id": "s37",
     "note": "PUNCH: Ours. (crash on his face)",
-    "s": 45.722
+    "s": 48.428
   },
   {
-    "e": 48.189,
+    "e": 50.9,
     "id": "s38",
     "note": "At midnight, Gus knocked on my window: the narrator spins round in his dark room at the knock",
-    "s": 46.444
+    "s": 49.15
   },
   {
-    "e": 49.662,
+    "e": 52.36,
     "id": "s39",
     "note": "He had his old throwing bag: Gus outside in the dark street with a lantern, the bag over his shoulder",
-    "s": 48.189
+    "s": 50.9
   },
   {
-    "e": 50.95,
+    "e": 53.661,
     "id": "s40",
     "note": "If you're going, you're not going alone: close on Gus, lantern-lit, talking straight at us",
-    "s": 49.662
+    "s": 52.36
   },
   {
-    "e": 52.056,
+    "e": 54.761,
     "id": "s41",
     "note": "Then I noticed something: the narrator at the window, eyes narrowing",
-    "s": 50.95
+    "s": 53.661
   },
   {
-    "e": 54.1,
+    "e": 56.939,
     "id": "s42",
     "note": "two stones in his bag, one for him: Gus holds a plain stone out to us on his palm",
-    "s": 52.056
+    "s": 54.761
   },
   {
-    "e": 55.689,
+    "e": 58.283,
     "id": "s43",
     "note": "And one with the letters W.M.: Gus lifts the second stone, W.M. glowing on it, close (crash)",
-    "s": 54.1
+    "s": 56.939
   },
   {
-    "e": 57.228,
+    "e": 59.822,
     "id": "s44",
     "note": "So tomorrow, we follow the river: dawn, the narrator and Gus walk off down the street side by side, bag and stone",
-    "s": 55.689
+    "s": 58.283
   },
   {
-    "e": 61.39,
+    "e": 63.997,
     "id": "s45",
     "note": "END: Should I bring the mayor? The mayor sits on the dock edge dripping wet, glaring at us (top third clear for the card)",
-    "s": 57.228
+    "s": 59.822
   }
 ]

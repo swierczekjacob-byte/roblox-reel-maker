@@ -1147,6 +1147,15 @@ local function applyActor(s: any, A: any, lt: number)
 			elseif hk.v == "lantern" then
 				grip = grip * CFrame.new(0, -0.45, 0)
 			end
+			if hk.v == "page" or hk.v == "map" or hk.v == "halfL" or hk.v == "halfR" or hk.v == "letter" then
+				-- Part 2 P2F3: paper turned with the arm, so a raised arm held it upside down. Paper stays upright in the
+				-- hand, faced the way the body faces (as at rest), whatever the arm is doing
+				local torso = c.rig:FindFirstChild("Torso") or c.rig:FindFirstChild("UpperTorso")
+				if torso then
+					local tc = (torso :: BasePart).CFrame
+					grip = CFrame.new(grip.Position) * (tc - tc.Position) * CFrame.Angles(0, math.rad(180), 0)
+				end
+			end
 			held:PivotTo(grip)
 		end
 	elseif held then
