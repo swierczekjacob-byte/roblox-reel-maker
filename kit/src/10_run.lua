@@ -188,8 +188,13 @@ local function fovFor(d: number): number
 	-- normal lens, so the camera stands further back on a longer lens (framing kept by lensK)
 	return d <= 4.2 and 48 or (d <= 8 and 54 or 62)
 end
+-- F15 vs refs: an R6 body is 4 studs across the arms, wider than a 9:16 frame at our MED distance, so the arms ran
+-- off both edges and read as a T-pose; the refs frame people knees-up with the whole silhouette and set around them
+local function frameK(d: number): number
+	return d <= 4.2 and 1.0 or (d <= 8 and 1.32 or 1.1)
+end
 local function lensK(d: number): number -- distance factor that keeps the framing at the wider FOV, a touch tighter
-	return math.tan(math.rad(OLD_FOV(d) / 2)) / math.tan(math.rad(fovFor(d) / 2))
+	return math.tan(math.rad(OLD_FOV(d) / 2)) / math.tan(math.rad(fovFor(d) / 2)) * frameK(d)
 end
 -- portrait frames are narrow (vertical FOV 45 at close range shows only 2 x d x 0.41 studs): close distances are
 -- pushed out so a CU holds head + shoulders and a chest insert never fills the frame with a shirt
@@ -654,7 +659,7 @@ local function applyActor(s: any, A: any, lt: number)
 			local lf = Vector3.new(lk3.X, 0, lk3.Z)
 			if tf.Magnitude > 0.1 and lf.Magnitude > 0.1 then
 				local front = lf.Unit:Dot(tf.Unit)
-				fold = math.clamp((front - 0.4) / 0.35, 0, 1) * math.clamp((9 - tf.Magnitude) / 2.5, 0, 1)
+				fold = math.clamp((front - 0.4) / 0.35, 0, 1) * math.clamp((12 - tf.Magnitude) / 3, 0, 1)
 			end
 		end
 	end

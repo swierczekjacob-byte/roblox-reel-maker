@@ -179,10 +179,12 @@ return function(K: any)
 	-- frame 1 is the narrator's shocked face at night with the glowing stone hopping away over the lake behind him
 	shot("s01", 0, 3, "HOOK: the narrator's shocked face at night, the glowing stone skipping across the lake right behind him", function(s)
 		s.set("dockout", "night")
-		s.fx("skip", { t = 0.35, glow = true, speed = 8, size = 2.2 })
-		local n = s.add("Narr", { yaw = 180, face = "shock" })
+		s.fx("skip", { t = 0.35, glow = true, speed = 8, size = 3 })
+		-- off the stone's line and the lens a little above him, so the water and the stone show over his shoulder
+		-- (run F15: centred and low, the stone passed hidden behind his legs)
+		local n = s.add("Narr", { pos = { -1.8, -1 }, yaw = 180, face = "shock" })
 		n.look(0.45, 40, 0) -- glances round to look at it
-		s.push(n, "MED", 4.6, { yaw = 25, h = -0.4, roll = -5 })
+		s.push(n, "MED", 4.6, { yaw = 0, h = 1.0, roll = -5 })
 		s.crash(0.02, 0.55)
 		s.shake(0.02, 0.03, 0.25)
 		s.sfx(0, "boom", nil, -2)
