@@ -1136,7 +1136,7 @@ local function applyActor(s: any, A: any, lt: number)
 			local grip = arm.CFrame * CFrame.new(0, -1.05, -0.15)
 			if hk.v == "rod" then
 				grip = grip * CFrame.Angles(math.rad(-35), 0, 0) * CFrame.new(0, 0, -2.6)
-			elseif hk.v == "letter" or hk.v == "bottle" or hk.v == "phone" then
+			elseif hk.v == "letter" or hk.v == "bottle" or hk.v == "phone" or hk.v == "page" or hk.v == "map" or hk.v == "halfL" or hk.v == "halfR" or hk.v == "megaphone" then
 				grip = grip * CFrame.new(0, 0, -0.5) * CFrame.Angles(0, math.rad(180), 0)
 			end
 			if hk.v == "box" then -- carried in both hands in front of the chest

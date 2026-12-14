@@ -3432,6 +3432,106 @@ local function propModel(kind: string): Model
 			local u = (i + 0.5) / 10
 			part({ Size = Vector3.new(0.5, 0.16, 0.16), CFrame = CFrame.new(-2.2 + u * 4.4, 2.9 - math.sin(u * math.pi) * 0.5, 0), Color = Color3.fromRGB(200, 40, 35), Material = Enum.Material.Fabric, Parent = m })
 		end
+	elseif kind == "page" or kind == "map" or kind == "halfL" or kind == "halfR" then
+		-- Part 2: the soggy logbook page (front: the last entry), its back (the map), and the two halves the mayor tears
+		local half = kind == "halfL" or kind == "halfR"
+		local w = half and 0.8 or 1.6
+		main = part({ Size = Vector3.new(w, 2.0, 0.05), Color = Color3.fromRGB(226, 214, 180), Material = Enum.Material.SmoothPlastic, Parent = m })
+		local g = Instance.new("SurfaceGui")
+		g.Face = Enum.NormalId.Front
+		g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		g.PixelsPerStud = 100
+		g.LightInfluence = 1
+		g.Parent = main
+		local INK = Color3.fromRGB(40, 48, 92)
+		local function label(text: string, x: number, y: number, sw: number, sh: number, font: Enum.Font?, xa: Enum.TextXAlignment?)
+			local l = Instance.new("TextLabel")
+			l.BackgroundTransparency = 1
+			l.Position = UDim2.fromScale(x, y)
+			l.Size = UDim2.fromScale(sw, sh)
+			l.Text = text
+			l.TextScaled = true
+			l.TextWrapped = true
+			l.Font = font or Enum.Font.Kalam
+			l.TextColor3 = INK
+			l.TextXAlignment = xa or Enum.TextXAlignment.Left
+			l.Parent = g
+			return l
+		end
+		local function box(x: number, y: number, sw: number, sh: number, c: Color3, round: boolean?, rot: number?)
+			local f = Instance.new("Frame")
+			f.BorderSizePixel = 0
+			f.BackgroundColor3 = c
+			f.Position = UDim2.fromScale(x, y)
+			f.Size = UDim2.fromScale(sw, sh)
+			f.Rotation = rot or 0
+			if round then
+				local cr = Instance.new("UICorner")
+				cr.CornerRadius = UDim.new(1, 0)
+				cr.Parent = f
+			end
+			f.Parent = g
+			return f
+		end
+		-- water stains on every side (it came out of the lake)
+		box(0.55, 0.05, 0.4, 0.3, Color3.fromRGB(205, 190, 150), true)
+		box(0.05, 0.62, 0.35, 0.28, Color3.fromRGB(210, 196, 158), true)
+		if kind == "map" then
+			-- our lake (a blob), the river winding up from it, then a line running off the top edge; 7 circles along it,
+			-- the first (ours) crossed out
+			box(0.18, 0.7, 0.42, 0.2, Color3.fromRGB(120, 170, 210), true)
+			for i, p in ipairs({ { 0.42, 0.62 }, { 0.5, 0.54 }, { 0.46, 0.46 }, { 0.55, 0.38 }, { 0.6, 0.3 }, { 0.56, 0.2 }, { 0.62, 0.1 }, { 0.6, 0.0 } }) do
+				box(p[1], p[2], 0.04, 0.1, i <= 4 and Color3.fromRGB(110, 160, 205) or INK, false, i * 13)
+			end
+			for i, p in ipairs({ { 0.3, 0.74 }, { 0.5, 0.5 }, { 0.62, 0.36 }, { 0.5, 0.26 }, { 0.68, 0.18 }, { 0.54, 0.08 }, { 0.72, 0.02 } }) do
+				local c = box(p[1] - 0.06, p[2] - 0.03, 0.12, 0.09, Color3.fromRGB(226, 214, 180), true)
+				local st = Instance.new("UIStroke")
+				st.Color = Color3.fromRGB(190, 40, 40)
+				st.Thickness = 4
+				st.Parent = c
+				if i == 1 then
+					label("X", p[1] - 0.06, p[2] - 0.05, 0.12, 0.13, Enum.Font.FredokaOne, Enum.TextXAlignment.Center).TextColor3 = Color3.fromRGB(190, 40, 40)
+				end
+			end
+			label("Pond", 0.22, 0.9, 0.3, 0.07)
+			label("river", 0.62, 0.5, 0.3, 0.06)
+		else
+			label("Night of the Last Skip", 0.08, 0.06, 0.84, 0.1)
+			for i = 0, 4 do -- old entries, faded by the water
+				label("throw " .. (31 + i) .. " ....... " .. (10 + i * 5) .. " skips", 0.08, 0.2 + i * 0.09, 0.84, 0.07).TextTransparency = 0.45
+			end
+			label("38 skips.\nIt's still going.", 0.08, 0.68, 0.84, 0.22)
+			if half then -- torn: show only this half of the sheet (the gui is laid out for a full page)
+				for _, c in ipairs(g:GetChildren()) do
+					if c:IsA("GuiObject") then
+						c.Size = UDim2.fromScale(c.Size.X.Scale * 2, c.Size.Y.Scale)
+						c.Position = UDim2.fromScale(c.Position.X.Scale * 2 - (kind == "halfR" and 1 or 0), c.Position.Y.Scale)
+					end
+				end
+				g.ClipsDescendants = true
+			end
+		end
+	elseif kind == "megaphone" then -- the mayor's megaphone: a red cone, mouth forward (-Z), with a handle
+		main = part({ Size = Vector3.new(0.3, 0.7, 0.3), CFrame = CFrame.new(0, 0, 0), Color = Color3.fromRGB(40, 40, 44), Parent = m })
+		part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 1.0, 1.0), CFrame = CFrame.new(0, 0.5, -0.4) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(210, 50, 45), Material = Enum.Material.SmoothPlastic, Parent = m })
+		part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 1.3, 1.3), CFrame = CFrame.new(0, 0.5, -1.12) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(240, 240, 240), Parent = m })
+	elseif kind == "bag" then -- Gus's old canvas throwing bag, flap open
+		main = part({ Size = Vector3.new(1.4, 1.1, 0.7), Color = Color3.fromRGB(150, 120, 80), Material = Enum.Material.Fabric, Parent = m })
+		part({ Size = Vector3.new(1.42, 0.12, 0.72), CFrame = CFrame.new(0, 0.5, 0), Color = Color3.fromRGB(110, 82, 52), Material = Enum.Material.Leather, Parent = m })
+		part({ Size = Vector3.new(0.12, 1.6, 0.1), CFrame = CFrame.new(-0.6, 1.2, 0) * CFrame.Angles(0, 0, math.rad(-20)), Color = Color3.fromRGB(110, 82, 52), Material = Enum.Material.Leather, Parent = m })
+	elseif kind == "wmstone" then -- the second stone in the bag: W.M. scratched into its face, a faint warm glow
+		main = part({ Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(1, 1, 1), Color = Color3.fromRGB(150, 128, 104), Material = Enum.Material.Slate, Parent = m })
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Scale = Vector3.new(0.9, 0.36, 0.72)
+		mesh.Parent = main
+		local face = part({ Size = Vector3.new(0.7, 0.42, 0.02), CFrame = CFrame.new(0, 0, -0.33), Transparency = 1, CanQuery = false, Parent = m })
+		signGui(face, "W.M.", Color3.fromRGB(255, 214, 150))
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromRGB(255, 205, 150)
+		l.Brightness = 0.5
+		l.Range = 4
+		l.Parent = main
 	else -- unknown: a small box so the shot still frames
 		main = part({ Size = Vector3.new(0.8, 0.8, 0.8), Color = Color3.fromRGB(200, 60, 60), Parent = m })
 	end
@@ -5195,7 +5295,7 @@ local function applyActor(s: any, A: any, lt: number)
 			local grip = arm.CFrame * CFrame.new(0, -1.05, -0.15)
 			if hk.v == "rod" then
 				grip = grip * CFrame.Angles(math.rad(-35), 0, 0) * CFrame.new(0, 0, -2.6)
-			elseif hk.v == "letter" or hk.v == "bottle" or hk.v == "phone" then
+			elseif hk.v == "letter" or hk.v == "bottle" or hk.v == "phone" or hk.v == "page" or hk.v == "map" or hk.v == "halfL" or hk.v == "halfR" or hk.v == "megaphone" then
 				grip = grip * CFrame.new(0, 0, -0.5) * CFrame.Angles(0, math.rad(180), 0)
 			end
 			if hk.v == "box" then -- carried in both hands in front of the chest
