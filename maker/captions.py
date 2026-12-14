@@ -53,6 +53,8 @@ def main() -> None:
     ap.add_argument("--names", default="gus,wyn,wyn's,mayor,last,skip,skip.")
     ap.add_argument("--shots", help="shots.json, for --place")
     ap.add_argument("--place", default="", help="per-shot caption height, e.g. s42=0.86,s58=0.8 (needs --shots)")
+    ap.add_argument("--style", default="word", choices=["word", "chunk"],
+                    help="chunk = @polyversesim style: 2-3 words at a time, white + black outline, ONE keyword yellow")
     a = ap.parse_args()
     place = []
     if a.place and a.shots:
@@ -66,6 +68,8 @@ def main() -> None:
                             "stream=width,height", "-of", "csv=p=0", a.video], capture_output=True, text=True)
     W, H = (int(x) for x in probe.stdout.strip().split(","))
     size = round(H * 0.052)
+    if a.style == "chunk":
+        size = round(H * 0.047)
     family = os.path.splitext(os.path.basename(a.font))[0]
     lines = [
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {W}", f"PlayResY: {H}", "WrapStyle: 2", "",
@@ -79,7 +83,34 @@ def main() -> None:
     ]
     ci = 0
     y = round(H * a.y)
-    for i, w in enumerate(words):
+    if a.style == "chunk":
+        # groups of up to 3 words (max ~16 letters), broken after . ! ? , : so a group never runs across a sentence
+        groups, cur = [], []
+        for i, w in enumerate(words):
+            cur.append(i)
+            txt = " ".join(words[j]["w"] for j in cur)
+            if len(cur) == 3 or w["w"][-1:] in ".!?,:" or len(txt) >= 14:
+                groups.append(cur); cur = []
+        if cur:
+            groups.append(cur)
+        yellow = "{\\c&H0040D8FF&}"
+        for gi, g in enumerate(groups):
+            start = words[g[0]]["s"]
+            end = words[groups[gi + 1][0]]["s"] if gi + 1 < len(groups) else words[g[-1]]["e"] + 0.6
+            keyed = False
+            parts = []
+            for j in g:
+                word = words[j]["w"]
+                k = (not keyed) and is_key(word, words[j - 1]["w"] if j else "", "", names)
+                keyed = keyed or k
+                parts.append((yellow if k else "") + word.upper() + ("{\\c&H00FFFFFF&}" if k else ""))
+            pop = "{\\fscx110\\fscy110\\t(0,90,\\fscx100\\fscy100)}"
+            yy = next((round(H * py) for (ps, pe, py) in place if ps <= start < pe), y)
+            lines.append(f"Dialogue: 0,{ts(start)},{ts(end)},Cap,,0,0,0,,{{\\pos({W // 2},{yy})}}{pop}" + " ".join(parts))
+        words_iter = []
+    else:
+        words_iter = list(enumerate(words))
+    for i, w in words_iter:
         word = w["w"]
         prev = words[i - 1]["w"] if i > 0 else ""
         nxt = words[i + 1]["w"] if i + 1 < len(words) else ""

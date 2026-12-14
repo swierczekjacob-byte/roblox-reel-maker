@@ -616,7 +616,10 @@ local LOOKS = {
 	-- Model (calibrated on the F28 strips): close face 219,205,220 (G/R 0.94, R-B -1, luma 211) -> ~197,161,129
 	-- (G/R 0.82, R-B 68, luma 168); MED ~208,176,145 (0.85, 63, 182); s45-like 200,177,185 -> ~181,142,112 (0.78,
 	-- 70, 151); white shirt blue channel 254 (clipped) -> ~234; background about -5%.
-	night = { clock = 0.3, bright = 1.8, amb = Color3.fromRGB(108, 114, 146), env = 0.22, spec = 0.25, soft = 0.3,
+	-- engine pass 5: a painted night sky (deep navy to a dusky blue band at the horizon) with stars, like the refs'
+	-- night shots; the place has no Sky object, so the default skybox at 0.3 rendered flat black above the horizon
+	night = { clock = 0.3, skyStars = true, skyCard = { { 0, Color3.fromRGB(10, 14, 38) }, { 0.55, Color3.fromRGB(22, 34, 78) },
+		{ 0.85, Color3.fromRGB(46, 62, 118) }, { 1, Color3.fromRGB(70, 86, 140) } }, bright = 1.8, amb = Color3.fromRGB(108, 114, 146), env = 0.22, spec = 0.25, soft = 0.3,
 		sat = 0.12, con = 0.18, tint = Color3.fromRGB(234, 237, 255), expo = 1.0, bloomI = 0.35, bloomT = 2.1,
 		dens = 0.3, haze = 1, atmoC = Color3.fromRGB(50, 60, 95),
 		key = { c = Color3.fromRGB(250, 238, 230), b = 0.4, r = 4.5 },

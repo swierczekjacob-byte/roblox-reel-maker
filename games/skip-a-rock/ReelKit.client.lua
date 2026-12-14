@@ -769,10 +769,12 @@ local P: { [string]: { [string]: { number } } } = {
 	point = { RightShoulder = { 1.55, 0, 0.1 }, LeftShoulder = { 0.05, 0, -0.03 } },
 	point_l = { LeftShoulder = { 1.55, 0, -0.1 }, RightShoulder = { 0.05, 0, 0.03 } },
 	cheer = { RightShoulder = { 2.8, 0, 0.45 }, LeftShoulder = { 2.8, 0, -0.45 }, Neck = { 0.25, 0, 0 } },
-	shock = { RightShoulder = { 0.9, 0, 0.85 }, LeftShoulder = { 0.9, 0, -0.85 }, Neck = { 0.12, 0, 0 }, Waist = { 0.12, 0, 0 } },
+	-- engine pass 5 (Part 1 engine review: "arms-out reactions" read as a T-pose in 9:16): "whoa" hands raised in front
+	-- of the chest, a little apart, instead of both arms flung out to the sides
+	shock = { RightShoulder = { 1.25, 0.35, 0.22 }, LeftShoulder = { 1.25, -0.35, -0.22 }, Neck = { 0.12, 0, 0 }, Waist = { 0.14, 0, 0 } },
 	hands_head = { RightShoulder = { 2.95, 0, 0.75 }, LeftShoulder = { 2.95, 0, -0.75 }, Neck = { -0.05, 0, 0 } },
 	facepalm = { RightShoulder = { 2.35, 0, -0.5 }, LeftShoulder = { 0.05, 0, -0.03 }, Neck = { -0.3, 0, 0 } },
-	shrug = { RightShoulder = { 0.45, 0, 1.0 }, LeftShoulder = { 0.45, 0, -1.0 }, Neck = { 0.05, 0, 0.15 } },
+	shrug = { RightShoulder = { 0.55, 0.2, 0.6 }, LeftShoulder = { 0.55, -0.2, -0.6 }, Neck = { 0.05, 0, 0.15 } }, -- pass 5: 1.0 out ran off the 9:16 edges
 	-- R6 has no elbows: arms folded = both arms forward-down turned in across the belly by y (+y turns the right arm in,
 	-- -y the left); the old z values only twisted two straight-forward arms (gate 8: "zombie arms")
 	cross = { RightShoulder = { 1.05, 0.65, 0 }, LeftShoulder = { 0.95, -0.65, 0 }, Neck = { 0.08, 0, 0 } },
@@ -1859,11 +1861,42 @@ do
 			end
 			g.Parent = f
 			f.Parent = sg
-			sg.Parent = p
+			-- engine pass 5 (Part 1/2 night shots: the top half of the frame was flat black): stars, shown only for a look
+			-- with skyStars = true. 140 tiny frames on a 1024 canvas, fixed seed, the upper 70% of the card only
+			local stars = Instance.new("Folder")
+			stars.Name = "Stars"
+			ours[stars] = true
+			local rng = Random.new(38)
+			for _ = 1, 140 do
+				local st = Instance.new("Frame")
+				local sz = rng:NextNumber() < 0.15 and 3 or 2
+				st.Size = UDim2.fromOffset(sz, sz)
+				st.Position = UDim2.fromScale(rng:NextNumber(), rng:NextNumber() * 0.7)
+				st.BorderSizePixel = 0
+				local b = 0.75 + rng:NextNumber() * 0.25
+				st.BackgroundColor3 = Color3.new(b, b, math.min(1, b + 0.08))
+				st.BackgroundTransparency = rng:NextNumber() * 0.35
+				ours[st] = true
+				st.Parent = stars
+			end
+			stars.Parent = f
 			card, gui, grad = p, sg, g
 			table.insert(LIGHT.made, p)
 		end
 		local c = card :: Part
+		local wantStars = L.skyStars == true
+		local starsF = (gui :: SurfaceGui):FindFirstChild("Frame") and (gui :: any).Frame:FindFirstChild("Stars")
+		if starsF then
+			for _, st in ipairs(starsF:GetChildren()) do
+				if (st :: any).Visible ~= wantStars then
+					(st :: any).Visible = wantStars
+				end
+			end
+		end
+		local canvas = wantStars and Vector2.new(1024, 1024) or Vector2.new(64, 512)
+		if (gui :: SurfaceGui).CanvasSize ~= canvas then
+			(gui :: SurfaceGui).CanvasSize = canvas
+		end
 		if gradFor ~= G then
 			gradFor = G
 			local kp = {}
@@ -3146,7 +3179,10 @@ local LOOKS = {
 	-- Model (calibrated on the F28 strips): close face 219,205,220 (G/R 0.94, R-B -1, luma 211) -> ~197,161,129
 	-- (G/R 0.82, R-B 68, luma 168); MED ~208,176,145 (0.85, 63, 182); s45-like 200,177,185 -> ~181,142,112 (0.78,
 	-- 70, 151); white shirt blue channel 254 (clipped) -> ~234; background about -5%.
-	night = { clock = 0.3, bright = 1.8, amb = Color3.fromRGB(108, 114, 146), env = 0.22, spec = 0.25, soft = 0.3,
+	-- engine pass 5: a painted night sky (deep navy to a dusky blue band at the horizon) with stars, like the refs'
+	-- night shots; the place has no Sky object, so the default skybox at 0.3 rendered flat black above the horizon
+	night = { clock = 0.3, skyStars = true, skyCard = { { 0, Color3.fromRGB(10, 14, 38) }, { 0.55, Color3.fromRGB(22, 34, 78) },
+		{ 0.85, Color3.fromRGB(46, 62, 118) }, { 1, Color3.fromRGB(70, 86, 140) } }, bright = 1.8, amb = Color3.fromRGB(108, 114, 146), env = 0.22, spec = 0.25, soft = 0.3,
 		sat = 0.12, con = 0.18, tint = Color3.fromRGB(234, 237, 255), expo = 1.0, bloomI = 0.35, bloomT = 2.1,
 		dens = 0.3, haze = 1, atmoC = Color3.fromRGB(50, 60, 95),
 		key = { c = Color3.fromRGB(250, 238, 230), b = 0.4, r = 4.5 },

@@ -534,11 +534,42 @@ do
 			end
 			g.Parent = f
 			f.Parent = sg
-			sg.Parent = p
+			-- engine pass 5 (Part 1/2 night shots: the top half of the frame was flat black): stars, shown only for a look
+			-- with skyStars = true. 140 tiny frames on a 1024 canvas, fixed seed, the upper 70% of the card only
+			local stars = Instance.new("Folder")
+			stars.Name = "Stars"
+			ours[stars] = true
+			local rng = Random.new(38)
+			for _ = 1, 140 do
+				local st = Instance.new("Frame")
+				local sz = rng:NextNumber() < 0.15 and 3 or 2
+				st.Size = UDim2.fromOffset(sz, sz)
+				st.Position = UDim2.fromScale(rng:NextNumber(), rng:NextNumber() * 0.7)
+				st.BorderSizePixel = 0
+				local b = 0.75 + rng:NextNumber() * 0.25
+				st.BackgroundColor3 = Color3.new(b, b, math.min(1, b + 0.08))
+				st.BackgroundTransparency = rng:NextNumber() * 0.35
+				ours[st] = true
+				st.Parent = stars
+			end
+			stars.Parent = f
 			card, gui, grad = p, sg, g
 			table.insert(LIGHT.made, p)
 		end
 		local c = card :: Part
+		local wantStars = L.skyStars == true
+		local starsF = (gui :: SurfaceGui):FindFirstChild("Frame") and (gui :: any).Frame:FindFirstChild("Stars")
+		if starsF then
+			for _, st in ipairs(starsF:GetChildren()) do
+				if (st :: any).Visible ~= wantStars then
+					(st :: any).Visible = wantStars
+				end
+			end
+		end
+		local canvas = wantStars and Vector2.new(1024, 1024) or Vector2.new(64, 512)
+		if (gui :: SurfaceGui).CanvasSize ~= canvas then
+			(gui :: SurfaceGui).CanvasSize = canvas
+		end
 		if gradFor ~= G then
 			gradFor = G
 			local kp = {}
