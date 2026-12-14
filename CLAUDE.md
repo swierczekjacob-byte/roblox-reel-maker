@@ -9,8 +9,8 @@ Full make-a-reel recipe: the `make-reel` skill. Engine API: kit/README.md, maker
 - No voice cloning except the owner's own recording.
 - `kit/` and `maker/` stay game-neutral: anything game-specific lives in `games/<game>/` (`world.lua`, `KitCast.server.lua`,
   `parts/`). A fix a game needs in the engine goes in the engine for every game.
-- Branches: the active reel line is NOT main (check open PRs / the reel thread before branching). Base new work on the
-  branch the reel thread names.
+- Branches: main is the base (caught up Dec 14). Reel work in progress may sit on a feature branch (e.g. engine-v3):
+  check open PRs / the reel thread before branching, and base new work on the branch it names.
 - Filming runs only on Jacob's HomePC Studio lanes (real GPU), never the Dell. Cloud boxes do script, voice, sound,
   sheets and stitching on CPU.
 
