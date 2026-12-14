@@ -94,6 +94,14 @@ return function(K: any)
 		-- painting of the lake at sunset (a skipping stone's rings on it) hung on the first wall straight behind the
 		-- bench, covering that panel, and a fish plaque beside it
 		cabinart = { kind = "wallart", set = "cabin", x = -0.6, z = 0, height = 5.2, width = 5.4, tall = 3.8, fish = true },
+		-- round 5: the "sand" set (K.sets below) gets its own sign and a little beach life (its own copies: the old
+		-- "beach" set and its dressing stay where they are for the shots still filmed there)
+		sandsign = { kind = "sign", set = "sand", x = -1.5, z = -2.4, yaw = -10, text = "NO SKIPPING\nBY ORDER OF THE MAYOR" },
+		sandreeds = { kind = "reeds", set = "sand", x = -3.2, z = -5.6 },
+		sandumbrella = { kind = "umbrella", set = "sand", x = 3.4, z = -8.6 },
+		sandtowel = { kind = "towel", set = "sand", x = 2.2, z = -6.2, yaw = 20 },
+		sandducks = { kind = "ducks", set = "sand", x = -14, z = -6, n = 3, heading = 30 },
+		sandshells = { kind = "shells", set = "sand", x = 1.2, z = -15.2, radius = 2.2 },
 	})
 	-- interiors from free store models (the lane inserts them into ReplicatedStorage.ReelSets). The kit finds an open
 	-- floor spot with furniture behind on its own (spot = "auto"); floor = studs from the model's bottom to its floor.
@@ -105,6 +113,18 @@ return function(K: any)
 		-- dark walls, moonlight through a barred window, the bulb over the trophies + Gus's lantern as the keys; one dim fill
 		basement = { interior = "@cellar", x = 0, z = 0, fallback = "underdock", lamps = { { -1.5, 6.5, 3.5, 0.35, 14 } } },
 		cabin = { interior = "Cabin", spot = "auto", floor = 1.8, fallback = "plaza", lamps = { { 0, 6, 0, 2.2, 18 }, { 0, 4.5, -4, 1.2, 12 }, { 0, 4, 3.5, 1.4, 14 } } },
+		-- round 5 (F24 s42/s55/s56 "on planks, not sand"; F23/F24 s01 "mayor in the lake between two docks"): since the
+		-- game's 16-spot update (skip-a-rock #926, synced to the lane before F23) the Pond's docks stand 19-22 apart round
+		-- the point, so world.lua's findBeach (first dry hit 22 studs to the side of dock 1) lands on dock 2's deck and the
+		-- whole "beach" set is a pier. F22 (before #926) found real sand. This set is on known sand instead, worked out
+		-- from the game's LakeLayout (lune, Pond lane-1 frame): the water left of dock 1 ends in a straight bank 62.25
+		-- studs to its side from 12 studs behind the dock origin to 40+ studs out (no trail, trees or landmarks within
+		-- 35 studs). Origin 3.5 inland of that bank (on the waterline slope's dry part, the sand ~W+2.5; the waterline
+		-- itself ~4 studs further out), along the dock 7-9 studs out from its origin. Facing back toward the shore
+		-- (-OUT): set +z = along the bank toward the docks' shore, -z = along the bank out toward the open lake,
+		-- +x = inland (uphill, a berm ~8 in), -x = the water (~7.5 off). Lenses along the bank (+-z) stand on the same
+		-- sand height as the actors; a lens inland (+x) looking at the water sees the cove and dock 1 ~60 studs off.
+		sand = { from = "dockout", x = -65.75, z = -4, yaw = 180 },
 	})
 
 	-- the stone skipping out across the lake from the dock end (rings where it touched); params: t (time offset), speed,
@@ -699,19 +719,19 @@ return function(K: any)
 	-- the message bottle, ~1.7 long (x1.3 the held one), its axis along X: green glass, neck, cork, a cream paper roll
 	-- tied with red string inside (the glass only 0.35 see-through so the green reads on bright sand)
 	local function buildBottle(m: any, env: any): any
+		-- round 5 (F24 s56: "the glass renders as stacked layers"): see-through glass parts overlapping each other and the
+		-- paper inside drew as stacked translucent bands. Now opaque: one straight green body, a neck of the same green on
+		-- the same axis (they read as one solid), a cork. No inner paper (the note is shown in s58)
 		local list = {}
 		local function P(props: any, at: any)
 			props.Parent = m
 			table.insert(list, { env.part(props), at })
 		end
 		local cyl = Enum.PartType.Cylinder
-		local GREEN = Color3.fromRGB(46, 150, 72)
-		P({ Shape = cyl, Size = Vector3.new(1.25, 0.8, 0.8), Color = GREEN, Material = Enum.Material.Glass, Transparency = 0.35 }, CFrame.new(0, 0, 0))
-		P({ Shape = cyl, Size = Vector3.new(0.3, 0.6, 0.6), Color = GREEN, Material = Enum.Material.Glass, Transparency = 0.35 }, CFrame.new(0.72, -0.05, 0))
-		P({ Shape = cyl, Size = Vector3.new(0.3, 0.36, 0.36), Color = GREEN, Material = Enum.Material.Glass, Transparency = 0.3 }, CFrame.new(1.0, -0.1, 0))
-		P({ Shape = cyl, Size = Vector3.new(0.22, 0.3, 0.3), Color = Color3.fromRGB(150, 108, 66), Material = Enum.Material.Wood }, CFrame.new(1.24, -0.1, 0))
-		P({ Shape = cyl, Size = Vector3.new(0.95, 0.4, 0.4), Color = Color3.fromRGB(246, 232, 196), Material = Enum.Material.SmoothPlastic, CastShadow = false }, CFrame.new(0.05, -0.12, 0))
-		P({ Shape = cyl, Size = Vector3.new(0.08, 0.43, 0.43), Color = Color3.fromRGB(200, 40, 40), Material = Enum.Material.SmoothPlastic, CastShadow = false }, CFrame.new(0.05, -0.12, 0))
+		local GREEN = Color3.fromRGB(38, 140, 70)
+		P({ Shape = cyl, Size = Vector3.new(1.3, 0.8, 0.8), Color = GREEN, Material = Enum.Material.SmoothPlastic, Reflectance = 0.18 }, CFrame.new(0, 0, 0))
+		P({ Shape = cyl, Size = Vector3.new(0.55, 0.4, 0.4), Color = GREEN, Material = Enum.Material.SmoothPlastic, Reflectance = 0.18 }, CFrame.new(0.85, 0, 0))
+		P({ Shape = cyl, Size = Vector3.new(0.22, 0.3, 0.3), Color = Color3.fromRGB(150, 108, 66), Material = Enum.Material.Wood }, CFrame.new(1.2, 0, 0))
 		return { parts = list }
 	end
 	K.fx("mid", function(_s: any, lt: number, p: any, env: any)
@@ -1378,20 +1398,22 @@ return function(K: any)
 	-- the kid) in the middle, the board over his screen-left shoulder at head height (u 0.04-0.43), the kid trudging
 	-- off along the sand in the clear right third (u 0.81-0.97, nothing in front of him), inland of the reeds and chair
 	shot("s42", 177, 179, "So nobody did: the mayor smug under his NO SKIPPING sign, arms crossed, a kid sitting bored on the sand behind", function(s)
-		s.set("beach")
-		-- round 4 (F23: the round-3 spot (-7, 3.5) was "in water" and the mayor was moved out of frame; best-of = the F22
-		-- take: his face half cut at the left edge, the kid hidden behind his arm). Back on F22's dry spot, the lens 2.3
-		-- higher and a stud further round, so his whole head sits at u ~0.12-0.40 (face v ~0.35) and the board fills the
-		-- right (u 0.43-0.93, v 0.31-0.47). The kid no longer walks (every walk path crossed the board at head height):
-		-- he sits bored on the sand between them, his head just under the board (u ~0.69, v ~0.45-0.56). Projected
-		local m = s.add("Mayor", { pos = { -8.6, 0.8 }, yaw = 20, pose = "cross", face = "smug" })
-		m.look(0, -10, 8) -- chin up
+		-- round 5 (F24: "no mayor, the kid static head-down in the water": the beach set had become dock 2's deck, so FEET
+		-- moved the mayor 6.5 out of frame and the kid stood at the water's edge). On the "sand" set (known dry sand, see
+		-- K.sets): the lens along the bank at chest height, ~11 off the mayor. 9:16 projection: the board u 0.07-0.62,
+		-- v 0.32-0.48 (whole, face-on); the mayor whole at the right (head u 0.73, v 0.30-0.37, feet v 0.75, crossed
+		-- arms u 0.57-0.90, clear of the board's end); the kid sitting on the sand behind under the board (head u 0.48,
+		-- v ~0.55, just under the board's bottom edge); water and the lake out to the left, the umbrella far behind
+		s.set("sand")
+		local m = s.add("Mayor", { pos = { 1.3, -0.6 }, yaw = 15, pose = "cross", face = "smug" })
+		m.look(0, -8, 8) -- chin up
 		m.nod(0.3)
-		local k = s.add("Kid1", { pos = { -10.0, -1.0 }, yaw = 30, pose = "slump", face = "bored" })
+		local k = s.add("Kid1", { pos = { -0.6, -4.6 }, yaw = -10, pose = "slump", face = "bored" })
 		k.anim(-1, "sit", { drop = 2.0 })
+		k.look(0, 0, 10) -- head up out of the slump, the face to us
 		k.face(0.35, "sad")
 		k.shakeHead(0.4)
-		s.glide({ -14.0, 3.8, 7.5 }, { -13.6, 3.75, 7.0 }, { -8.75, 3.0, -1.0 }, { -8.8, 3.0, -0.9 }, { fixed = true, fov = 58 })
+		s.glide({ 0.2, 2.7, 10.5 }, { 0.15, 2.7, 10.0 }, { -0.3, 3.0, -2.0 }, { -0.3, 3.0, -2.0 }, { fixed = true, fov = 56 })
 		s.sfx(0.1, "thud")
 	end)
 	-- round 2: F21's lens stood behind a white shelf unit (the narrator faced the furniture, yaw 180). Facing the open
@@ -1513,72 +1535,73 @@ return function(K: any)
 		s.sfx(0.3, "tick", nil, -3)
 	end)
 	shot("s53", 222, 225, "Gus stares out at the water with his lantern and whispers, the narrator a step behind watching him", function(s)
-		s.set("dockout", "night")
-		-- round 4 (best-of review: "pair small in the lower half, 40% black sky, lantern tiny"): a lens out over the water
-		-- ~5.5 off his face and high (6.3 over the planks), tilted down so the lit dock is the backdrop (horizon v ~0.06):
-		-- Gus big at u ~0.39 (face v ~0.37), the narrator over his screen-right shoulder a step behind (face u ~0.75,
-		-- v ~0.30, head clear above Gus's shoulder line). A hidden warm fill 1.6 in front of Gus's face lights it as the
-		-- lantern would. Projected
-		local g = s.add("Gus", { pos = { -0.6, 0.8 }, yaw = 15, pose = "lantern", face = "sad", hold = "lantern" })
+		-- round 5 (F24: "reads as DAYLIGHT, skin blown white"): the round-4 lens hung 6 over the planks looking down at
+		-- the lit deck and the shore's grass (night exposure is +1.15, so a lit ground backdrop reads as day) and a
+		-- hidden fill 1.6 off his face blew it white. Now s52's look: the "dock" set (the lake behind them), the lens at
+		-- chest height looking a touch up, so the black sky and dark lake fill the back; no extra fill (his lantern and
+		-- the kit's soft night key light the faces). Gus at the dock end turned to the side, gazing out over the water
+		-- past the lens (25 deg off it), the narrator a step behind him at screen-left watching him (21 deg off).
+		-- 9:16 projection: Gus head u 0.63 v 0.33 (waist-up), the narrator's head u 0.24 v 0.40 clear of him, the
+		-- lantern low left (u ~0.28, v 0.65), the horizon v ~0.52
+		s.set("dock", "night")
+		local g = s.add("Gus", { pos = { 0.4, 0.4 }, yaw = -55, pose = "lantern", face = "sad", hold = "lantern" })
 		g.talk(0.2, s.dur - 0.2)
-		g.look(0, 8, 4)
-		local n = s.add("Narr", { pos = { -2.1, -1.7 }, yaw = "Gus", face = "worried" })
-		n.look(0.5, 0, -5)
-		s.fx("mid", { kind = "lamp", x = -1.0, y = 3.7, z = 2.4, b = 0.85, range = 9 })
-		s.glide({ -1.8, 6.3, 6.6 }, { -1.7, 6.1, 6.0 }, { -0.9, 3.05, 0 }, { -0.9, 3.1, 0 }, { fixed = true, fov = 56 })
+		g.look(0, 0, 6)
+		local n = s.add("Narr", { pos = { -2.2, -0.9 }, yaw = "Gus", face = "worried" })
+		n.look(0.5, 0, -4)
+		s.glide({ 2.9, 3.6, 4.8 }, { 2.75, 3.6, 4.5 }, { -0.5, 3.7, -0.3 }, { -0.5, 3.7, -0.3 }, { fixed = true, fov = 52 })
 		s.sfx(s.dur - 0.27, "swell", { length = 1.6, hi = 2000, f0 = 70 }, -2) -- dark swell into the gap before "Wyn."
 	end)
 	shot("s54", 226, 226, "PUNCH: Gus: Wyn. (lantern-lit)", function(s)
+		-- round 5 (F24: "day-looking water, skin blown white"): no high lens over the lit water and no extra fill. A close
+		-- head-and-shoulders from his right at eye level, a touch low (s52 is from his left), the dark lake and black sky
+		-- behind him, his lantern and the soft night key on the face, a hard crash in on "Wyn."
 		s.set("dock", "night")
-		local g = s.add("Gus", { pose = "lantern", face = "cry", hold = "lantern" })
-		g.look(0, 0, 8) -- chin up into the light, eyes to the lens
-		-- round 4 (best-of review: "face mid-frame, top 40% empty sky, static"; F23's eyes-only CU was not picked): head
-		-- and shoulders from a high 3/4 lens (~5 off, 2 over his hat) looking down, so the night lake is the whole
-		-- backdrop (horizon above the frame); face v ~0.37 in the upper part, a hard crash in. The same warm fill as s53
-		s.fx("mid", { kind = "lamp", x = 0.4, y = 3.8, z = 1.6, b = 0.85, range = 8 })
-		s.glide({ 1.2, 6.6, 4.9 }, { 1.1, 6.5, 4.6 }, { 0.1, 3.6, 0 }, nil, { fixed = true, fov = 46 })
+		local g = s.add("Gus", { pos = { 0, 0 }, pose = "lantern", face = "cry", hold = "lantern" })
+		g.look(0, -10, 8) -- chin up, eyes toward the lens
+		s.glide({ -1.9, 4.2, 3.3 }, { -1.7, 4.25, 2.95 }, { 0, 4.4, 0 }, nil, { fixed = true, fov = 44 })
 		s.crash(0.05, 0.92)
 		s.sfx(0, "impact", { f0 = 36, hi = 1500 }, -1)
 	end)
 	shot("s55", 227, 229, "WIDE: morning on the beach, the narrator walking, a jogger passing", function(s)
-		s.set("beach", "morning")
-		-- round 4 (best-of review on F23's knee-high lens: "jogger limbs cross the lens, not a wide"): a real wide, the
-		-- lens ~14 off and 6 up. The narrator walks toward us in the left third (face u ~0.35 -> 0.29, v ~0.35); the
-		-- jogger runs along the waterline ~4 studs BEHIND him, right to left across the whole frame (u ~0.95 -> 0.10),
-		-- passing behind him, never between him and the lens. Projected
-		local n = s.add("Narr", { pos = { 1.5, 0.4 }, face = "neutral" })
-		n.walk(0, s.dur * 0.8, { 1.5, 2.6 })
-		n.look(0.2, -25, 0) -- glances at the jogger
-		local j = s.add("C3", { pos = { -3.0, -0.6 }, face = "happy" })
-		j.run(0, s.dur, { 3.4, -0.8 })
-		s.glide({ -0.3, 6.0, 15.0 }, { -0.3, 5.9, 14.4 }, { 0.4, 2.2, 0 }, { 0.4, 2.2, 0.3 }, { fixed = true, fov = 50 })
+		-- round 5 (F24: "small figures, jogger hidden", and on dock 2's planks): on the "sand" set, the lens inland ~8.5
+		-- off and 4 up looking across the sand at the water (the cove and dock 1 behind, ~60 off). The narrator walks up
+		-- the beach toward us in the left third (head u ~0.25, v 0.27, whole: feet v ~0.86, mid-size); the jogger runs
+		-- along the wet sand 3 studs BEHIND him, left to right (u ~0.47 -> 0.95), never between him and the lens. Projected
+		local n = s.add("Narr", { pos = { -0.4, 7.2 }, face = "happy" })
+		n.walk(0, s.dur, { 0.6, 7.2 })
+		n.look(0.25, 25, 0) -- glances off after the jogger
+		local j = s.add("C3", { pos = { -2.6, 6.6 }, face = "happy" })
+		j.run(0, s.dur, { -2.6, 3.6 })
+		s.glide({ 8.5, 4.0, 6.0 }, { 8.2, 3.95, 5.9 }, { -1.0, 2.6, 6.2 }, { -1.0, 2.6, 6.0 }, { fixed = true, fov = 50 })
 	end)
 	shot("s56", 230, 236, "INS low: the bottle on the sand in the foreground, the narrator crouching to reach for it behind", function(s)
-		s.set("beach", "morning")
-		-- round 4 (best-of review: "bottle nearly invisible, cyan shoes dominate, no crouch"): the kit bottle is swapped
-		-- for a bigger green one with a paper roll and red string inside (fx mid "bottle", 1.7 long), lying ~2.5 off a
-		-- lens 0.9 over the sand, its axis 55 deg off across so it fits the narrow frame (u ~0.33-0.75, v ~0.69-0.88).
-		-- He crouches and reaches for it, his face high above it (v ~0.16-0.20). Projected
-		local n = s.add("Narr", { pos = { -0.8, 0.6 }, face = "gasp" }) -- 1.2 inland, 0.8 to -x (sets: water at his feet in F21)
-		n.look(0, 0, -25)
-		n.pose(0.3, "crouch")
-		n.clip(0.35, "pickup", { speed = 0.9 })
-		n.face(0.6, "lookup")
-		s.fx("mid", { kind = "bottle", x = -0.45, z = 2.5, yaw = 55 })
-		s.glide({ 0.35, 0.95, 5.8 }, { 0.1, 0.85, 5.2 }, { -0.5, 2.0, 0.8 }, { -0.5, 1.95, 0.9 }, { fixed = true, fov = 64 })
+		-- round 5 (F24: "legs fill the lens; the glass reads as stacked layers, on planks not sand"): the "sand" set
+		-- (real sand, see K.sets), the bottle one solid opaque green body + neck + cork (no see-through layers). No
+		-- crouch pose (R6 has no knees: crouch swings both legs out at the lens); he stands over it and bends down to reach
+		-- (the pickup clip's waist bend, slowed so he is bent most of the shot), ~5.5 off a lens 1.15 over the sand
+		-- looking along the bank (lens and actors on the same sand height). 9:16 projection: the bottle across the low
+		-- foreground (u 0.1-0.65, v ~0.8) at his feet, his whole body behind it (bent head v ~0.17, feet v ~0.82)
+		local n = s.add("Narr", { pos = { 0.9, -16.4 }, yaw = 25, face = "gasp" })
+		n.clip(0.05, "pickup", { speed = 0.7 })
+		n.look(0.1, 0, 12) -- eyes on the bottle, the face still up to the low lens
+		n.face(0.7, "suspicious")
+		s.fx("mid", { kind = "bottle", x = 0.1, z = -14.5, yaw = 30 })
+		s.glide({ 0.3, 1.15, -10.4 }, { 0.3, 1.1, -10.8 }, { 0.4, 2.1, -15.7 }, { 0.4, 2.05, -15.7 }, { fixed = true, fov = 62 })
 		s.sfx(0.1, "sparkle")
 	end)
 	shot("s57", 237, 240, "back in his room, the narrator holds the bottle up against the window, side-on", function(s)
 		s.set("bedroom", "morning")
-		-- round 4 (best-of review: "the bottle arm covers his face"): the examine clip raised BOTH arms in front of his
-		-- face. Now one arm: the bottle held high up beside his head to the light (wave pose, arm out to the side, the
-		-- other arm down), his head tipped up to look at it, so face and bottle sit side by side in front of the window
+		-- round 5 (F24: "the bottle and arm cover his face in 3 of 6 frames"): the bottle is held up in the RIGHT hand
+		-- (wave pose: arm up beside his head) and the round-4 lens stood on his right (side -1), so the arm and bottle
+		-- were on the line to the face. Now the lens is on his LEFT (side +1): the raised arm and bottle stand beyond his
+		-- head on the far side, his face turned only a little toward it (chin up, 45 deg off the lens at most)
 		local n = s.add("Narr", { pose = "hold", face = "confused", hold = "bottle" })
 		n.pose(0.12, "wave")
-		n.look(0.15, -20, 22) -- up at the bottle (to his right, toward the lens)
+		n.look(0.15, -5, 20) -- up at the bottle (high on his right), face still to us
 		n.face(0.45, "suspicious")
-		n.look(0.6, -12, 14)
-		s.push(n, "MED", 5.4, { side = -1, yaw = 40, h = 0.3 }) -- 40 deg to his right: the raised arm stands up beside his head, the face clear
+		n.look(0.6, 5, 12)
+		s.push(n, "MED", 5.4, { side = 1, yaw = 35, h = 0.3 })
 	end)
 	-- PROP TO LENS, round 3 (F22: the note beside him at his hand, level with his face). Held out in front of his chest
 	-- (the give pose's right hand, ~(1.5, 2.86, 1.42), at its edge), ~3.4 studs off a higher lens: the whole note big
