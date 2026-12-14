@@ -3525,8 +3525,21 @@ local function propModel(kind: string): Model
 		mesh.MeshType = Enum.MeshType.Sphere
 		mesh.Scale = Vector3.new(0.9, 0.36, 0.72)
 		mesh.Parent = main
-		local face = part({ Size = Vector3.new(0.7, 0.42, 0.02), CFrame = CFrame.new(0, 0, -0.33), Transparency = 1, CanQuery = false, Parent = m })
-		signGui(face, "W.M.", Color3.fromRGB(255, 214, 150))
+		-- P2F1: the letters on a SurfaceGui faced away from the lens: a billboard on the stone always reads
+		local bb = Instance.new("BillboardGui")
+		bb.Size = UDim2.fromScale(0.8, 0.4)
+		bb.StudsOffsetWorldSpace = Vector3.new(0, 0.12, 0)
+		bb.LightInfluence = 0.3
+		bb.Parent = main
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Size = UDim2.fromScale(1, 1)
+		l.Text = "W.M."
+		l.TextScaled = true
+		l.Font = Enum.Font.Kalam
+		l.TextColor3 = Color3.fromRGB(255, 214, 150)
+		l.TextStrokeTransparency = 0.4
+		l.Parent = bb
 		local l = Instance.new("PointLight")
 		l.Color = Color3.fromRGB(255, 205, 150)
 		l.Brightness = 0.5
