@@ -1513,12 +1513,122 @@ local function cleanClone(src: Instance): Instance
 	end
 	return m
 end
+-- code-built rooms: a set with interior = "@<name>" is built here instead of cloned from ReelSets (F19: the basement
+-- was the furnished Cabin and read as a warm wooden lounge with a bright window, no cellar, no chains). Origin =
+-- the floor top at the actors' spot; x right, y up, z toward the camera (as every set). Returns the room Model.
+local ROOMS: { [string]: (CFrame) -> Model } = {}
+ROOMS.cellar = function(at: CFrame): Model
+	local m = Instance.new("Model")
+	m.Name = "ReelRoom_cellar"
+	local function mk(size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material, shape: Enum.PartType?): Part
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, true
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		if shape then
+			p.Shape = shape
+		end
+		p.Size, p.CFrame, p.Color, p.Material = size, cf, color, mat
+		p.Parent = m
+		return p
+	end
+	local function L(x: number, y: number, z: number): CFrame
+		return at * CFrame.new(x, y, -z)
+	end
+	local UPRIGHT = CFrame.Angles(0, 0, math.rad(90)) -- a cylinder's axis is X: stand it up
+	local BRICK, STONE, BEAM = Color3.fromRGB(118, 90, 72), Color3.fromRGB(70, 64, 60), Color3.fromRGB(72, 52, 38)
+	local IRON = Color3.fromRGB(58, 58, 64)
+	-- shell: stone floor, brick walls on all four sides, plank ceiling on heavy beams (high enough for every lens)
+	mk(Vector3.new(21, 1, 28), L(0, -0.5, 4.5), STONE, Enum.Material.Slate)
+	mk(Vector3.new(21, 14, 1), L(0, 7, -5), BRICK, Enum.Material.Brick)
+	mk(Vector3.new(21, 14, 1), L(0, 7, 18.5), BRICK, Enum.Material.Brick)
+	for _, sx in ipairs({ -10, 10 }) do
+		mk(Vector3.new(1, 14, 28), L(sx, 7, 4.5), BRICK, Enum.Material.Brick)
+	end
+	mk(Vector3.new(21, 1, 28), L(0, 13.5, 4.5), Color3.fromRGB(60, 45, 34), Enum.Material.WoodPlanks)
+	for _, bz in ipairs({ -3.2, 1, 5, 9, 13 }) do
+		mk(Vector3.new(19, 0.8, 0.9), L(0, 12.6, bz), BEAM, Enum.Material.Wood)
+	end
+	mk(Vector3.new(19, 0.7, 0.25), L(0, 0.35, -4.4), Color3.fromRGB(50, 44, 40), Enum.Material.Concrete) -- damp skirting
+	-- two wooden props holding the beams, just inside the frame edges of the trophy shots
+	for _, px in ipairs({ -3.7, 3.7 }) do
+		mk(Vector3.new(0.8, 12.2, 0.8), L(px, 6.1, -3.4), BEAM, Enum.Material.Wood)
+		mk(Vector3.new(2.4, 0.5, 0.6), L(px, 11.95, -3.4), BEAM, Enum.Material.Wood)
+	end
+	-- old pipes along the back wall
+	mk(Vector3.new(19, 0.45, 0.45), L(0, 11.3, -4.1), Color3.fromRGB(150, 92, 58), Enum.Material.Metal, Enum.PartType.Cylinder)
+	mk(Vector3.new(19, 0.3, 0.3), L(0, 10.7, -4.05), Color3.fromRGB(110, 110, 116), Enum.Material.Metal, Enum.PartType.Cylinder)
+	-- a small barred window high on the back wall, moonlight slanting in (blue rim light; reads "below ground, night")
+	mk(Vector3.new(3.1, 1.7, 0.3), L(-1.6, 9.6, -4.4), BEAM, Enum.Material.Wood)
+	mk(Vector3.new(2.6, 1.2, 0.12), L(-1.6, 9.6, -4.22), Color3.fromRGB(120, 150, 210), Enum.Material.SmoothPlastic)
+	for _, bx in ipairs({ -2.3, -1.6, -0.9 }) do
+		mk(Vector3.new(0.12, 1.3, 0.12), L(bx, 9.6, -4.1), IRON, Enum.Material.Metal)
+	end
+	do
+		local src = mk(Vector3.new(0.2, 0.2, 0.2), CFrame.lookAt(L(-1.6, 9.4, -3.8).Position, L(0.5, 0, 1).Position), IRON, Enum.Material.Metal)
+		src.Transparency, src.CanQuery = 1, false
+		local sl = Instance.new("SpotLight")
+		sl.Face = Enum.NormalId.Front
+		sl.Color = Color3.fromRGB(150, 170, 255)
+		sl.Brightness = 2.2
+		sl.Range = 20
+		sl.Angle = 55
+		sl.Shadows = true
+		sl.Parent = src
+	end
+	-- an old coal furnace in the left corner, a little orange glow in its door
+	mk(Vector3.new(4.4, 2.8, 2.8), L(-7.4, 2.2, -3.0) * UPRIGHT, Color3.fromRGB(48, 48, 52), Enum.Material.Metal, Enum.PartType.Cylinder)
+	mk(Vector3.new(1.1, 1.0, 0.2), L(-7.4, 1.6, -1.55), Color3.fromRGB(30, 30, 32), Enum.Material.Metal)
+	do
+		local glow = mk(Vector3.new(0.7, 0.32, 0.1), L(-7.4, 1.75, -1.42), Color3.fromRGB(255, 120, 40), Enum.Material.Neon)
+		local pl = Instance.new("PointLight")
+		pl.Color = Color3.fromRGB(255, 140, 60)
+		pl.Brightness = 1.2
+		pl.Range = 9
+		pl.Parent = glow
+	end
+	mk(Vector3.new(8.8, 0.6, 0.6), L(-7.4, 8.8, -3.0) * UPRIGHT, IRON, Enum.Material.Metal, Enum.PartType.Cylinder)
+	-- a barrel and a stack of crates against the back wall
+	mk(Vector3.new(2.2, 1.8, 1.8), L(-5.0, 1.1, -3.6) * UPRIGHT, Color3.fromRGB(112, 78, 50), Enum.Material.Wood, Enum.PartType.Cylinder)
+	for _, by in ipairs({ 0.45, 1.75 }) do
+		mk(Vector3.new(0.15, 1.86, 1.86), L(-5.0, by, -3.6) * UPRIGHT, IRON, Enum.Material.Metal, Enum.PartType.Cylinder)
+	end
+	mk(Vector3.new(2, 2, 2), L(5.4, 1, -3.5), Color3.fromRGB(138, 104, 68), Enum.Material.WoodPlanks)
+	mk(Vector3.new(1.5, 1.5, 1.5), L(5.5, 2.75, -3.6) * CFrame.Angles(0, math.rad(18), 0), Color3.fromRGB(150, 114, 74), Enum.Material.WoodPlanks)
+	-- wooden stairs up the right wall to a closed door, warm light under it (the house above)
+	for i = 1, 8 do
+		mk(Vector3.new(2.5, 0.9 * i, 0.85), L(7.75, 0.45 * i, 4 - (i - 0.5) * 0.85), Color3.fromRGB(104, 76, 52), Enum.Material.WoodPlanks)
+	end
+	mk(Vector3.new(2.5, 0.3, 1.4), L(7.75, 7.05, -3.6), Color3.fromRGB(104, 76, 52), Enum.Material.WoodPlanks)
+	mk(Vector3.new(2.3, 4.3, 0.2), L(7.75, 9.4, -4.4), Color3.fromRGB(86, 60, 42), Enum.Material.Wood)
+	do
+		local strip = mk(Vector3.new(2.1, 0.1, 0.1), L(7.75, 7.27, -4.25), Color3.fromRGB(255, 226, 160), Enum.Material.SmoothPlastic)
+		local pl = Instance.new("PointLight")
+		pl.Color = Color3.fromRGB(255, 210, 150)
+		pl.Brightness = 0.8
+		pl.Range = 6
+		pl.Parent = strip
+	end
+	return m
+end
 local INTERIOR_AT: { [string]: CFrame } = {}
 local INTERIOR_MODEL: { [string]: any } = {}
 local nInterior = 0
 local function interiorFrame(name: string): CFrame?
 	if INTERIOR_AT[name] then
 		return INTERIOR_AT[name]
+	end
+	local build = string.sub(name, 1, 1) == "@" and ROOMS[string.sub(name, 2)]
+	if build then -- a code-built room, no store model needed
+		nInterior += 1
+		local at = CFrame.new(DOCK + Vector3.new(nInterior * 700, 600, 0))
+		local m = build(at)
+		m.Parent = interiors
+		INTERIOR_AT[name] = at
+		INTERIOR_MODEL[name] = m
+		local bcf, bsize = m:GetBoundingBox()
+		table.insert(INTERIOR_BOXES, { cf = bcf, size = bsize })
+		log("interior", name, at.Position)
+		return at
 	end
 	local src = reelSets and reelSets:FindFirstChild(name)
 	if not src then
@@ -1882,6 +1992,381 @@ local function _prop(kind: string): Model -- a shared prop by kind (kept for par
 	return m
 end
 local FAR = CFrame.new(0, 5000, 0)
+-- code-built dressing kinds (Dec 14 set pass: "plaza half bare stone, basement a plain wall, beach and dock bare").
+-- Each takes the placed frame `at` (origin on the ground; local -Z = toward the camera, as the old kinds) and the
+-- entry `d`, builds plain parts into the set folder and returns the part a camera may aim at.
+local DRESSFN: { [string]: (CFrame, any) -> BasePart } = {}
+do
+	local function F(at: CFrame, x: number, y: number, z: number): CFrame -- z toward the camera (the part file's way)
+		return at * CFrame.new(x, y, -z)
+	end
+	local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
+	local IRON = Color3.fromRGB(70, 70, 78)
+	local GOLD = Color3.fromRGB(240, 188, 52)
+	local WOOD = Color3.fromRGB(120, 86, 56)
+	local function chain(a: Vector3, b: Vector3, sag: number, k: number?)
+		-- links along a sagging curve from a to b (world points), alternate links turned 90 degrees
+		local s = k or 1
+		local n = math.max(2, math.floor((b - a).Magnitude / (0.36 * s)))
+		for i = 0, n - 1 do
+			local u = (i + 0.5) / n
+			local p = a:Lerp(b, u) - Vector3.new(0, sag * 4 * u * (1 - u), 0)
+			local dir = (b - a) - Vector3.new(0, sag * 4 * (1 - 2 * u), 0)
+			if math.abs(dir.Unit.Y) > 0.98 then
+				dir += Vector3.new(0.05, 0, 0.05)
+			end
+			part({ Size = Vector3.new(0.3 * s, 0.1 * s, 0.5 * s), CFrame = CFrame.lookAt(p, p + dir) * CFrame.Angles(0, 0, (i % 2) * math.pi / 2), Color = IRON, Material = Enum.Material.Metal, Reflectance = 0.1, CastShadow = false })
+		end
+	end
+	local function padlock(cf: CFrame, k: number)
+		part({ Size = Vector3.new(0.6, 0.5, 0.25) * k, CFrame = cf, Color = Color3.fromRGB(205, 160, 60), Material = Enum.Material.Metal, Reflectance = 0.15 })
+		for _, sx in ipairs({ -0.2, 0.2 }) do
+			part({ Size = Vector3.new(0.08, 0.35, 0.08) * k, CFrame = cf * CFrame.new(sx * k, 0.4 * k, 0), Color = IRON, Material = Enum.Material.Metal })
+		end
+		part({ Size = Vector3.new(0.48, 0.08, 0.08) * k, CFrame = cf * CFrame.new(0, 0.56 * k, 0), Color = IRON, Material = Enum.Material.Metal })
+	end
+	local function cup(cf: CFrame, k: number) -- cf = bottom centre of the base
+		part({ Size = Vector3.new(0.75, 0.25, 0.75) * k, CFrame = cf * CFrame.new(0, 0.125 * k, 0), Color = Color3.fromRGB(45, 34, 30), Material = Enum.Material.Wood })
+		part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.35, 0.22, 0.22) * k, CFrame = cf * CFrame.new(0, 0.42 * k, 0) * UPRIGHT, Color = GOLD, Material = Enum.Material.Metal, Reflectance = 0.2 })
+		local bowl = part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.75, 0.8, 0.8) * k, CFrame = cf * CFrame.new(0, 0.95 * k, 0) * UPRIGHT, Color = GOLD, Material = Enum.Material.Metal, Reflectance = 0.2 })
+		for _, sx in ipairs({ -1, 1 }) do
+			part({ Size = Vector3.new(0.12, 0.45, 0.16) * k, CFrame = cf * CFrame.new(sx * 0.5 * k, 1.0 * k, 0), Color = GOLD, Material = Enum.Material.Metal, Reflectance = 0.2 })
+		end
+		return bowl
+	end
+	local function flat(cf: CFrame, sx: number, sz: number, color: Color3, mat: Enum.Material?): BasePart -- a thin thing lying on the ground
+		return part({ Size = Vector3.new(sx, 0.05, sz), CFrame = cf * CFrame.new(0, 0.03, 0), Color = color, Material = mat or Enum.Material.SmoothPlastic, CastShadow = false })
+	end
+	local function light(p: BasePart, color: Color3, bright: number, range: number)
+		local l = Instance.new("PointLight")
+		l.Color, l.Brightness, l.Range, l.Shadows = color, bright, range, true
+		l.Parent = p
+	end
+	local function blob(size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material?): BasePart -- a stretched ball
+		local b = part({ Size = size, CFrame = cf, Color = color, Material = mat or Enum.Material.SmoothPlastic, CastShadow = false })
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = b
+		return b
+	end
+	-- the trophy table: three gold cups wrapped in a heavy chain with a padlock, more chain spilling to the floor;
+	-- bulb = a bare bulb hanging over it (the key light on the gold)
+	DRESSFN.trophies = function(at: CFrame, d: any): BasePart
+		local w = d.width or 3.0
+		local top = part({ Size = Vector3.new(w, 0.3, 1.8), CFrame = F(at, 0, 2.6, 0), Color = Color3.fromRGB(96, 68, 46), Material = Enum.Material.Wood })
+		for _, lx in ipairs({ -w / 2 + 0.2, w / 2 - 0.2 }) do
+			for _, lz in ipairs({ -0.7, 0.7 }) do
+				part({ Size = Vector3.new(0.3, 2.45, 0.3), CFrame = F(at, lx, 1.225, lz), Color = Color3.fromRGB(80, 56, 38), Material = Enum.Material.Wood })
+			end
+		end
+		local xs = { -w * 0.3, 0, w * 0.3 }
+		for i, x in ipairs(xs) do
+			cup(F(at, x, 2.75, -0.1), i == 2 and 1.35 or 1.0)
+		end
+		-- chain wrapped across the front of the cups, a second one higher, the padlock in the middle
+		chain(F(at, -w / 2, 2.9, 0.75).Position, F(at, w / 2, 2.9, 0.75).Position, 0.15, 1.1)
+		chain(F(at, -w / 2 + 0.2, 3.7, 0.5).Position, F(at, w / 2 - 0.2, 3.7, 0.5).Position, 0.35, 1.0)
+		padlock(F(at, 0, 3.05, 0.85), 1.3)
+		-- loose ends hanging off both table corners to the floor
+		chain(F(at, -w / 2, 2.85, 0.8).Position, F(at, -w / 2 - 0.35, 0.1, 1.0).Position, 0, 1.1)
+		chain(F(at, w / 2, 2.85, 0.8).Position, F(at, w / 2 + 0.3, 0.1, 0.9).Position, 0, 1.1)
+		for i = 0, 5 do -- a coil of spare chain on the floor
+			local a = i * 1.05
+			part({ Size = Vector3.new(0.33, 0.11, 0.55), CFrame = F(at, w / 2 + 0.6 + math.cos(a) * 0.35, 0.06, 1.1 + math.sin(a) * 0.35) * CFrame.Angles(0, a, 0), Color = IRON, Material = Enum.Material.Metal })
+		end
+		if d.bulb then
+			part({ Size = Vector3.new(0.06, 5, 0.06), CFrame = F(at, 0, 10.6, 0.2), Color = Color3.fromRGB(25, 25, 25), Material = Enum.Material.SmoothPlastic, CastShadow = false })
+			part({ Size = Vector3.new(0.8, 0.22, 0.8), CFrame = F(at, 0, 8.15, 0.2), Color = Color3.fromRGB(40, 40, 44), Material = Enum.Material.Metal })
+			local bulb = part({ Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(0.45, 0.45, 0.45), CFrame = F(at, 0, 7.85, 0.2), Color = Color3.fromRGB(255, 236, 190), Material = Enum.Material.SmoothPlastic, CastShadow = false })
+			light(bulb, Color3.fromRGB(255, 205, 140), 1.6, 11)
+		end
+		return top
+	end
+	-- trophies on the wall behind: two plank shelves of cups and a "CHAMP" plaque, chained shut in a big X
+	DRESSFN.trophyshelf = function(at: CFrame, d: any): BasePart
+		local w = d.width or 5.6
+		local main: BasePart? = nil
+		for row, y in ipairs({ 5.0, 6.7 }) do
+			local sh = part({ Size = Vector3.new(w, 0.22, 0.9), CFrame = F(at, 0, y, 0), Color = Color3.fromRGB(100, 72, 48), Material = Enum.Material.Wood })
+			main = main or sh
+			for _, bx in ipairs({ -w / 2 + 0.4, w / 2 - 0.4 }) do
+				part({ Size = Vector3.new(0.15, 0.6, 0.7), CFrame = F(at, bx, y - 0.4, 0.05), Color = IRON, Material = Enum.Material.Metal })
+			end
+			for i, x in ipairs({ -w * 0.36, -w * 0.12, w * 0.12, w * 0.36 }) do
+				if row == 2 and i == 2 then -- the plaque
+					local pq = part({ Size = Vector3.new(1.1, 0.8, 0.1), CFrame = F(at, x, y + 0.52, -0.2) * CFrame.Angles(math.rad(-8), 0, 0), Color = Color3.fromRGB(70, 45, 30), Material = Enum.Material.Wood })
+					signGui(pq, "SKIP\nCHAMP", Color3.fromRGB(240, 196, 80))
+				else
+					cup(F(at, x, y + 0.11, 0), (row + i) % 2 == 0 and 0.8 or 0.65)
+				end
+			end
+			-- a chain along the front of each shelf
+			chain(F(at, -w / 2, y + 0.6, 0.55).Position, F(at, w / 2, y + 0.6, 0.55).Position, 0.3, 0.9)
+		end
+		-- the big X of chain across both shelves from four wall rings, a padlock where they cross
+		local rings = { { -w / 2 - 0.2, 7.9 }, { w / 2 + 0.2, 7.9 }, { -w / 2 - 0.2, 4.4 }, { w / 2 + 0.2, 4.4 } }
+		for _, r in ipairs(rings) do -- an iron ring on a bracket bolted to the wall
+			part({ Size = Vector3.new(0.14, 0.14, 1.1), CFrame = F(at, r[1], r[2], 0.1), Color = IRON, Material = Enum.Material.Metal })
+			part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 0.5, 0.5), CFrame = F(at, r[1], r[2], 0.68) * CFrame.Angles(0, math.rad(90), 0), Color = IRON, Material = Enum.Material.Metal })
+		end
+		chain(F(at, rings[1][1], rings[1][2], 0.75).Position, F(at, rings[4][1], rings[4][2], 0.75).Position, 0.15, 1.1)
+		chain(F(at, rings[2][1], rings[2][2], 0.8).Position, F(at, rings[3][1], rings[3][2], 0.8).Position, 0.15, 1.1)
+		padlock(F(at, 0, 6.05, 0.95), 1.4)
+		return main :: BasePart
+	end
+	-- a street lamp: dark post, a glass lantern head, warm light (lights the plaza at night)
+	DRESSFN.lamp = function(at: CFrame, d: any): BasePart
+		local h = d.height or 7.5
+		local POST = Color3.fromRGB(38, 40, 44)
+		part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 1.1, 1.1), CFrame = F(at, 0, 0.2, 0) * UPRIGHT, Color = POST, Material = Enum.Material.Metal })
+		part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 0.32, 0.32), CFrame = F(at, 0, h / 2, 0) * UPRIGHT, Color = POST, Material = Enum.Material.Metal })
+		local glass = part({ Size = Vector3.new(0.75, 0.95, 0.75), CFrame = F(at, 0, h + 0.5, 0), Color = Color3.fromRGB(255, 214, 140), Material = Enum.Material.SmoothPlastic, CastShadow = false })
+		part({ Size = Vector3.new(1.05, 0.18, 1.05), CFrame = F(at, 0, h + 1.05, 0), Color = POST, Material = Enum.Material.Metal })
+		part({ Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(0.3, 0.3, 0.3), CFrame = F(at, 0, h + 1.25, 0), Color = POST, Material = Enum.Material.Metal })
+		light(glass, Color3.fromRGB(255, 196, 120), 1.1, 14)
+		return glass
+	end
+	-- bunting: two poles and a sagging line of bright triangle flags (above head height, behind the actors)
+	DRESSFN.bunting = function(at: CFrame, d: any): BasePart
+		local w, h, sag = d.width or 12, d.height or 7.5, d.sag or 1.0
+		local COLS = { Color3.fromRGB(235, 70, 60), Color3.fromRGB(255, 200, 50), Color3.fromRGB(70, 170, 235), Color3.fromRGB(110, 205, 90), Color3.fromRGB(245, 130, 190) }
+		for _, px in ipairs({ -w / 2, w / 2 }) do
+			part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h + 0.4, 0.3, 0.3), CFrame = F(at, px, (h + 0.4) / 2, 0) * UPRIGHT, Color = Color3.fromRGB(110, 80, 52), Material = Enum.Material.Wood })
+		end
+		local n = math.max(4, math.floor(w / 0.9))
+		local first: BasePart? = nil
+		for i = 0, n do
+			local u = i / n
+			local x, y = -w / 2 + u * w, h - sag * 4 * u * (1 - u)
+			if i < n then -- the string to the next flag
+				local u2 = (i + 1) / n
+				local p0, p1 = F(at, x, y, 0).Position, F(at, -w / 2 + u2 * w, h - sag * 4 * u2 * (1 - u2), 0).Position
+				part({ Size = Vector3.new(0.05, 0.05, (p1 - p0).Magnitude), CFrame = CFrame.lookAt((p0 + p1) / 2, p1), Color = Color3.fromRGB(240, 240, 235), Material = Enum.Material.SmoothPlastic, CastShadow = false })
+			end
+			if i > 0 and i < n then -- a triangle (two wedges) hanging under the string, point down
+				local c = COLS[(i % #COLS) + 1]
+				local base = F(at, x, y - 0.02, 0) * CFrame.Angles(0, math.rad(90), 0)
+				local fw, fh = 0.36, 0.85
+				local a = part({ Class = "WedgePart", Size = Vector3.new(0.05, fh, fw), CFrame = base * CFrame.new(0, -fh / 2, fw / 2) * CFrame.Angles(math.pi, 0, 0), Color = c, Material = Enum.Material.Fabric, CastShadow = false })
+				part({ Class = "WedgePart", Size = Vector3.new(0.05, fh, fw), CFrame = base * CFrame.new(0, -fh / 2, -fw / 2) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(math.pi, 0, 0), Color = c, Material = Enum.Material.Fabric, CastShadow = false })
+				first = first or a
+			end
+		end
+		return first :: BasePart
+	end
+	-- a stack of wooden crates (one turned), a sack leaning on them
+	DRESSFN.crates = function(at: CFrame, _d: any): BasePart
+		local c = Color3.fromRGB(150, 112, 70)
+		local main = part({ Size = Vector3.new(1.9, 1.9, 1.9), CFrame = F(at, 0, 0.95, 0), Color = c, Material = Enum.Material.WoodPlanks })
+		part({ Size = Vector3.new(1.7, 1.7, 1.7), CFrame = F(at, 1.95, 0.85, 0.2) * CFrame.Angles(0, math.rad(12), 0), Color = Color3.fromRGB(138, 100, 62), Material = Enum.Material.WoodPlanks })
+		part({ Size = Vector3.new(1.5, 1.5, 1.5), CFrame = F(at, 0.3, 2.65, 0) * CFrame.Angles(0, math.rad(-20), 0), Color = Color3.fromRGB(160, 122, 78), Material = Enum.Material.WoodPlanks })
+		blob(Vector3.new(1.2, 1.5, 1.1), F(at, -1.25, 0.7, 0.5), Color3.fromRGB(196, 170, 120), Enum.Material.Fabric)
+		return main
+	end
+	-- an apple cart: box on two wheels, a heap of red and green apples, the handles out to one side
+	DRESSFN.cart = function(at: CFrame, _d: any): BasePart
+		local box = part({ Size = Vector3.new(3.2, 1.1, 1.9), CFrame = F(at, 0, 1.55, 0), Color = Color3.fromRGB(150, 96, 56), Material = Enum.Material.WoodPlanks })
+		for _, wz in ipairs({ -1.05, 1.05 }) do
+			part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1.6, 1.6), CFrame = F(at, 0.2, 0.8, wz) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(90, 60, 38), Material = Enum.Material.Wood })
+		end
+		part({ Size = Vector3.new(0.3, 0.9, 0.3), CFrame = F(at, -1.3, 0.55, 0), Color = Color3.fromRGB(90, 60, 38), Material = Enum.Material.Wood })
+		for _, hz in ipairs({ -0.7, 0.7 }) do
+			part({ Size = Vector3.new(1.6, 0.16, 0.16), CFrame = F(at, 2.3, 1.3, hz) * CFrame.Angles(0, 0, math.rad(-12)), Color = Color3.fromRGB(110, 74, 46), Material = Enum.Material.Wood })
+		end
+		for i = 0, 17 do
+			local ax, az = -1.25 + (i % 6) * 0.5, -0.55 + math.floor(i / 6) * 0.55
+			local up = (i % 6 >= 1 and i % 6 <= 4 and math.floor(i / 6) == 1) and 0.3 or 0
+			part({ Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(0.48, 0.48, 0.48), CFrame = F(at, ax, 2.25 + up, az), Color = (i % 5 == 2) and Color3.fromRGB(140, 200, 70) or Color3.fromRGB(205, 40, 40), Material = Enum.Material.SmoothPlastic })
+		end
+		-- a striped awning on two poles
+		for _, px in ipairs({ -1.5, 1.5 }) do
+			part({ Size = Vector3.new(0.15, 2.3, 0.15), CFrame = F(at, px, 3.25, -0.85), Color = Color3.fromRGB(110, 74, 46), Material = Enum.Material.Wood })
+		end
+		for i = 0, 5 do
+			part({ Size = Vector3.new(0.6, 0.08, 2.3), CFrame = F(at, -1.5 + 0.3 + i * 0.6, 4.45, 0.15) * CFrame.Angles(math.rad(-14), 0, 0), Color = (i % 2 == 0) and Color3.fromRGB(225, 55, 55) or Color3.fromRGB(250, 245, 235), Material = Enum.Material.Fabric })
+		end
+		return box
+	end
+	-- a long wooden planter of bright flowers (low: fills a lower corner without covering anyone)
+	DRESSFN.flowers = function(at: CFrame, d: any): BasePart
+		local w = d.width or 3.2
+		local box = part({ Size = Vector3.new(w, 0.8, 1.1), CFrame = F(at, 0, 0.4, 0), Color = Color3.fromRGB(130, 90, 58), Material = Enum.Material.WoodPlanks })
+		part({ Size = Vector3.new(w - 0.2, 0.1, 0.9), CFrame = F(at, 0, 0.82, 0), Color = Color3.fromRGB(70, 50, 35), Material = Enum.Material.Ground })
+		local COLS = { Color3.fromRGB(240, 80, 120), Color3.fromRGB(255, 210, 60), Color3.fromRGB(250, 250, 250), Color3.fromRGB(170, 100, 230), Color3.fromRGB(255, 140, 50) }
+		local n = math.floor(w / 0.32)
+		for i = 0, n - 1 do
+			local x = -w / 2 + 0.2 + i * (w - 0.4) / math.max(n - 1, 1)
+			local z = (i % 2 == 0) and -0.2 or 0.22
+			local hgt = 1.05 + (i % 3) * 0.12
+			blob(Vector3.new(0.5, 0.42, 0.5), F(at, x, hgt - 0.2, z), Color3.fromRGB(70, 140, 60), Enum.Material.Grass)
+			part({ Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(0.3, 0.3, 0.3), CFrame = F(at, x, hgt, z), Color = COLS[(i % #COLS) + 1], Material = Enum.Material.SmoothPlastic, CastShadow = false })
+		end
+		return box
+	end
+	-- chalk hopscotch on the paving (flat: never blocks a lens), a chalk sun beside it
+	DRESSFN.hopscotch = function(at: CFrame, _d: any): BasePart
+		local CH = { Color3.fromRGB(255, 170, 200), Color3.fromRGB(160, 215, 255), Color3.fromRGB(255, 236, 140), Color3.fromRGB(180, 240, 170) }
+		local rows = { { 0 }, { -0.75, 0.75 }, { 0 }, { -0.75, 0.75 }, { 0 }, { 0 } }
+		local first: BasePart? = nil
+		local num = 0
+		for r, xs in ipairs(rows) do
+			for _, x in ipairs(xs) do
+				num += 1
+				local sq = flat(F(at, x, 0, (r - 1) * 1.45), 1.35, 1.35, CH[(num % #CH) + 1])
+				sq.Transparency = 0.15
+				local g = Instance.new("SurfaceGui")
+				g.Face = Enum.NormalId.Top
+				g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+				g.PixelsPerStud = 60
+				local l = Instance.new("TextLabel")
+				l.BackgroundTransparency = 1
+				l.Size = UDim2.fromScale(1, 1)
+				l.Text = tostring(num)
+				l.TextScaled = true
+				l.Font = Enum.Font.FredokaOne
+				l.TextColor3 = Color3.fromRGB(250, 250, 250)
+				l.TextTransparency = 0.1
+				l.Rotation = 180
+				l.Parent = g
+				g.Parent = sq
+				first = first or sq
+			end
+		end
+		local sun = part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.05, 1.3, 1.3), CFrame = F(at, -2.2, 0.03, -2.4) * UPRIGHT, Color = Color3.fromRGB(255, 220, 90), Material = Enum.Material.SmoothPlastic, CastShadow = false })
+		sun.Transparency = 0.15
+		for i = 0, 7 do
+			local a = i * math.pi / 4
+			local ray = flat(F(at, -2.2 + math.cos(a) * 1.05, 0, -2.4 + math.sin(a) * 1.05) * CFrame.Angles(0, a, 0), 0.6, 0.12, Color3.fromRGB(255, 220, 90))
+			ray.Transparency = 0.15
+		end
+		return first :: BasePart
+	end
+	-- a sandcastle with towers and a little flag, a bucket and spade beside it
+	DRESSFN.sandcastle = function(at: CFrame, _d: any): BasePart
+		local SAND, WET = Color3.fromRGB(214, 186, 132), Color3.fromRGB(190, 160, 110)
+		local keep = part({ Size = Vector3.new(1.8, 0.8, 1.8), CFrame = F(at, 0, 0.4, 0), Color = WET, Material = Enum.Material.Sand })
+		part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.9, 0.9, 0.9), CFrame = F(at, 0, 1.25, 0) * UPRIGHT, Color = SAND, Material = Enum.Material.Sand })
+		for _, c in ipairs({ { -0.9, -0.9 }, { 0.9, -0.9 }, { -0.9, 0.9 }, { 0.9, 0.9 } }) do
+			part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 0.7, 0.7), CFrame = F(at, c[1], 0.6, c[2]) * UPRIGHT, Color = SAND, Material = Enum.Material.Sand })
+			part({ Size = Vector3.new(0.25, 0.22, 0.25), CFrame = F(at, c[1], 1.3, c[2]), Color = SAND, Material = Enum.Material.Sand })
+		end
+		part({ Size = Vector3.new(0.05, 1.0, 0.05), CFrame = F(at, 0, 2.15, 0), Color = Color3.fromRGB(120, 90, 60), Material = Enum.Material.Wood })
+		part({ Size = Vector3.new(0.5, 0.32, 0.03), CFrame = F(at, 0.27, 2.45, 0), Color = Color3.fromRGB(235, 60, 60), Material = Enum.Material.Fabric })
+		-- bucket (on its side) and spade
+		part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 0.75, 0.75), CFrame = F(at, -1.9, 0.37, 0.6) * CFrame.Angles(0, math.rad(30), 0), Color = Color3.fromRGB(60, 150, 235), Material = Enum.Material.SmoothPlastic })
+		part({ Size = Vector3.new(0.12, 0.08, 1.2), CFrame = F(at, -1.5, 0.06, 1.5) * CFrame.Angles(0, math.rad(40), 0), Color = Color3.fromRGB(250, 200, 40), Material = Enum.Material.SmoothPlastic })
+		part({ Size = Vector3.new(0.45, 0.06, 0.45), CFrame = F(at, -1.85, 0.05, 1.9) * CFrame.Angles(0, math.rad(40), 0), Color = Color3.fromRGB(250, 200, 40), Material = Enum.Material.SmoothPlastic })
+		return keep
+	end
+	-- a striped beach towel with flip-flops (flat)
+	DRESSFN.towel = function(at: CFrame, _d: any): BasePart
+		local first: BasePart? = nil
+		for i = 0, 5 do
+			local s = flat(F(at, 0, 0, -1.5 + 0.25 + i * 0.5), 1.8, 0.5, (i % 2 == 0) and Color3.fromRGB(240, 90, 90) or Color3.fromRGB(250, 245, 230), Enum.Material.Fabric)
+			first = first or s
+		end
+		for _, fx in ipairs({ -0.25, 0.2 }) do
+			part({ Size = Vector3.new(0.35, 0.08, 0.8), CFrame = F(at, 1.4 + fx, 0.05, 1.7) * CFrame.Angles(0, math.rad(15), 0), Color = Color3.fromRGB(60, 190, 200), Material = Enum.Material.SmoothPlastic })
+		end
+		return first :: BasePart
+	end
+	-- a striped beach umbrella (canopy well above head height)
+	DRESSFN.umbrella = function(at: CFrame, d: any): BasePart
+		local h, r = d.height or 6.6, d.radius or 2.3
+		part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h + 0.3, 0.15, 0.15), CFrame = F(at, 0, (h + 0.3) / 2, 0) * UPRIGHT, Color = Color3.fromRGB(240, 240, 235), Material = Enum.Material.SmoothPlastic })
+		local top: BasePart? = nil
+		for i = 0, 11 do
+			local a = i * math.pi / 6
+			local slat = part({ Size = Vector3.new(r, 0.08, r * 0.55), CFrame = F(at, 0, h, 0) * CFrame.Angles(0, a, 0) * CFrame.new(r / 2, 0, 0) * CFrame.Angles(0, 0, math.rad(-16)), Color = (i % 2 == 0) and Color3.fromRGB(240, 70, 70) or Color3.fromRGB(250, 248, 240), Material = Enum.Material.Fabric })
+			top = top or slat
+		end
+		return top :: BasePart
+	end
+	-- a weathered driftwood log lying along the set's x
+	DRESSFN.log = function(at: CFrame, d: any): BasePart
+		local main = part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(d.length or 3.2, 0.7, 0.7), CFrame = F(at, 0, 0.3, 0) * CFrame.Angles(0, math.rad(8), math.rad(3)), Color = Color3.fromRGB(150, 132, 112), Material = Enum.Material.Wood })
+		part({ Size = Vector3.new(0.9, 0.18, 0.18), CFrame = F(at, 0.6, 0.55, 0.3) * CFrame.Angles(0, math.rad(-40), math.rad(25)), Color = Color3.fromRGB(140, 122, 104), Material = Enum.Material.Wood })
+		return main
+	end
+	-- shells and starfish scattered on the sand (flat)
+	DRESSFN.shells = function(at: CFrame, d: any): BasePart
+		local r = d.radius or 3.5
+		local first: BasePart? = nil
+		for i = 1, 16 do
+			local a, rr = i * 2.39, r * math.sqrt(i / 16)
+			local x, z = math.cos(a) * rr, math.sin(a) * rr
+			if i % 4 == 0 then -- a starfish: five flat arms
+				for k = 0, 4 do
+					flat(F(at, x, 0, z) * CFrame.Angles(0, k * math.pi * 2 / 5, 0) * CFrame.new(0.17, 0, 0), 0.36, 0.13, Color3.fromRGB(245, 120, 70))
+				end
+			else
+				local sc = 0.22 + (i % 3) * 0.06
+				local sh = blob(Vector3.new(sc * 1.3, sc * 0.6, sc), F(at, x, sc * 0.2, z) * CFrame.Angles(0, a, 0), (i % 3 == 0) and Color3.fromRGB(250, 205, 200) or Color3.fromRGB(245, 238, 222))
+				first = first or sh
+			end
+		end
+		return first :: BasePart
+	end
+	-- a clump of reeds and cattails at the water's edge
+	DRESSFN.reeds = function(at: CFrame, _d: any): BasePart
+		local first: BasePart? = nil
+		for i = 1, 11 do
+			local a, rr = i * 2.1, 0.15 + (i % 4) * 0.16
+			local h = 1.6 + (i % 5) * 0.32
+			local lean = CFrame.Angles(math.rad((i % 3 - 1) * 7), 0, math.rad((i % 4 - 1.5) * 5))
+			local base = F(at, math.cos(a) * rr, 0, math.sin(a) * rr) * lean
+			local st = part({ Size = Vector3.new(0.08, h, 0.08), CFrame = base * CFrame.new(0, h / 2, 0), Color = Color3.fromRGB(96, 140, 62), Material = Enum.Material.Grass, CastShadow = false })
+			if i % 3 == 0 then
+				part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.45, 0.16, 0.16), CFrame = base * CFrame.new(0, h - 0.3, 0) * UPRIGHT, Color = Color3.fromRGB(100, 66, 40), Material = Enum.Material.Fabric })
+			end
+			first = first or st
+		end
+		return first :: BasePart
+	end
+	-- a family of ducks floating (white mum, yellow ducklings in a line behind)
+	DRESSFN.ducks = function(at: CFrame, d: any): BasePart
+		local main: BasePart? = nil
+		for i = 0, (d.n or 3) - 1 do
+			local k = i == 0 and 1 or 0.6
+			local base = F(at, i * 0.9, 0, i * 0.55) * CFrame.Angles(0, math.rad(d.heading or 30), 0)
+			local col = i == 0 and Color3.fromRGB(248, 248, 244) or Color3.fromRGB(255, 214, 60)
+			local body = blob(Vector3.new(0.75, 0.55, 1.05) * k, base * CFrame.new(0, 0.18 * k, 0), col)
+			part({ Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(0.45, 0.45, 0.45) * k, CFrame = base * CFrame.new(0, 0.58 * k, -0.38 * k), Color = col, Material = Enum.Material.SmoothPlastic })
+			part({ Size = Vector3.new(0.2, 0.08, 0.22) * k, CFrame = base * CFrame.new(0, 0.55 * k, -0.66 * k), Color = Color3.fromRGB(250, 150, 40), Material = Enum.Material.SmoothPlastic })
+			main = main or body
+		end
+		return main :: BasePart
+	end
+	-- lily pads (flat green discs, a pink flower on one)
+	DRESSFN.lilypads = function(at: CFrame, _d: any): BasePart
+		local first: BasePart? = nil
+		for i = 0, 5 do
+			local a, rr = i * 2.4, 0.4 + i * 0.35
+			local sz = 0.8 + (i % 3) * 0.3
+			local pad = part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.06, sz, sz), CFrame = F(at, math.cos(a) * rr, 0.05, math.sin(a) * rr) * UPRIGHT, Color = Color3.fromRGB(70, 150, 70), Material = Enum.Material.SmoothPlastic, CastShadow = false })
+			first = first or pad
+		end
+		blob(Vector3.new(0.4, 0.3, 0.4), F(at, 0.4, 0.2, 0), Color3.fromRGB(250, 160, 200))
+		return first :: BasePart
+	end
+	-- a red and white buoy bobbing on the water
+	DRESSFN.buoy = function(at: CFrame, _d: any): BasePart
+		local b = part({ Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(1.2, 1.2, 1.2), CFrame = F(at, 0, 0.2, 0), Color = Color3.fromRGB(225, 50, 45), Material = Enum.Material.SmoothPlastic })
+		part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 1.25, 1.25), CFrame = F(at, 0, 0.35, 0) * UPRIGHT, Color = Color3.fromRGB(250, 250, 250), Material = Enum.Material.SmoothPlastic })
+		part({ Size = Vector3.new(0.12, 1.3, 0.12), CFrame = F(at, 0, 1.3, 0), Color = Color3.fromRGB(60, 60, 64), Material = Enum.Material.Metal })
+		return b
+	end
+	-- fishing gear on the planks: a bucket, a tackle box, a coil of rope (all low)
+	DRESSFN.dockgear = function(at: CFrame, _d: any): BasePart
+		local bucket = part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.9, 0.85, 0.85), CFrame = F(at, 0, 0.45, 0) * UPRIGHT, Color = Color3.fromRGB(140, 150, 160), Material = Enum.Material.Metal })
+		part({ Size = Vector3.new(1.0, 0.5, 0.6), CFrame = F(at, 0.1, 0.25, 1.0) * CFrame.Angles(0, math.rad(20), 0), Color = Color3.fromRGB(40, 120, 70), Material = Enum.Material.SmoothPlastic })
+		for i = 0, 9 do
+			local a = i * math.pi / 5
+			part({ Size = Vector3.new(0.18, 0.16, 0.45), CFrame = F(at, -0.2 + math.cos(a) * 0.5, 0.09, -1.0 + math.sin(a) * 0.5) * CFrame.Angles(0, -a, 0), Color = Color3.fromRGB(200, 170, 120), Material = Enum.Material.Fabric })
+		end
+		return bucket
+	end
+end
 -- fixed set dressing from the part file: { kind = "sign"/"pebbles"/"trophies"/"text", set, x, z, yaw, text }
 local DRESS: { [string]: BasePart } = {}
 for name, d in pairs(REC.dress) do
@@ -1942,16 +2427,10 @@ for name, d in pairs(REC.dress) do
 		else
 			warn("[Reel] dressing model missing in ReplicatedStorage.ReelSets: " .. tostring(d.model) .. " " .. tostring(d.child))
 		end
-	elseif d.kind == "trophies" then
-		local table_ = part({ Size = Vector3.new(5, 0.3, 2.4), CFrame = at * CFrame.new(0, 2.6, 0), Color = Color3.fromRGB(110, 80, 55), Material = Enum.Material.Wood })
-		for _, x in ipairs({ -1.6, 0, 1.6 }) do
-			part({ Size = Vector3.new(0.35, 2.5, 0.35), CFrame = at * CFrame.new(x * 1.3, 1.25, 0), Color = Color3.fromRGB(90, 65, 45), Material = Enum.Material.Wood })
-			part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 0.8, 0.8), CFrame = at * CFrame.new(x, 3.35, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(230, 180, 60), Material = Enum.Material.Metal, Reflectance = 0.2 })
-		end
-		for i = 0, 12 do -- the chain across the cups
-			part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, 0.35, 0.35), CFrame = at * CFrame.new(-2.4 + i * 0.4, 3.5 + math.sin(i / 12 * math.pi) * -0.25, -0.45) * CFrame.Angles(0, (i % 2) * math.rad(90), 0), Color = Color3.fromRGB(120, 120, 125), Material = Enum.Material.Metal })
-		end
-		DRESS[name] = table_
+	elseif DRESSFN[d.kind] then
+		DRESS[name] = DRESSFN[d.kind](at, d)
+	else
+		warn("[Reel] unknown dressing kind: " .. tostring(d.kind))
 	end
 end
 

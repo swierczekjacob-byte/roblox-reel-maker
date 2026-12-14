@@ -15,7 +15,11 @@ return function(K: any)
 	K.dress({
 		sign = { kind = "sign", set = "beach", x = -8.5, z = -4, yaw = 0, text = "NO SKIPPING\nBY ORDER OF THE MAYOR" },
 		pebbles = { kind = "pebbles", set = "beach", x = 3.5, z = 1.5 },
-		trophies = { kind = "trophies", set = "basement", x = 1.1, z = -1.0, yaw = 0 }, -- level with Gus, beside him
+		-- the basement (Dec 14 set pass; F19 read "a plain wall, no trophies, no chains"): the code-built brick cellar
+		-- (world.lua ROOMS.cellar) with the chained trophy table beside Gus under a bare bulb, and a wall of chained
+		-- trophies behind him (in frame behind his head in the close-up)
+		trophies = { kind = "trophies", set = "basement", x = 1.7, z = -1.2, width = 3.0, bulb = true },
+		trophywall = { kind = "trophyshelf", set = "basement", x = 0, z = -4.0, width = 5.6 },
 		-- free store dressing (ReplicatedStorage.ReelSets, inserted by the lane): busy backgrounds like the reference
 		barrel = { kind = "model", model = "Market", child = "Barrel", set = "dock", x = -1.5, z = -2.6 },
 		dockbox = { kind = "model", model = "Market", child = "BoxA", set = "dock", x = -1.4, z = -3.6, yaw = 15 },
@@ -35,11 +39,42 @@ return function(K: any)
 		plazastall = { kind = "model", model = "Market", child = "StallC", set = "plaza", x = 0, z = -9, yaw = 0 },
 		plazabarrel = { kind = "model", model = "Market", child = "Barrel", set = "plaza", x = -5.5, z = -3.6 },
 		plazabench = { kind = "model", model = "CityProps", child = "MetalBench_01_A", set = "plaza", x = 5.5, z = -3.8, yaw = 0 },
-		plazaplant = { kind = "model", model = "CityProps", child = "Planter_Round_01_A", set = "plaza", x = -7, z = -2.4 },
 		-- the narrator just moved in: moving boxes round his room
 		movebox1 = { kind = "model", model = "Market", child = "BoxA", set = "bedroom", x = -4.2, z = -2.6, yaw = 12 },
 		movebox2 = { kind = "model", model = "Market", child = "BoxB", set = "bedroom", x = 3.3, z = -2.6, yaw = -20 },
 		movebox3 = { kind = "model", model = "Market", child = "BoxC", set = "bedroom", x = 3.9, z = -0.8, yaw = 40 },
+		-- Dec 14 set pass (F19: "plaza half bare stone"): a market-day plaza. A 9:16 frame is narrow (MED shows about
+		-- x +-2.6 at the actors, +-3.6 at z -5), so everything sits close in: lamps and a barrel just past the actors,
+		-- cart and crates in the background, bunting over their heads, low planters in the lower corners of FULL shots and
+		-- chalk hopscotch on the paving in front (flat, never blocks a lens). Plaza actors stand at |x| <= 3.5, z -2.6..3.2.
+		-- (the old grey Planter_Round here was the 9.7-stud drum that read as a blank wall right of frame: gone)
+		plazalampL = { kind = "lamp", set = "plaza", x = -4.2, z = -2.4 },
+		plazalampR = { kind = "lamp", set = "plaza", x = 3.4, z = -4.0 },
+		plazabunting = { kind = "bunting", set = "plaza", x = 0, z = -1.6, width = 15, height = 7.9, sag = 1.0 },
+		plazacart = { kind = "cart", set = "plaza", x = -7.0, z = 1.8, yaw = 160 },
+		plazacrates = { kind = "crates", set = "plaza", x = -3.6, z = -5.6, yaw = -10 },
+		plazaflowersL = { kind = "flowers", set = "plaza", x = -3.0, z = 2.6, yaw = 10, width = 3.0 },
+		plazaflowersR = { kind = "flowers", set = "plaza", x = 3.3, z = 3.0, yaw = -10, width = 3.0 },
+		hopscotch = { kind = "hopscotch", set = "plaza", x = 0, z = 4.4 },
+		plazanews = { kind = "model", model = "CityProps", child = "Newspaper_Stand_01_A", set = "plaza", x = -6.2, z = -1.0, yaw = 20 },
+		-- the beach (backs to the lake; the waterline is ~2 studs behind z 0): a sandcastle, towel, umbrella and shells on
+		-- the sand in front, reeds at the waterline, ducks out on the water behind. Seen reversed from beachland too.
+		sandcastle = { kind = "sandcastle", set = "beach", x = -2.2, z = 3.4, yaw = 15 },
+		towel = { kind = "towel", set = "beach", x = 1.4, z = 5.6, yaw = 20 },
+		umbrella = { kind = "umbrella", set = "beach", x = 5.2, z = -1.2 },
+		driftlog = { kind = "log", set = "beach", x = 7.4, z = -0.6, length = 3.0 },
+		shells = { kind = "shells", set = "beach", x = 0.8, z = 3.0, radius = 4.2 },
+		reedsL = { kind = "reeds", set = "beach", x = -4.0, z = -3.4 },
+		reedsR = { kind = "reeds", set = "beach", x = 3.6, z = -3.6 },
+		beachducks = { kind = "ducks", set = "beach", x = -1.6, z = -9.5, n = 4, heading = 70 },
+		-- the dock: a rowboat tied alongside near the shore end, gear on the planks, life on the water round the end
+		-- (kept off the stone's lane, x = 0 straight out)
+		dockboat = { kind = "model", model = "Boat", set = "dock", x = 5.0, z = 3.0, yaw = 8, y = -0.7 },
+		dockgear = { kind = "dockgear", set = "dock", x = -1.4, z = 2.6 },
+		dockducks = { kind = "ducks", set = "dock", x = -3.4, z = -9.5, n = 3, heading = -40 },
+		lilyL = { kind = "lilypads", set = "dock", x = -3.8, z = -5.2 },
+		lilyR = { kind = "lilypads", set = "dock", x = 3.6, z = -7.5 },
+		buoy = { kind = "buoy", set = "dock", x = -2.8, z = -16 },
 	})
 	-- interiors from free store models (the lane inserts them into ReplicatedStorage.ReelSets). The kit finds an open
 	-- floor spot with furniture behind on its own (spot = "auto"); floor = studs from the model's bottom to its floor.
@@ -47,7 +82,9 @@ return function(K: any)
 		bedroom = { interior = "Bedroom", spot = "auto", floor = 2.6, fallback = "plaza", lamps = { { 0, 6, 0, 0.8, 16 } } },
 		kidroom = { interior = "Bedroom2", spot = "auto", floor = 2.8, fallback = "bedroom", lamps = { { 0, 6, 0, 0.8, 16 } } },
 		-- F16/F17: the empty LogHouse filmed as a bare lavender panel; the dressed log cabin reads as a cellar
-		basement = { interior = "Cabin", spot = "auto", floor = 1.8, fallback = "underdock", lamps = { { 0, 5, 0, 0.6, 16 } } },
+		-- Dec 14: the Cabin read as a warm lounge (F19 "a plain wall"): a code-built brick cellar (world.lua ROOMS.cellar),
+		-- dark walls, moonlight through a barred window, the bulb over the trophies + Gus's lantern as the keys; one dim fill
+		basement = { interior = "@cellar", x = 0, z = 0, fallback = "underdock", lamps = { { -1.5, 6.5, 3.5, 0.35, 14 } } },
 		cabin = { interior = "Cabin", spot = "auto", floor = 1.8, fallback = "plaza", lamps = { { 0, 6, 0, 2.2, 18 }, { 0, 4.5, -4, 1.2, 12 }, { 0, 4, 3.5, 1.4, 14 } } },
 	})
 
@@ -384,16 +421,21 @@ return function(K: any)
 		s.push(k, "MCU", 4.2, { side = -1, yaw = 30, h = 1.0 })
 	end)
 	shot("s16", 51, 56, "the basement: old Gus with a lantern beside the chained trophies, looking down", function(s)
+		-- Dec 14: brick cellar; Gus on the right of frame, the chained trophy table under its bulb on the left, the
+		-- chained trophy wall behind both (framed on a point between them, not the table: F19 cut it at the edge)
 		s.set("basement", "night")
-		local g = s.add("Gus", { pos = { -0.6, -1.2 }, yaw = 0, pose = "lantern", face = "sad", hold = "lantern" })
-		g.look(0, 0, -12)
-		s.push("trophies", 6.2, 5.8, { h = 1.2, yaw = -15 }) -- framed on the chained trophy table, Gus beside it (F19: cut at the edge)
+		local g = s.add("Gus", { pos = { -1.6, 0.3 }, yaw = 0, pose = "lantern", face = "sad", hold = "lantern" })
+		g.look(0, 0, -14)
+		g.clip(0.5, "lookaround", { speed = 0.8 }) -- glances over at the cups and back (arms stay on the lantern)
+		s.push({ 0.15, 3.4, -0.5 }, 7.2, 6.6, { h = 0.9, yaw = -8 })
 		s.sfx(0.15, "ding", nil, -3)
 	end)
-	shot("s18", 57, 59, "close on Gus in the basement, lantern light on his face", function(s)
+	shot("s18", 57, 59, "close on Gus in the basement, lantern light on his face, the chained trophy wall behind his head", function(s)
 		s.set("basement", "night")
-		local g = s.add("Gus", { pos = { -2.6, 0.6 }, yaw = 30, pose = "lantern", face = "worried", hold = "lantern" })
-		s.push(g, "CU", 3.1)
+		local g = s.add("Gus", { pos = { -0.4, 0.6 }, yaw = 10, pose = "lantern", face = "worried", hold = "lantern" })
+		g.look(0.5, 0, -8)
+		g.shakeHead(0.6)
+		s.push(g, "CU", 3.1, { h = 0.15 })
 	end)
 	shot("s18b", 60, 63, "WIDE, low: the rope across the old throwing dock in front, the mayor pacing behind it on guard", function(s)
 		s.set("dock")
