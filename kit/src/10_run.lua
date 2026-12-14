@@ -428,7 +428,11 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 		local d = lerpN(d0, d1, u)
 		local aim, front, anchor = resolveTarget(s, c.target, lt, d)
 		aim = aimIn(s, c.target, aim, lt)
-		local yaw = math.rad((o.yaw or 25) * side + yawFix)
+		-- engine pass 7 (Jacob Dec 14 2:05 PM CT, ref reel Dg09Y9-i-aq: "the camera never sits still"): every push also
+		-- arcs round its subject, 10 degrees over the shot by default (o.arc = degrees, o.still = none), alternating
+		-- direction shot to shot so cuts don't all swing the same way
+		local arc = o.still and 0 or (o.arc or 10) * (((s.i or 0) % 2 == 0) and 1 or -1)
+		local yaw = math.rad((o.yaw or 25) * side + yawFix + arc * (u - 0.5))
 		local dir = CFrame.Angles(0, yaw, 0) * front
 		local reach, h = lensPlace(s, d, pushReach(d) * (s._distFix or 1) * (s._armK or 1), o.h)
 		return (anchor or aim) + dir * reach + UP * h, aim, o.fov or fovFor(d)
@@ -957,7 +961,8 @@ local function applyActor(s: any, A: any, lt: number)
 			x += math.sin(lt * 2.1 + #A.key) * 0.02 -- breathing (weighted motion breathes after the clips, below)
 		end
 		if amp == 0 and not moving then -- life: people shift their weight and glance about (lane run R: idle alone read frozen)
-			local life = (1 - action) * (A.still and 0 or 1)
+			-- engine pass 7: "everyone is always moving" (ref Dg09Y9-i-aq): the idle life layer 1.7x bigger
+			local life = (1 - action) * (A.still and 0 or 1.7)
 			local ph0 = s.t0 + #A.key * 1.37
 			if name == "Waist" then
 				y += math.sin((lt + ph0) * 0.9) * 0.08 * life
