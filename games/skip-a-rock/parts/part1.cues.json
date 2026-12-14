@@ -65,10 +65,18 @@
     "t": 3.5549999999999997
   },
   {
+    "auto": true,
+    "gain_db": -3,
+    "kind": "whoosh",
+    "params": {},
+    "seed": 10,
+    "t": 4.39
+  },
+  {
     "gain_db": -1,
     "kind": "tock",
     "params": {},
-    "seed": 10,
+    "seed": 11,
     "t": 4.39
   },
   {
@@ -76,8 +84,8 @@
     "gain_db": -3,
     "kind": "whoosh",
     "params": {},
-    "seed": 11,
-    "t": 4.39
+    "seed": 12,
+    "t": 4.86
   },
   {
     "gain_db": 0,
@@ -85,14 +93,6 @@
     "params": {
       "f0": 760
     },
-    "seed": 12,
-    "t": 4.86
-  },
-  {
-    "auto": true,
-    "gain_db": -3,
-    "kind": "whoosh",
-    "params": {},
     "seed": 13,
     "t": 4.86
   },
@@ -395,17 +395,33 @@
     "t": 46.98
   },
   {
+    "auto": true,
+    "gain_db": 0,
+    "kind": "zip",
+    "params": {},
+    "seed": 53,
+    "t": 48.115
+  },
+  {
     "gain_db": 0,
     "kind": "tick",
     "params": {},
-    "seed": 53,
+    "seed": 54,
     "t": 48.669999999999995
+  },
+  {
+    "auto": true,
+    "gain_db": 0,
+    "kind": "zip",
+    "params": {},
+    "seed": 55,
+    "t": 49.108
   },
   {
     "gain_db": -3,
     "kind": "tick",
     "params": {},
-    "seed": 54,
+    "seed": 56,
     "t": 51.235
   },
   {
@@ -416,7 +432,7 @@
       "hi": 2000,
       "length": 1.6
     },
-    "seed": 55,
+    "seed": 57,
     "t": 52.599999999999994
   },
   {
@@ -426,7 +442,7 @@
       "f0": 36,
       "hi": 1500
     },
-    "seed": 56,
+    "seed": 58,
     "t": 52.87
   },
   {
@@ -434,14 +450,22 @@
     "gain_db": -3,
     "kind": "whoosh",
     "params": {},
-    "seed": 57,
+    "seed": 59,
     "t": 53.58
+  },
+  {
+    "auto": true,
+    "gain_db": -3,
+    "kind": "whoosh",
+    "params": {},
+    "seed": 60,
+    "t": 54.27
   },
   {
     "gain_db": 0,
     "kind": "sparkle",
     "params": {},
-    "seed": 58,
+    "seed": 61,
     "t": 54.370000000000005
   },
   {
@@ -449,14 +473,22 @@
     "gain_db": -3,
     "kind": "whoosh",
     "params": {},
-    "seed": 59,
+    "seed": 62,
     "t": 55.675
+  },
+  {
+    "auto": true,
+    "gain_db": 0,
+    "kind": "zip",
+    "params": {},
+    "seed": 63,
+    "t": 56.35
   },
   {
     "gain_db": 0,
     "kind": "sparkle",
     "params": {},
-    "seed": 60,
+    "seed": 64,
     "t": 56.75
   },
   {
@@ -465,14 +497,14 @@
     "params": {
       "length": 1.4
     },
-    "seed": 61,
+    "seed": 65,
     "t": 57.454
   },
   {
     "gain_db": 0,
     "kind": "impact",
     "params": {},
-    "seed": 62,
+    "seed": 66,
     "t": 57.954
   },
   {
@@ -480,7 +512,7 @@
     "gain_db": -3,
     "kind": "whoosh",
     "params": {},
-    "seed": 63,
+    "seed": 67,
     "t": 59.7
   },
   {
@@ -488,28 +520,28 @@
     "gain_db": -3,
     "kind": "whoosh",
     "params": {},
-    "seed": 64,
+    "seed": 68,
     "t": 61.983
   },
   {
     "gain_db": 0,
     "kind": "whoosh",
     "params": {},
-    "seed": 65,
+    "seed": 69,
     "t": 62.733
   },
   {
     "gain_db": 0,
     "kind": "tick",
     "params": {},
-    "seed": 66,
+    "seed": 70,
     "t": 63.183
   },
   {
     "gain_db": 0,
     "kind": "button",
     "params": {},
-    "seed": 67,
+    "seed": 71,
     "t": 63.683
   }
 ]

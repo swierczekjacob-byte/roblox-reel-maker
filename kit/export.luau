@@ -54,7 +54,8 @@ for _, s in ipairs(REC.shots) do
 			end
 		end
 		local CLIPN = { talk = 1, throw = 1, pickup = 1, examine = 1, cry = 1, scratch = 1, beckon = 1, lookaround = 1,
-			jab = 1, pump = 1, clap = 1, tsk = 1, slap_l = 1, creep = 1 }
+			jab = 1, pump = 1, clap = 1, tsk = 1, slap_l = 1, creep = 1,
+			ponder = 1, listen = 1, peer = 1 }
 		for _, k in ipairs(A.clips or {}) do
 			if k.v and not CLIPN[k.v] then
 				warnings += 1

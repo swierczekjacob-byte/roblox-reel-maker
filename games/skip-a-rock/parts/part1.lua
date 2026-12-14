@@ -1556,17 +1556,52 @@ return function(K: any)
 	end)
 	shot("s50", 201, 204, "the narrator, puzzled, hand to chin", function(s)
 		s.set("dockout", "night")
-		-- round 2 (F21: the scratch clip put the hand at his shoulder): the think pose, hand at the chin, head tilting
-		local n = s.add("Narr", { yaw = 180, pose = "think", face = "confused" })
-		n.look(0, -10, 4)
-		n.look(0.3, -25, 10)
-		s.push(n, 5.0, 4.4, { yaw = 20, h = 0.7 }) -- round 3: closer and a touch high (F22: top third black sky)
+		-- round 6 (F22-F25 "arms out stiff, no hand to chin", every take): the think POSE swung the right arm forward-up
+		-- and OUT (hand 1.8 off his side at head height) and the left one out the other way. Now the kit's "ponder" clip
+		-- (worked out on the R6 joints): right arm turned in across the chest, its end under his chin, left arm folded
+		-- under it, rubbing; already on at the cut (starts -0.3). On "gone." the hand drops, the hands come up to the
+		-- chest (recoil, inside his shoulders), the head snaps up to us in shock, a small crash in.
+		-- Lens on his LEFT (side +1, 30 deg): the chin hand stands on the far side of the line to his face; 7.0 -> 6.6
+		-- off his chest (past the kit's 6.5 arm fold, which would drop the hand), a 9:16 crop ~3.8 wide there: the
+		-- whole silhouette (shoulders +-1.7) inside
+		local tg = s.w(204) -- "gone."
+		local n = s.add("Narr", { yaw = 180, pose = "cross", face = "confused" })
+		n.clip(-0.3, "ponder", { dur = tg + 0.3 })
+		n.look(0, -8, -6) -- chin down onto the hand, eyes off to his right
+		n.look(0.2, -18, -2)
+		n.pose(tg, "recoil")
+		n.face(tg, "shock")
+		n.look(tg, 12, 8) -- snaps up to us
+		s.push(n, 5.2, 4.9, { side = 1, yaw = 30, h = 0.7 }) -- round 3: a touch high (F22: top third black sky)
+		s.crash(tg, 0.9)
 	end)
 	shot("s51", 205, 209, "the narrator at the dock end looking back at us, the empty lake behind him", function(s)
 		s.set("dockout", "night")
+		-- round 6 (F25 "near-static, stiff arms, bare dock"): the lookaround clip moved only the head and the kit's
+		-- resting-hands gesture held both arms out at the front lens. Now acting on the words: on "ticking" his right
+		-- hand goes up beside his ear (kit "listen" clip) and his head turns hard to that side, listening; on "louder."
+		-- he snaps back to us scared, hands up at the chest (recoil, inside his shoulders), a hop, shake and crash.
+		-- The dock end behind him dressed: a crate (box) with a lit lantern on it to one side of him, a second lantern on
+		-- the planks the other side (props only in this shot, on the planks at z 1.2-1.4 < the dock end at 3, x clear of
+		-- the dock lamp at 3.8, 0.9). He faces (-0.34, -0.94) here, so the lens is ~8.4 off at (-2.9, -7.9);
+		-- crate and lanterns ~1.9 each side of the line through him, 9-10 off the lens (crop ~5 wide there), not behind
+		-- his legs
+		local tt, tl = s.w(207), s.w(209) -- "ticking", "louder."
 		local n = s.add("Narr", { yaw = 160, face = "suspicious" })
-		n.clip(0.1, "lookaround")
+		n.look(0, 0, 2)
+		n.clip(tt, "listen", { dur = tl - tt })
+		n.look(tt, -55, 4)
+		n.face(tt, "worried")
+		n.pose(tl, "recoil")
+		n.look(tl, 0, 6)
+		n.face(tl, "scared")
+		n.jump(tl, 0.3)
+		s.prop("box", { pos = { 2.4, 1.2 }, y = 0.7, yaw = 15 })
+		s.prop("lantern", { pos = { 2.3, 1.2 }, y = 1.65 })
+		s.prop("lantern", { pos = { -1.6, 1.4 }, y = 0.2 })
 		s.push(n, "MED", 6.2, { yaw = 0, h = 0.4 })
+		s.crash(tl, 0.9)
+		s.shake(0.05, tl, tl + 0.25)
 		s.sfx(0.3, "tick")
 	end)
 	-- reverse of s51: Gus runs DOWN the dock toward us and the narrator (F19: he started past the dock end in the water)
@@ -1636,6 +1671,13 @@ return function(K: any)
 		s.glide({ 8.5, 4.0, 6.0 }, { 8.2, 3.95, 5.9 }, { -1.0, 2.6, 6.2 }, { -1.0, 2.6, 6.0 }, { fixed = true, fov = 50 })
 	end)
 	shot("s56", 230, 236, "INS low: the bottle on the sand in the foreground, the narrator crouching to reach for it behind", function(s)
+		-- round 6 (F25: "on dark dock planks at the water's edge, legs fill the frame, bottle behind his feet", FEET moved
+		-- him 2.7): round 5 dropped the old s.set("beach", "morning") line and never wrote the new one, so the shot ran
+		-- on the kit default set "beach" (= dock 2's deck since the game's #926, see K.sets) in the part's gold look; at
+		-- z -16 that is past the deck's end in the water, so the FEET gate pulled him 2.7 toward the lens and his legs
+		-- filled it. The set is named now; the layout below was planned on "sand" (open dry sand along the bank, the
+		-- water ~7.5 off at -x, the shells dressing at z -15.2 round the bottle)
+		s.set("sand", "morning")
 		-- round 5 (F24: "legs fill the lens; the glass reads as stacked layers, on planks not sand"): the "sand" set
 		-- (real sand, see K.sets), the bottle one solid opaque green body + neck + cork (no see-through layers). No
 		-- crouch pose (R6 has no knees: crouch swings both legs out at the lens); he stands over it and bends down to reach
@@ -1656,12 +1698,24 @@ return function(K: any)
 		-- (wave pose: arm up beside his head) and the round-4 lens stood on his right (side -1), so the arm and bottle
 		-- were on the line to the face. Now the lens is on his LEFT (side +1): the raised arm and bottle stand beyond his
 		-- head on the far side, his face turned only a little toward it (chin up, 45 deg off the lens at most)
+		-- round 6 (F25: a flat grey frame): the lens on his left made the solver find the face covered and swing it
+		-- yaw -90 x1.6 into the Bedroom model's wall. The cover was never the side: the wave pose turns the right arm IN
+		-- (z +0.4), so the hand and bottle sat in front of his face from either side. Now (1) the kit's "peer" clip
+		-- holds the bottle up and a little OUT at the right of his head (hand ~1.75 right, at the top of his head, 0.8
+		-- forward; a box test on the R6 arm + bottle: both eyes and the mouth clear from this lens) and (2) the lens is
+		-- PINNED (fixed glide) on F24's own push position, which filmed inside the room (window, desk and bed behind
+		-- him; F24 SOLVE kept it, x1.00): MED 6.5 -> 5.4 at 40 deg to his right, h +0.3 = 8.77 -> 7.28 off his chest
+		-- along (sin 40, cos 40) in set terms, at the same fov 54. No solver swing. On "note." he gasps and his eyes
+		-- come from the bottle to us, a small crash in
+		local tn = s.w(240) -- "note."
 		local n = s.add("Narr", { pose = "hold", face = "confused", hold = "bottle" })
-		n.pose(0.12, "wave")
-		n.look(0.15, -5, 20) -- up at the bottle (high on his right), face still to us
-		n.face(0.45, "suspicious")
-		n.look(0.6, 5, 12)
-		s.push(n, "MED", 5.4, { side = 1, yaw = 35, h = 0.3 })
+		n.clip(0.1, "peer")
+		n.look(0.15, -25, 18) -- up at the bottle (high on his right, the lens side), face ~20 deg off the lens
+		n.face(0.4, "suspicious")
+		n.face(tn, "gasp")
+		n.look(tn, -30, 6)
+		s.glide({ 5.64, 3.9, 6.72 }, { 4.68, 3.9, 5.58 }, { 0, 3.75, 0 }, { 0, 3.8, 0 }, { fixed = true, fov = 54 })
+		s.crash(tn, 0.92)
 	end)
 	-- PROP TO LENS, round 3 (F22: the note beside him at his hand, level with his face). Held out in front of his chest
 	-- (the give pose's right hand, ~(1.5, 2.86, 1.42), at its edge), ~3.4 studs off a higher lens: the whole note big
