@@ -1507,8 +1507,9 @@ local function cleanClone(src: Instance): Instance
 			end
 		elseif d:IsA("Light") then
 			local lt = d :: any
-			lt.Brightness = math.min(lt.Brightness, 0.6)
-			lt.Range = math.min(lt.Range, 10)
+			-- round 3 (F22 s45/s47: lamps blew skin to white/pink under the night exposure): softer and shorter still
+			lt.Brightness = math.min(lt.Brightness, 0.35)
+			lt.Range = math.min(lt.Range, 7)
 		end
 	end
 	return m
@@ -1796,6 +1797,33 @@ for k, v in pairs(REC.sets) do -- a part may add sets as offsets from these: { f
 	end
 end
 log("sets", "dockEnd", dockEnd, "beach", BEACH, "plaza", PLAZA)
+-- round 3 (F22 s62, F21 too: "dark specks floating in the sky under the end card"): the rooms are built 600 studs over
+-- the Pond, 700 apart, so from an outdoor set the far ones showed in the sky as dark specks. Every frame, after the reel
+-- camera has moved (ReelCam binds at Last + 50), the rooms are drawn only while the lens is in or near one of them.
+-- (LocalTransparencyModifier only: rays, the lens gates and autoSpot still see them.)
+do
+	local shown = true
+	RunService:BindToRenderStep("ReelRooms", Enum.RenderPriority.Last.Value + 60, function()
+		local p = cam.CFrame.Position
+		local near = false
+		for _, b in ipairs(INTERIOR_BOXES) do
+			local lp = b.cf:PointToObjectSpace(p)
+			local h = b.size / 2 + Vector3.new(80, 80, 80)
+			if math.abs(lp.X) <= h.X and math.abs(lp.Y) <= h.Y and math.abs(lp.Z) <= h.Z then
+				near = true
+				break
+			end
+		end
+		if near ~= shown then
+			shown = near
+			for _, d in ipairs(interiors:GetDescendants()) do
+				if d:IsA("BasePart") or d:IsA("Decal") then
+					(d :: any).LocalTransparencyModifier = near and 0 or 1
+				end
+			end
+		end
+	end)
+end
 
 -- ============================================================ look (light presets) + post effects
 local cc = Instance.new("ColorCorrectionEffect")
@@ -1820,7 +1848,10 @@ local LOOKS = { -- warm, soft, high-key like the reference reels; skin must stay
 	-- stays blue. Sunset = the sun just over the horizon (17.75: orange light, long shadows), a dense warm atmosphere
 	-- with orange decay and glare so the horizon and far shore glow over the skybox; the tint is kept mild and the
 	-- exposure nudged up so skin stays peach, not orange or blown
-	sunset = { clock = 17.75, bright = 2.4, amb = Color3.fromRGB(195, 145, 120), sat = 0.4, con = 0.16, tint = Color3.fromRGB(255, 212, 180), expo = 0.05, dens = 0.42, haze = 2.8, atmoC = Color3.fromRGB(255, 168, 112), decay = Color3.fromRGB(235, 115, 80), glare = 1.2, offset = 0.15 },
+	-- round 3 (F22 s62 "skin reads orange and dark"): the warm sky stays in the atmosphere (colour, decay, glare); the
+	-- light on people goes near-neutral: sun a little higher (17.55, less red), a grey-peach ambient, almost no tint,
+	-- less saturation; the key fill (10_run) is on for sunset too, near-white
+	sunset = { clock = 17.55, bright = 2.3, amb = Color3.fromRGB(170, 158, 152), sat = 0.22, con = 0.14, tint = Color3.fromRGB(255, 240, 228), expo = 0.1, dens = 0.42, haze = 2.6, atmoC = Color3.fromRGB(255, 172, 120), decay = Color3.fromRGB(235, 120, 86), glare = 1.1, offset = 0.15 },
 	flash = { clock = 15.0, bright = 2.1, amb = Color3.fromRGB(180, 160, 140), sat = 0.08, con = 0.14, tint = Color3.fromRGB(255, 222, 182), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(240, 222, 200) },
 }
 local curLook = ""
@@ -1848,9 +1879,10 @@ local function applyLook(name: string)
 	cc.Saturation = L.sat
 	cc.Contrast = L.con
 	cc.TintColor = L.tint
-	bloom.Intensity = name == "night" and 0.7 or 0.35
+	-- round 3 (F22 s03b/s06d/s45/s47: skin bloomed white/pink at night): less bloom, higher threshold
+	bloom.Intensity = name == "night" and 0.5 or 0.35
 	bloom.Size = 30
-	bloom.Threshold = name == "night" and 1.4 or 1.95
+	bloom.Threshold = name == "night" and 1.7 or 1.95
 	-- the game's weather windows (WeatherClient) fade fog/colour shift/clouds in and out mid-shot: hold them still
 	Lighting.FogStart = 0
 	Lighting.FogEnd = 100000
@@ -1959,20 +1991,25 @@ local function propModel(kind: string): Model
 		end
 		src:Destroy()
 		main = m:FindFirstChildWhichIsA("BasePart") :: BasePart
+		-- round 3 (F22 s18 "skin goes orange under the lantern", s03b/s06d/s45 "blown white"): half the light, less
+		-- orange; a small glowing wick inside so the lantern itself reads as lit (F22 s16: "no lantern reads")
+		local bb = m:GetBoundingBox()
+		part({ Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(0.28, 0.28, 0.28), CFrame = CFrame.new(bb.Position), Color = Color3.fromRGB(255, 196, 120), Material = Enum.Material.Neon, Transparency = 0.2, CanQuery = false, CastShadow = false, Parent = m })
 		local l = Instance.new("PointLight")
-		l.Color = Color3.fromRGB(255, 185, 115)
-		l.Brightness = 1.0
-		l.Range = 9
+		l.Color = Color3.fromRGB(255, 212, 168)
+		l.Brightness = 0.5
+		l.Range = 6
 		l.Shadows = true
 		l.Parent = main
 	elseif kind == "lantern" then -- a warm hand lantern (motivated light on the face at night)
 		main = part({ Size = Vector3.new(0.45, 0.6, 0.45), Color = Color3.fromRGB(240, 190, 110), Material = Enum.Material.Glass, Transparency = 0.3, Parent = m })
 		part({ Size = Vector3.new(0.7, 0.12, 0.7), CFrame = CFrame.new(0, 0.43, 0), Color = Color3.fromRGB(45, 40, 38), Material = Enum.Material.Metal, Parent = m })
 		part({ Size = Vector3.new(0.7, 0.12, 0.7), CFrame = CFrame.new(0, -0.43, 0), Color = Color3.fromRGB(45, 40, 38), Material = Enum.Material.Metal, Parent = m })
+		part({ Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(0.24, 0.24, 0.24), Color = Color3.fromRGB(255, 196, 120), Material = Enum.Material.Neon, Transparency = 0.2, CanQuery = false, CastShadow = false, Parent = m })
 		local l = Instance.new("PointLight")
-		l.Color = Color3.fromRGB(255, 190, 120)
-		l.Brightness = 1.0
-		l.Range = 9
+		l.Color = Color3.fromRGB(255, 212, 168) -- round 3: half the light, less orange (as the store lantern)
+		l.Brightness = 0.5
+		l.Range = 6
 		l.Shadows = true
 		l.Parent = main
 	elseif kind == "bench" then -- a plain wooden bench, seat top 1.5 studs up (sit with drop 0.5)
@@ -2015,6 +2052,7 @@ do
 	end
 	local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
 	local IRON = Color3.fromRGB(70, 70, 78)
+	local STEEL = Color3.fromRGB(150, 150, 160) -- chain links: the dark iron vanished on the dark brick (F22 s16 "no chains read")
 	local GOLD = Color3.fromRGB(240, 188, 52)
 	local WOOD = Color3.fromRGB(120, 86, 56)
 	local function chain(a: Vector3, b: Vector3, sag: number, k: number?)
@@ -2028,7 +2066,7 @@ do
 			if math.abs(dir.Unit.Y) > 0.98 then
 				dir += Vector3.new(0.05, 0, 0.05)
 			end
-			part({ Size = Vector3.new(0.3 * s, 0.1 * s, 0.5 * s), CFrame = CFrame.lookAt(p, p + dir) * CFrame.Angles(0, 0, (i % 2) * math.pi / 2), Color = IRON, Material = Enum.Material.Metal, Reflectance = 0.1, CastShadow = false })
+			part({ Size = Vector3.new(0.3 * s, 0.1 * s, 0.5 * s), CFrame = CFrame.lookAt(p, p + dir) * CFrame.Angles(0, 0, (i % 2) * math.pi / 2), Color = STEEL, Material = Enum.Material.Metal, Reflectance = 0.15, CastShadow = false })
 		end
 	end
 	local function padlock(cf: CFrame, k: number)
@@ -2091,7 +2129,7 @@ do
 			part({ Size = Vector3.new(0.06, 5, 0.06), CFrame = F(at, 0, 10.6, 0.2), Color = Color3.fromRGB(25, 25, 25), Material = Enum.Material.SmoothPlastic, CastShadow = false })
 			part({ Size = Vector3.new(0.8, 0.22, 0.8), CFrame = F(at, 0, 8.15, 0.2), Color = Color3.fromRGB(40, 40, 44), Material = Enum.Material.Metal })
 			local bulb = part({ Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(0.45, 0.45, 0.45), CFrame = F(at, 0, 7.85, 0.2), Color = Color3.fromRGB(255, 236, 190), Material = Enum.Material.SmoothPlastic, CastShadow = false })
-			light(bulb, Color3.fromRGB(255, 205, 140), 1.6, 11)
+			light(bulb, Color3.fromRGB(255, 222, 182), 1.0, 10) -- round 3 (F22 s18: skin orange): softer, whiter
 		end
 		return top
 	end
@@ -2122,8 +2160,8 @@ do
 			part({ Size = Vector3.new(0.14, 0.14, 1.1), CFrame = F(at, r[1], r[2], 0.1), Color = IRON, Material = Enum.Material.Metal })
 			part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 0.5, 0.5), CFrame = F(at, r[1], r[2], 0.68) * CFrame.Angles(0, math.rad(90), 0), Color = IRON, Material = Enum.Material.Metal })
 		end
-		chain(F(at, rings[1][1], rings[1][2], 0.75).Position, F(at, rings[4][1], rings[4][2], 0.75).Position, 0.15, 1.1)
-		chain(F(at, rings[2][1], rings[2][2], 0.8).Position, F(at, rings[3][1], rings[3][2], 0.8).Position, 0.15, 1.1)
+		chain(F(at, rings[1][1], rings[1][2], 0.75).Position, F(at, rings[4][1], rings[4][2], 0.75).Position, 0.15, 1.35)
+		chain(F(at, rings[2][1], rings[2][2], 0.85).Position, F(at, rings[3][1], rings[3][2], 0.85).Position, 0.15, 1.35)
 		padlock(F(at, 0, 6.05, 0.95), 1.4)
 		return main :: BasePart
 	end
@@ -2202,7 +2240,7 @@ do
 		local glass = part({ Size = Vector3.new(0.75, 0.95, 0.75), CFrame = F(at, 0, h + 0.5, 0), Color = Color3.fromRGB(255, 214, 140), Material = Enum.Material.SmoothPlastic, CastShadow = false })
 		part({ Size = Vector3.new(1.05, 0.18, 1.05), CFrame = F(at, 0, h + 1.05, 0), Color = POST, Material = Enum.Material.Metal })
 		part({ Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(0.3, 0.3, 0.3), CFrame = F(at, 0, h + 1.25, 0), Color = POST, Material = Enum.Material.Metal })
-		light(glass, Color3.fromRGB(255, 196, 120), 1.1, 14)
+		light(glass, Color3.fromRGB(255, 208, 150), 0.55, 10) -- round 3 (F22 s06d/s45: skin blown white/pink)
 		return glass
 	end
 	-- bunting: two poles and a sagging line of bright triangle flags (above head height, behind the actors)
@@ -3154,11 +3192,15 @@ local function applyActor(s: any, A: any, lt: number)
 		-- interiors too (run F6: skin and blond hair went brown under the rooms' warm store lamps): a near-white fill
 		local spec = REC.sets and s.setName and REC.sets[s.setName]
 		local indoor = spec ~= nil and spec.interior ~= nil
+		-- round 3 (F22 s03b/s06d/s45/s47: night skin blown white/pink, every actor's key lights its neighbours too and the
+		-- night exposure is +1.15): night key softer, shorter, less orange; s62 sunset turned skin orange: a near-white
+		-- fill at sunset so the face keeps its own colour under the warm sky
 		local kl = key :: PointLight
-		kl.Enabled = curLook == "night" or indoor
-		kl.Color = indoor and Color3.fromRGB(245, 245, 255) or Color3.fromRGB(255, 196, 140)
-		kl.Brightness = indoor and 1.0 or 0.55
-		kl.Range = indoor and 7 or 6
+		local sunset = curLook == "sunset"
+		kl.Enabled = curLook == "night" or indoor or sunset
+		kl.Color = (indoor or sunset) and Color3.fromRGB(245, 242, 250) or Color3.fromRGB(255, 214, 180)
+		kl.Brightness = indoor and 1.0 or sunset and 0.5 or 0.32
+		kl.Range = indoor and 7 or sunset and 6 or 4.5
 	end
 	local cf, moving, kind = actorCF(s, A, lt)
 	local pose, prev, since = curPose(A, lt)
