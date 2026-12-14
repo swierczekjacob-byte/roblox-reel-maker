@@ -289,7 +289,7 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 			end
 		end
 		if not s.camMove and s.actors[1] then
-			s.camMove = { kind = "push", target = s.actors[1], d0 = "MED", d1 = "MED", o = {} }
+			s.camMove = { kind = "push", target = s.actors[1], d0 = "MED", d1 = "MED", o = {}, auto = true } -- auto: the runner picks the size
 		end
 	end
 	-- shot grammar checks (code only, before anything is built)

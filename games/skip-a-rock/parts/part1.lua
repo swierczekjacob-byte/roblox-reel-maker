@@ -929,7 +929,7 @@ return function(K: any)
 		local g = s.add("Gus", { pos = { -1.1, 0.3 }, yaw = 10, pose = "cross", face = "sad", hold = "lantern" })
 		g.look(0, 0, -9) -- head down but the face still reads under the hat brim
 		g.clip(0.35, "lookaround", { speed = 0.8 }) -- glances over at the cups and back (arms stay on the lantern)
-		s.push({ 0.15, 3.0, -0.5 }, 7.2, 6.6, { h = 0.9, yaw = -8 })
+		s.push({ 0.15, 3.0, -0.5 }, 7.2, 6.6, { h = -0.4, yaw = -8 }) -- engine pass: low (was 0.9: the third MED eye-level in a row), up into his downcast face
 		s.sfx(0.15, "ding", nil, -3)
 	end)
 	shot("s18", 57, 59, "close on Gus in the basement, lantern light on his face, the chained trophy wall behind his head", function(s)
@@ -1267,7 +1267,7 @@ return function(K: any)
 		st.turn(0.06, 450, 0.62)
 		w.look(0.05, 0, 22) -- eyes up with the stone
 		w.look(0.45, 0, -6)
-		s.push(w, "MED", 5.4, { yaw = -25, h = 0.2 }) -- from his right side, the tossing hand nearest the lens
+		s.push(w, "MED", 5.4, { yaw = -25, h = 3.0 }) -- from his right side, the tossing hand nearest the lens; engine pass: high (s30 before is MED eye, s31x after is low)
 	end)
 	shot("s31x", 134, 139, "Wyn holds the stone up high at the water's edge, young Gus amazed behind him, the huge lake behind them (low)", function(s)
 		-- round 5 (best-of: the sandcastle across the foreground; F24: the solver pulled the lens out x1.9 and round 60
@@ -1572,7 +1572,7 @@ return function(K: any)
 		n.pose(tg, "recoil")
 		n.face(tg, "shock")
 		n.look(tg, 12, 8) -- snaps up to us
-		s.push(n, 5.2, 4.9, { side = 1, yaw = 30, h = 0.7 }) -- round 3: a touch high (F22: top third black sky)
+		s.push(n, "CU", 3.0, { side = 1, yaw = 30, h = 0.7 }) -- round 3: a touch high (F22: top third black sky); engine pass: a CU (5.2 put both arms on the frame edges), hand at the chin in frame
 		s.crash(tg, 0.9)
 	end)
 	shot("s51", 205, 209, "the narrator at the dock end looking back at us, the empty lake behind him", function(s)
@@ -1599,7 +1599,7 @@ return function(K: any)
 		s.prop("box", { pos = { 2.4, 1.2 }, y = 0.7, yaw = 15 })
 		s.prop("lantern", { pos = { 2.3, 1.2 }, y = 1.65 })
 		s.prop("lantern", { pos = { -1.6, 1.4 }, y = 0.2 })
-		s.push(n, "MED", 6.2, { yaw = 0, h = 0.4 })
+		s.push(n, "MED", 6.2, { yaw = 0, h = 3.6 }) -- engine pass: high, the empty lake as the backdrop instead of sky
 		s.crash(tl, 0.9)
 		s.shake(0.05, tl, tl + 0.25)
 		s.sfx(0.3, "tick")
