@@ -556,11 +556,15 @@ local function applyActor(s: any, A: any, lt: number)
 		-- interiors too (run F6: skin and blond hair went brown under the rooms' warm store lamps): a near-white fill
 		local spec = REC.sets and s.setName and REC.sets[s.setName]
 		local indoor = spec ~= nil and spec.interior ~= nil
+		-- round 3 (F22 s03b/s06d/s45/s47: night skin blown white/pink, every actor's key lights its neighbours too and the
+		-- night exposure is +1.15): night key softer, shorter, less orange; s62 sunset turned skin orange: a near-white
+		-- fill at sunset so the face keeps its own colour under the warm sky
 		local kl = key :: PointLight
-		kl.Enabled = curLook == "night" or indoor
-		kl.Color = indoor and Color3.fromRGB(245, 245, 255) or Color3.fromRGB(255, 196, 140)
-		kl.Brightness = indoor and 1.0 or 0.55
-		kl.Range = indoor and 7 or 6
+		local sunset = curLook == "sunset"
+		kl.Enabled = curLook == "night" or indoor or sunset
+		kl.Color = (indoor or sunset) and Color3.fromRGB(245, 242, 250) or Color3.fromRGB(255, 214, 180)
+		kl.Brightness = indoor and 1.0 or sunset and 0.5 or 0.32
+		kl.Range = indoor and 7 or sunset and 6 or 4.5
 	end
 	local cf, moving, kind = actorCF(s, A, lt)
 	local pose, prev, since = curPose(A, lt)

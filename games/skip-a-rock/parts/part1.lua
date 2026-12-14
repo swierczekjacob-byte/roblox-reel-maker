@@ -18,15 +18,19 @@ return function(K: any)
 		-- the basement (Dec 14 set pass; F19 read "a plain wall, no trophies, no chains"): the code-built brick cellar
 		-- (world.lua ROOMS.cellar) with the chained trophy table beside Gus under a bare bulb, and a wall of chained
 		-- trophies behind him (in frame behind his head in the close-up)
-		trophies = { kind = "trophies", set = "basement", x = 1.7, z = -1.2, width = 3.0, bulb = true },
+		-- round 3 (F22 s16: the table fell out of frame right): in 0.3 and a little narrower, so cups + chain sit beside Gus
+		trophies = { kind = "trophies", set = "basement", x = 1.4, z = -1.2, width = 2.6, bulb = true },
 		trophywall = { kind = "trophyshelf", set = "basement", x = 0, z = -4.0, width = 5.6 },
 		-- free store dressing (ReplicatedStorage.ReelSets, inserted by the lane): busy backgrounds like the reference
 		-- fix round (F21 CLIP s34 YGus inside the Barrel, 2 studs off): the barrel and box went to the dock's +x corner
 		-- (clear of every dock/dockout actor by ~3 studs centre to centre), the thin lamp post to the -x corner. In dockout
 		-- terms (x and z flip) they sit at the end either side of the stone's lane, never in it.
-		barrel = { kind = "model", model = "Market", child = "Barrel", set = "dock", x = 2.6, z = -3.4 },
-		dockbox = { kind = "model", model = "Market", child = "BoxA", set = "dock", x = 1.3, z = -3.4, yaw = 15 },
-		docklamp = { kind = "model", model = "Lantern", set = "dock", x = -2.4, z = -3.2 },
+		-- round 3 (F22 s47 "crate, rowboat and lantern at the dock foot partly in water"): the planks end ~3 studs out
+		-- from the set origin (z -3), so z -3.4 was over the water: barrel and lantern back onto the planks, inboard of
+		-- the corner bollards (x +-4.3, z ~-1.8), clear of the s18b Mayor walk (-1.8,-2.4 -> 0.6,-1.0) and every dock
+		-- actor by 2.4+; the box is dropped (no room left between the bollard, the walk and the stone's lane)
+		barrel = { kind = "model", model = "Market", child = "Barrel", set = "dock", x = 3.0, z = -2.2 },
+		docklamp = { kind = "model", model = "Lantern", set = "dock", x = -3.8, z = -0.9 },
 		boat = { kind = "model", model = "Boat", set = "underdock", x = 4.5, z = 1.5, yaw = 20 },
 		stallA = { kind = "model", model = "Market", child = "StallA", set = "plaza", x = -9, z = -5, yaw = 20 },
 		stallB = { kind = "model", model = "Market", child = "StallB", set = "plaza", x = 9, z = -5.5, yaw = -20 },
@@ -74,11 +78,13 @@ return function(K: any)
 		shells = { kind = "shells", set = "beach", x = 0.8, z = 3.0, radius = 4.2 },
 		-- reeds: reedsR stood in the lake behind s56 (F21 "reeds at his feet") and reedsL in the s42 walker's path: one clump
 		-- left, at the shore by the sign and chair, 3+ studs from the Mayor's s01/s09/s42 spots
-		reedsL = { kind = "reeds", set = "beach", x = -10.4, z = -2.0 },
+		-- round 3 (F22 s42: the clump stood in the shallows, beach z < about -2 is water): up onto the wet sand
+		reedsL = { kind = "reeds", set = "beach", x = -11.4, z = -0.4 },
 		beachducks = { kind = "ducks", set = "beach", x = -1.6, z = -9.5, n = 4, heading = 70 },
 		-- the dock: a rowboat tied alongside near the shore end, gear on the planks, life on the water round the end
 		-- (kept off the stone's lane, x = 0 straight out)
-		dockboat = { kind = "model", model = "Boat", set = "dock", x = 5.0, z = 3.0, yaw = 8, y = -0.7 },
+		-- round 3 (F22 s47: the rowboat sat half under the deck; the deck is 10 wide, posts to x +-5.3): tied alongside clear of it
+		dockboat = { kind = "model", model = "Boat", set = "dock", x = 7.6, z = 2.4, yaw = 8, y = -0.7 },
 		dockgear = { kind = "dockgear", set = "dock", x = -1.4, z = 2.6 },
 		dockducks = { kind = "ducks", set = "dock", x = -3.4, z = -9.5, n = 3, heading = -40 },
 		lilyL = { kind = "lilypads", set = "dock", x = -3.8, z = -5.2 },
@@ -101,8 +107,31 @@ return function(K: any)
 		cabin = { interior = "Cabin", spot = "auto", floor = 1.8, fallback = "plaza", lamps = { { 0, 6, 0, 2.2, 18 }, { 0, 4.5, -4, 1.2, 12 }, { 0, 4, 3.5, 1.4, 14 } } },
 	})
 
-	-- the stone skipping out across the lake from the dock end (rings where it touched); params: t (time offset), speed
+	-- the stone skipping out across the lake from the dock end (rings where it touched); params: t (time offset), speed,
+	-- size (drawn bigger for far shots), glow
+	-- round 3 (F22 s34/s44/s47 "the glowing stone is a flat yellow disc", s34 "no rings"): a real flat river stone (a
+	-- squashed grey-brown ball, spinning flat as it flies), never neon itself (under the night bloom the neon disc filled
+	-- a third of the frame); lit = a faint warm halo just round it + a short light on the water. Its drawn size grows
+	-- only with the square root of `size`. Rings are real rings now (thin foam segments, not filled discs that read as
+	-- blobs), with a white splash puff at every touch, bright enough to read on day water.
 	local fxParts: any = nil
+	local NSEG, NRING = 16, 6
+	local function hideFx()
+		if not fxParts then
+			return
+		end
+		fxParts.stone.Transparency = 1
+		fxParts.halo.Transparency = 1
+		fxParts.stone.CFrame = CFrame.new(0, -500, 0) -- under the map (y 5000 over the origin is where the cast parks)
+		fxParts.halo.CFrame = fxParts.stone.CFrame
+		fxParts.glow.Enabled = false
+		for _, r in ipairs(fxParts.rings) do
+			for _, sg in ipairs(r.segs) do
+				sg.Transparency = 1
+			end
+			r.splash.Transparency = 1
+		end
+	end
 	K.fx("skip", function(_s: any, lt: number, p: any, env: any)
 		-- the shot checks rebuild the set folder before filming, which took the stone with it (runs F6/F7: no stone):
 		-- rebuild whenever our parts are gone
@@ -110,24 +139,43 @@ return function(K: any)
 			fxParts = nil
 		end
 		if not fxParts then
-			local stone = env.part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.18, 0.9, 0.9), Color = Color3.fromRGB(120, 128, 135), Material = Enum.Material.Slate })
+			local function flatBall(props: any, scale: Vector3): BasePart
+				props.Class = "Part"
+				props.CanQuery = false -- the lens/clip gates must never see the effect
+				props.CastShadow = false
+				local b = env.part(props)
+				local m = Instance.new("SpecialMesh")
+				m.MeshType = Enum.MeshType.Sphere
+				m.Scale = scale
+				m.Parent = b
+				return b
+			end
+			local stone = flatBall({ Size = Vector3.new(1, 1, 1), Color = Color3.fromRGB(112, 108, 104), Material = Enum.Material.Slate }, Vector3.new(1, 0.32, 0.78))
+			local halo = flatBall({ Size = Vector3.new(1, 1, 1), Color = Color3.fromRGB(255, 176, 90), Material = Enum.Material.Neon, Transparency = 1 }, Vector3.new(1, 0.55, 0.9))
 			local glow = Instance.new("PointLight")
-			glow.Range = 10
-			glow.Brightness = 3
-			glow.Color = Color3.fromRGB(255, 225, 170)
+			glow.Range = 5
+			glow.Brightness = 0.8
+			glow.Color = Color3.fromRGB(255, 205, 150)
+			glow.Shadows = false
 			glow.Parent = stone
 			local rings = {}
-			for i = 1, 14 do
-				rings[i] = env.part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.05, 1, 1), Color = Color3.fromRGB(235, 245, 255), Material = Enum.Material.SmoothPlastic, Transparency = 1 })
+			for i = 1, NRING do
+				local segs = {}
+				for j = 1, NSEG do
+					segs[j] = env.part({ Size = Vector3.new(0.2, 0.06, 0.5), Color = Color3.fromRGB(250, 252, 255), Material = Enum.Material.SmoothPlastic, Transparency = 1, CanQuery = false, CastShadow = false })
+				end
+				local splash = flatBall({ Size = Vector3.new(1, 1, 1), Color = Color3.fromRGB(250, 252, 255), Material = Enum.Material.SmoothPlastic, Transparency = 1 }, Vector3.new(1, 1.5, 1))
+				rings[i] = { segs = segs, splash = splash }
 			end
-			fxParts = { stone = stone, glow = glow, rings = rings }
+			fxParts = { stone = stone, halo = halo, glow = glow, rings = rings }
 		end
-		-- size: the hook shots read the stone from far off (lane runs F6/H1: at size 1 the night stone was a still
-		-- blurred dot on the far shore), so it can be drawn bigger with a brighter glow and wider rings
 		local sz = p.size or 1
-		fxParts.stone.Size = Vector3.new(0.18 * sz, 0.9 * sz, 0.9 * sz)
-		fxParts.glow.Range = 10 * math.sqrt(sz)
-		fxParts.glow.Brightness = 1.5 + sz * 0.5
+		local grow = math.sqrt(math.max(sz, 0.5))
+		local d = 0.75 * grow -- stone width in studs: 0.75 at size 1, 1.3 at size 3
+		fxParts.stone.Size = Vector3.new(d, d, d)
+		fxParts.halo.Size = Vector3.new(d * 1.6, d * 1.6, d * 1.6)
+		fxParts.glow.Range = 4 + 1.5 * grow
+		fxParts.glow.Brightness = 0.8
 		local base = env.sets.dockout
 		-- out over the water = the dockout set's own facing (run F9: env.OUT is the lane's forward, which on the narrow
 		-- Pond is not the dock's, so the stone skipped off frame to the right of every lake shot)
@@ -149,47 +197,68 @@ return function(K: any)
 		local W = fxParts.wy :: number
 		local t = lt + (p.t or 0)
 		if t < 0 then -- not thrown yet: nothing sits glowing at the dock end (F18: a static glow by his feet)
-			fxParts.stone.CFrame = CFrame.new(0, 5000, 0)
-			fxParts.glow.Enabled = false
-			for _, r in ipairs(fxParts.rings) do
-				r.Transparency = 1
-			end
+			hideFx()
 			return
 		end
+		local lit = p.glow == true or (env.look == "night" and p.glow ~= false)
+		local night = env.look == "night"
 		local speed = p.speed or 22
 		local hop = 7
-		local dist = math.max(t, 0) * speed
+		local dist = t * speed
 		local k = dist / hop
 		local h = math.abs(math.sin(math.pi * k)) * 1.6 * math.max(0.35, 1 - k * 0.02) * math.max(1, sz * 0.6)
-		local y = (t < 0.15) and (from.Y - (from.Y - W) * (math.max(t, 0) / 0.15)) or (W + 0.1 + h)
+		local y = (t < 0.15) and (from.Y - (from.Y - W) * (t / 0.15)) or (W + 0.1 + h)
 		local pos = from + out * dist
-		fxParts.stone.CFrame = CFrame.new(pos.X, y, pos.Z) * CFrame.Angles(0, 0, math.rad(90)) * CFrame.Angles(t * 25, 0, 0)
-		local lit = p.glow == true or (env.look == "night" and p.glow ~= false)
+		-- flat, spinning about its own up axis, nose tipped up a touch like a real skimmer
+		local cf = CFrame.lookAt(Vector3.new(pos.X, y + d * 0.16, pos.Z), Vector3.new(pos.X, y + d * 0.16, pos.Z) + out)
+			* CFrame.Angles(math.rad(10), 0, 0)
+			* CFrame.Angles(0, t * 25, 0)
+		fxParts.stone.CFrame = cf
+		fxParts.stone.Transparency = 0
+		-- lit: the stone itself warms a little (it is not lit by its own light) inside a faint halo
+		fxParts.stone.Color = lit and Color3.fromRGB(176, 140, 104) or Color3.fromRGB(112, 108, 104)
+		fxParts.halo.CFrame = cf
+		fxParts.halo.Transparency = lit and (night and 0.8 or 0.86) or 1
 		fxParts.glow.Enabled = lit
-		-- a light inside a part never lights that part (run F11: "a big plain grey disc"): the glowing stone is neon
-		fxParts.stone.Material = lit and Enum.Material.Neon or Enum.Material.Slate
-		fxParts.stone.Color = lit and Color3.fromRGB(255, 150, 40) or Color3.fromRGB(120, 128, 135) -- deep gold: the pale gold bloomed to a white blob (gate 7)
+		local ringC = night and Color3.fromRGB(200, 218, 236) or Color3.fromRGB(250, 252, 255)
+		local ringT0 = night and 0.35 or 0.05
 		for i, r in ipairs(fxParts.rings) do
 			local touchK = math.floor(k) - (i - 1)
 			local age = (k - touchK) * hop / speed
 			if touchK >= 1 and age < 1.6 then
 				local rp = from + out * (touchK * hop)
-				local size = (1 + age * 5) * math.max(1, sz * 0.7)
-				r.Size = Vector3.new(0.05, size, size)
-				r.CFrame = CFrame.new(rp.X, W + 0.06, rp.Z) * CFrame.Angles(0, 0, math.rad(90))
-				r.Transparency = 0.3 + age / 1.6 * 0.7
+				local rad = (0.45 + age * 2.0) * grow
+				local seg = 2 * math.pi * rad / NSEG * 1.12
+				local wid = 0.14 * grow * (1 - age / 1.6 * 0.5)
+				local tr = ringT0 + (1 - ringT0) * (age / 1.6)
+				local yy = W + 0.12
+				for j, sg in ipairs(r.segs) do
+					local a = (j - 1) / NSEG * 2 * math.pi
+					sg.Size = Vector3.new(wid, 0.06, seg)
+					sg.CFrame = CFrame.new(rp.X + math.cos(a) * rad, yy, rp.Z + math.sin(a) * rad) * CFrame.Angles(0, -a, 0)
+					sg.Color = ringC
+					sg.Transparency = tr
+				end
+				if age < 0.35 then -- the splash puff: up fast, then gone
+					local u = age / 0.35
+					local ps = (0.35 + u * 0.6) * grow
+					r.splash.Size = Vector3.new(ps, ps, ps)
+					r.splash.CFrame = CFrame.new(rp.X, W + ps * 0.55, rp.Z)
+					r.splash.Color = ringC
+					r.splash.Transparency = ringT0 + (1 - ringT0) * u
+				else
+					r.splash.Transparency = 1
+				end
 			else
-				r.Transparency = 1
+				for _, sg in ipairs(r.segs) do
+					sg.Transparency = 1
+				end
+				r.splash.Transparency = 1
 			end
 		end
 	end)
 	K.fx("none", function()
-		if fxParts then
-			fxParts.stone.CFrame = CFrame.new(0, 5000, 0)
-			for _, r in ipairs(fxParts.rings) do
-				r.Transparency = 1
-			end
-		end
+		hideFx()
 	end)
 
 	-- lake views from the dock end ("dockout" faces the lake: +z is out over the water)
@@ -592,9 +661,12 @@ return function(K: any)
 		for i, c in ipairs({ Color3.fromRGB(120, 170, 120), Color3.fromRGB(200, 150, 60), Color3.fromRGB(110, 140, 190) }) do
 			P({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5 + (i % 2) * 0.2, 0.38, 0.38), CFrame = F(1.2 + i * 0.55, 3.8 + (i % 2) * 0.1, Z + 0.32) * uprightCF(), Color = c, Material = Enum.Material.Glass, Transparency = 0.2 })
 		end
-		for _, sg in ipairs({ -1, 1 }) do -- crossed oars, top middle
-			P({ Size = Vector3.new(0.16, 3.0, 0.08), CFrame = F(0.2, 5.6, Z + 0.2) * CFrame.Angles(0, 0, math.rad(32 * sg)), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood })
-			P({ Size = Vector3.new(0.5, 0.9, 0.06), CFrame = F(0.2, 5.6, Z + 0.22) * CFrame.Angles(0, 0, math.rad(32 * sg)) * CFrame.new(0, 1.45, 0), Color = Color3.fromRGB(170, 60, 50), Material = Enum.Material.Wood })
+		-- two oars stood on the floor, leaning on the wall at the photo end, blades down, tops (3.4) under the seated heads
+		-- (round 3, F22 s28c: crossed high in the middle they stuck up behind Gus's hat like antlers)
+		for i, o in ipairs({ { 3.25, 9 }, { 3.75, -5 } }) do
+			local cf = F(o[1], 1.75, Z + 0.25 + i * 0.1) * CFrame.Angles(math.rad(-6), 0, math.rad(o[2]))
+			P({ Size = Vector3.new(0.16, 3.0, 0.08), CFrame = cf, Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood })
+			P({ Size = Vector3.new(0.5, 0.9, 0.06), CFrame = cf * CFrame.new(0, -1.1, 0.02), Color = Color3.fromRGB(170, 60, 50), Material = Enum.Material.Wood })
 		end
 		return {}
 	end
@@ -704,12 +776,13 @@ return function(K: any)
 		-- Dec 14: brick cellar; Gus on the right of frame, the chained trophy table under its bulb on the left, the
 		-- chained trophy wall behind both (framed on a point between them, not the table: F19 cut it at the edge)
 		s.set("basement", "night")
-		local g = s.add("Gus", { pos = { -1.6, 0.3 }, yaw = 0, pose = "lantern", face = "sad", hold = "lantern" })
+		-- round 3 (F22: "no lantern and no chains read; arms hang stiff", and the solver swung the lens 60 deg because his
+		-- face sat at the frame edge): the lantern hugged to his belly in folded arms (lit wick, in the middle of the
+		-- frame, its light on his chest), the head glancing to the cups and back; Gus in to -1.1 and the table in to 1.4 so both sit inside the ~+-2.6 studs a 9:16 frame shows at 6.6
+		local g = s.add("Gus", { pos = { -1.1, 0.3 }, yaw = 10, pose = "cross", face = "sad", hold = "lantern" })
 		g.look(0, 0, -9) -- head down but the face still reads under the hat brim
-		g.clip(0.5, "lookaround", { speed = 0.8 }) -- glances over at the cups and back (arms stay on the lantern)
-		-- fix round (F21 review: "lantern nearly out of frame bottom-left"): aim 0.4 lower so the lantern and the
-		-- warm light on him sit inside the frame; the trophy wall stays behind his head
-		s.push({ 0.05, 3.0, -0.5 }, 7.2, 6.6, { h = 0.9, yaw = -8 })
+		g.clip(0.35, "lookaround", { speed = 0.8 }) -- glances over at the cups and back (arms stay on the lantern)
+		s.push({ 0.15, 3.0, -0.5 }, 7.2, 6.6, { h = 0.9, yaw = -8 })
 		s.sfx(0.15, "ding", nil, -3)
 	end)
 	shot("s18", 57, 59, "close on Gus in the basement, lantern light on his face, the chained trophy wall behind his head", function(s)
@@ -722,7 +795,9 @@ return function(K: any)
 		g.look(0.34, 0, -11)
 		g.shakeHead(0.4)
 		g.look(0.48, 0, -15)
-		s.push(g, "CU", 3.1, { h = 0.15 })
+		-- round 3 (F22: "hat brim shades the eyes", skin orange): lens ~10 deg lower, under the brim (the warm lights are
+		-- halved in world.lua)
+		s.push(g, "CU", 3.1, { h = -0.4 })
 	end)
 	shot("s18b", 60, 63, "WIDE, low: the rope across the old throwing dock in front, the mayor pacing behind it on guard", function(s)
 		-- Fable: lens just over rope height so the rope crosses the bottom third in front; posts out of frame; he paces
@@ -1283,7 +1358,8 @@ return function(K: any)
 		n.pose(0.3, "crouch")
 		n.clip(0.35, "pickup", { speed = 0.9 })
 		n.face(0.6, "lookup")
-		s.prop("bottle", { pos = { -0.3, 2.2 }, y = 0, yaw = 20 })
+		-- round 3 (F22: "the bottle lying at the waterline"): 0.4 further up the sand (still ~2.6 off the lens at the end)
+		s.prop("bottle", { pos = { -0.3, 2.6 }, y = 0, yaw = 20 })
 		s.glide({ 0.8, 1.5, 5.8 }, { 0.4, 1.3, 5.1 }, { -0.5, 1.8, 1.2 }, { -0.4, 1.6, 1.4 }, { fixed = true, fov = 62 })
 		s.sfx(0.1, "sparkle")
 	end)
