@@ -708,7 +708,7 @@ local function applyActor(s: any, A: any, lt: number)
 		-- never an A-pose (blind gate F1: arms hanging still read as a T/A-pose on R6): a resting actor always has
 		-- a hand up and moving, like the reference's people mid-sentence; talking makes it bigger
 		local gest = 0
-		if action < 0.5 and not moving and pose == "rest" and not holdingNow and not A.still and clipW < 0.5 then
+		if action < 0.5 and not moving and pose == "rest" and not holdingNow and not A.still and (clipW < 0.5 or not (clipV and (clipV.RightShoulder or clipV.LeftShoulder))) then -- head-only clips (lookaround) keep the arms acting
 			gest = math.max(0.75, A.talkNow or 0) * (1 - action * 2)
 		end
 		if gest > 0 then

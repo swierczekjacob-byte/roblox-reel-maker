@@ -779,7 +779,7 @@ local P: { [string]: { [string]: { number } } } = {
 	think = { RightShoulder = { 2.15, 0, -0.45 }, LeftShoulder = { 0.6, 0, 0.55 }, Neck = { 0.18, 0, 0.12 } },
 	fists = { RightShoulder = { 1.3, 0.5, 0 }, LeftShoulder = { 1.25, -0.5, 0 }, Waist = { -0.08, 0, 0 } },
 	reach = { RightShoulder = { 1.7, 0, 0 }, LeftShoulder = { 0.35, 0, 0 }, Waist = { -0.15, 0, 0 }, Neck = { 0.1, 0, 0 } },
-	recoil = { RightShoulder = { 2.2, 0.9, 0.2 }, LeftShoulder = { 2.1, -0.9, -0.2 }, Waist = { 0.2, 0, 0 }, Neck = { -0.1, 0, 0 } }, -- hands up in front of the face
+	recoil = { RightShoulder = { 1.6, 0.7, 0.3 }, LeftShoulder = { 1.5, -0.7, -0.3 }, Waist = { 0.2, 0, 0 }, Neck = { -0.1, 0, 0 } }, -- hands up at the chest (F17: at face height they hid it)
 	slump = { RightShoulder = { -0.05, 0, 0 }, LeftShoulder = { -0.05, 0, 0 }, Neck = { -0.45, 0, 0 }, Waist = { -0.18, 0, 0 } },
 	hold = { RightShoulder = { 0.6, 0, -0.1 }, LeftShoulder = { 0.12, 0, 0 }, Neck = { -0.35, 0, 0 } },
 	phone = { RightShoulder = { 1.9, 0, -0.35 }, LeftShoulder = { 0.1, 0, 0 }, Neck = { -0.4, 0, 0 } },
@@ -2748,7 +2748,7 @@ local function applyActor(s: any, A: any, lt: number)
 		-- never an A-pose (blind gate F1: arms hanging still read as a T/A-pose on R6): a resting actor always has
 		-- a hand up and moving, like the reference's people mid-sentence; talking makes it bigger
 		local gest = 0
-		if action < 0.5 and not moving and pose == "rest" and not holdingNow and not A.still and clipW < 0.5 then
+		if action < 0.5 and not moving and pose == "rest" and not holdingNow and not A.still and (clipW < 0.5 or not (clipV and (clipV.RightShoulder or clipV.LeftShoulder))) then -- head-only clips (lookaround) keep the arms acting
 			gest = math.max(0.75, A.talkNow or 0) * (1 - action * 2)
 		end
 		if gest > 0 then
