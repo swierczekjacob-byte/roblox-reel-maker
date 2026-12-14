@@ -46,6 +46,12 @@ KIND_REL = {
     # a reveal hit has to beat the voice for its 0.4 s to read as a burst (refs: ~1 burst 4 dB over the 3 s median per 10 s)
     "impact": 1, "tock": -1, "button": 1, "swell": -12,
 }
+# kinds that only exist as recorded/generated takes in an --sfx-lib folder (maker/ai/sfx_lib.py), no synth
+LIB_ONLY = {"splash": ("hit", -12), "skip": ("move", -15), "crowd": ("move", -17)}
+for _k, (_c, _r) in LIB_ONLY.items():
+    CLASS.setdefault(_k, _c)
+    KIND_REL.setdefault(_k, _r)
+SFX_LIB: str | None = None  # --sfx-lib DIR: DIR/<kind>/*.wav replace that kind's synth
 HITS = ("impact", "boom", "tock", "button")  # the bed drops out just before these so they land in a gap
 
 
@@ -301,7 +307,29 @@ KINDS = {
 }
 
 
+def lib_take(kind: str, seed: int) -> tuple[np.ndarray, int] | None:
+    """A take from SFX_LIB/<kind>/ picked by seed, as (samples at SR, peak index): the peak is the loudest 10 ms."""
+    d = os.path.join(SFX_LIB, kind) if SFX_LIB else ""
+    files = sorted(f for f in os.listdir(d) if f.lower().endswith(".wav")) if d and os.path.isdir(d) else []
+    if not files:
+        return None
+    y, sr = sf.read(os.path.join(d, files[seed % len(files)]), dtype="float64", always_2d=True)
+    y = y.mean(axis=1)
+    if sr != SR:
+        y = np.interp(np.linspace(0, len(y) - 1, int(len(y) * SR / sr)), np.arange(len(y)), y)
+    w = max(1, SR // 100)
+    env = np.convolve(np.abs(y), np.ones(w) / w, mode="same")
+    return y, int(np.argmax(env))
+
+
 def render(kind: str, params: dict, seed: int) -> tuple[np.ndarray, int]:
+    took = lib_take(kind, seed)
+    if took is not None:
+        x, pk = took
+        x = x / (np.max(np.abs(x)) + 1e-9)
+        x = x * db(VOICE_LUFS + KIND_REL[kind] - loudest(x))
+        top = np.max(np.abs(x))
+        return (x * db(-3) / top if top > db(-3) else x), pk
     if kind not in KINDS:
         sys.exit(f"[ReelSound] unknown kind {kind!r}. Kinds: {' '.join(sorted(KINDS))}")
     params = dict(params or {})
@@ -528,7 +556,10 @@ def main() -> None:
     ap.add_argument("--demo", metavar="OUTDIR")
     ap.add_argument("--music", help="music bed from maker/music.py, ducked under the voice")
     ap.add_argument("--sections", help="the part's music.json: the voice level follows its sections too")
+    ap.add_argument("--sfx-lib", help="folder of <kind>/*.wav takes (maker/ai/sfx_lib.py); those kinds play the takes")
     args = ap.parse_args()
+    global SFX_LIB
+    SFX_LIB = args.sfx_lib
     if args.demo:
         os.makedirs(args.demo, exist_ok=True)
         for kind in sorted(KINDS):
