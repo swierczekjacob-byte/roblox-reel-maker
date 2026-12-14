@@ -110,7 +110,7 @@ return function(K: any)
 		fxParts.glow.Enabled = lit
 		-- a light inside a part never lights that part (run F11: "a big plain grey disc"): the glowing stone is neon
 		fxParts.stone.Material = lit and Enum.Material.Neon or Enum.Material.Slate
-		fxParts.stone.Color = lit and Color3.fromRGB(255, 205, 130) or Color3.fromRGB(120, 128, 135)
+		fxParts.stone.Color = lit and Color3.fromRGB(255, 150, 40) or Color3.fromRGB(120, 128, 135) -- deep gold: the pale gold bloomed to a white blob (gate 7)
 		for i, r in ipairs(fxParts.rings) do
 			local touchK = math.floor(k) - (i - 1)
 			local age = (k - touchK) * hop / speed
@@ -175,25 +175,28 @@ return function(K: any)
 	-- skipping on the night lake right behind him, then the stone itself
 	-- gate 6: "nothing strange is shown in the first 3 s": open on the impossible thing itself (the glowing stone
 	-- skipping on the night lake by itself, close, a hit on frame 1), THEN the narrator's shocked face
-	shot("s01", 0, 3, "HOOK: the glowing stone skipping across the night lake by itself, close and low, rings on every hop", function(s)
+	-- HOOK (blind gate 7: opening on empty water read as nothing; the refs open on a face with stakes inside 0.5 s):
+	-- frame 1 is the narrator's shocked face at night with the glowing stone hopping away over the lake behind him
+	shot("s01", 0, 3, "HOOK: the narrator's shocked face at night, the glowing stone skipping across the lake right behind him", function(s)
+		s.set("dockout", "night")
+		s.fx("skip", { t = 0.35, glow = true, speed = 8, size = 2.2 })
+		local n = s.add("Narr", { yaw = 180, face = "shock" })
+		n.look(0.45, 40, 0) -- glances round to look at it
+		s.push(n, "MED", 4.6, { yaw = 25, h = -0.4, roll = -5 })
+		s.crash(0.02, 0.55)
+		s.shake(0.02, 0.03, 0.25)
+		s.sfx(0, "boom", nil, -2)
+		s.sfx(0.3, "tick")
+		s.sfx(0.75, "tick")
+	end)
+	shot("s01b", 4, 6, "the glowing stone skipping across the night lake by itself, close and low, rings on every hop", function(s)
 		s.set("dockout", "night")
 		s.fx("skip", { t = 0.8, glow = true, speed = 9, size = 1.6 })
 		-- side-on, a little above the water: the stone crosses the frame hop by hop and the rings read (run F13: from
 		-- behind, low, it only shrank toward the horizon)
 		s.glide({ 7.5, 2.8, 7 }, { 7.5, 2.7, 9.5 }, { 0, 0.6, 12 }, { 0, 0.6, 19 }, { fixed = true, fov = 55 })
-		s.sfx(0, "boom", nil, -2)
+		s.sfx(0.02, "whoosh")
 		s.sfx(0.3, "tick")
-		s.sfx(0.75, "tick")
-	end)
-	shot("s01b", 4, 6, "close on the narrator at night, eyes wide, the stone glowing out on the lake behind him", function(s)
-		s.set("dockout", "night")
-		s.fx("skip", { t = 2.0, glow = true, speed = 9, size = 1.6 })
-		local n = s.add("Narr", { yaw = 180, face = "shock" })
-		n.clip(0.15, "lookaround", { speed = 1.6 })
-		s.push(n, "MCU", 3.4, { yaw = 10, h = -0.3, roll = -6 })
-		s.crash(0.02, 0.62)
-		s.shake(0.08, 0.02, 0.3)
-		s.sfx(0.02, "thud", nil, -2)
 	end)
 	shot("s03", 7, 10, "the narrator at the dock end at night, lantern up, the stone skipping out behind him", function(s)
 		s.set("dockout", "night")

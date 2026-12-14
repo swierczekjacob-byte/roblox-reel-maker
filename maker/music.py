@@ -83,7 +83,7 @@ def kick(vel: float = 1.0) -> np.ndarray:
 def hat(rng: np.random.Generator, vel: float = 1.0) -> np.ndarray:
     n = int(0.06 * SR)
     b, a = butter(2, 7000 / (SR / 2), "high")
-    return lfilter(b, a, rng.standard_normal(n)) * np.exp(-np.arange(n) / SR * 70) * vel * 0.5
+    return lfilter(b, a, rng.standard_normal(n)) * np.exp(-np.arange(n) / SR * 70) * vel * 0.22  # softer hats (gate 7: the bed read as a constant hiss)
 
 
 def tick(vel: float = 1.0) -> np.ndarray:

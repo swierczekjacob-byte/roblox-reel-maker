@@ -638,6 +638,26 @@ local function applyActor(s: any, A: any, lt: number)
 			A.talkNow = math.min(smooth((lt - tw.t) / 0.25), smooth((tw.t1 - lt) / 0.25))
 		end
 	end
+	-- arms toward the lens fold down (blind gate 7: on a camera in front, an R6 arm raised 20-90 deg forward points
+	-- at the lens, and the close lens throws it out to the frame edge: "T-pose" at 1.5-4, 43-48, 56-59 s). With the
+	-- camera within ~65 deg of the actor's front and close, forward raises below overhead are cut to a hang with a
+	-- small swing; pointing, overhead poses and throws are kept.
+	local fold = 0
+	do
+		local torso = c.rig:FindFirstChild("Torso") :: BasePart?
+		local ck = lastKey(A.clips, lt)
+		local clipName = ck and ck.v
+		if s._lens and torso and pose ~= "point" and pose ~= "point_l" and clipName ~= "throw" and clipName ~= "pickup" then
+			local to = s._lens - torso.Position
+			local tf = Vector3.new(to.X, 0, to.Z)
+			local lk3 = torso.CFrame.LookVector
+			local lf = Vector3.new(lk3.X, 0, lk3.Z)
+			if tf.Magnitude > 0.1 and lf.Magnitude > 0.1 then
+				local front = lf.Unit:Dot(tf.Unit)
+				fold = math.clamp((front - 0.4) / 0.35, 0, 1) * math.clamp((9 - tf.Magnitude) / 2.5, 0, 1)
+			end
+		end
+	end
 	for name, j in pairs(joints(c.rig)) do
 		local va = pa[name] or { 0, 0, 0 }
 		local vb = pb[name] or { 0, 0, 0 }
@@ -719,6 +739,10 @@ local function applyActor(s: any, A: any, lt: number)
 			x = lerpN(x, cv[1], clipW)
 			y = lerpN(y, cv[2], clipW)
 			z = lerpN(z, cv[3], clipW)
+		end
+		if fold > 0 and (name == "RightShoulder" or name == "LeftShoulder") and x > 0.3 then
+			local taper = 1 - smooth((x - 1.8) / 0.5) -- overhead (wave, cheer, hands on head) stays
+			x = lerpN(x, 0.3 + (x - 0.3) * 0.2, fold * taper)
 		end
 		setJoint(j, x, y, z)
 	end
@@ -901,6 +925,10 @@ local function frame(t: number)
 	end
 	local lt = math.max(0, t - s.t0)
 	applyLook(s.look or REC.look)
+	if s._lens == nil then -- first frame of a shot: the arm fold needs a lens before the camera runs
+		local cf0 = camAt(s, lt)
+		s._lens = cf0.Position
+	end
 	for _, A in ipairs(s.actors) do
 		applyActor(s, A, lt)
 	end
@@ -922,6 +950,7 @@ local function frame(t: number)
 	cardLabel.Visible = card ~= nil
 	cardLabel.Text = card or ""
 	local cf, fov, focus = camAt(s, lt)
+	s._lens = cf.Position
 	camWant = { cf = cf, fov = fov }
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.FieldOfView = fov
@@ -1088,9 +1117,51 @@ local function subjectsNow(s: any, lt: number): { any }
 	end
 	return out
 end
+-- share of the 9:16 crop covered by something solid right in front of the lens (an arm, a shoulder, a box) that is
+-- much nearer than the subject (blind gate 7: limbs and boxes filled a third to two thirds of the frame at 2.0, 26.5,
+-- 28.5, 34.0 and 60.5 s). Floors at the bottom of a low shot do not count.
+local nearP = RaycastParams.new()
+nearP.FilterType = Enum.RaycastFilterType.Exclude
+nearP.IgnoreWater = true
+local function nearCover(cf: CFrame, fov: number, subDist: number): number
+	local vp = cam.ViewportSize
+	local aspect = vp.X / math.max(vp.Y, 1)
+	local cropW = math.min(1, (vp.Y * 9 / 16) / math.max(vp.X, 1))
+	local th = math.tan(math.rad(fov / 2))
+	local reach = math.clamp(subDist * 0.6, 1.2, 3.2)
+	nearP.FilterDescendantsInstances = lensIgnore()
+	local hit, n = 0, 0
+	for i = 0, 5 do
+		for j = 0, 8 do
+			local cx, cy = 0.08 + i * 0.168, 0.05 + j * 0.1125
+			local nx = ((0.5 + (cx - 0.5) * cropW) - 0.5) * 2
+			local ny = (0.5 - cy) * 2
+			local dir = cf:VectorToWorldSpace(Vector3.new(nx * th * aspect, ny * th, -1)).Unit
+			n += 1
+			local r = workspace:Raycast(cf.Position, dir * reach, nearP)
+			local h = r and r.Instance
+			if h and h:IsA("BasePart") and not h:IsA("Terrain") and h.Transparency < 0.5 and h.LocalTransparencyModifier < 0.5 and r.Normal.Y < 0.7 then
+				hit += 1
+			end
+		end
+	end
+	return hit / math.max(n, 1)
+end
 local function solveScore(s: any, lt: number, subs: { any }, close: boolean): (number, string?)
 	local cf, fov = camAt(s, lt)
 	local pen, why = 0, nil
+	do
+		local sd = math.huge
+		for _, sb in ipairs(subs) do
+			sd = math.min(sd, (sb.pos - cf.Position).Magnitude)
+		end
+		local cover = nearCover(cf, fov, sd < math.huge and sd or 5)
+		local lim = (s.camMove and s.camMove.kind == "ots") and 0.3 or 0.15
+		if cover > lim then
+			pen += 6
+			why = why or string.format("near block %d%%", math.floor(cover * 100 + 0.5))
+		end
+	end
 	for _, sb in ipairs(subs) do
 		local camP = cf.Position
 		local toCam = flat(camP - sb.pos)
