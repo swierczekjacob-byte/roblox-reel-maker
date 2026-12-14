@@ -549,7 +549,7 @@ return function(K: any)
 	-- ACTION: MED actor mid-pose (side-on, the stone flying behind) instead of a second back shot
 	shot("s44", 184, 189, "side-on low: the narrator winds up and throws at night, the stone skimming away", function(s)
 		s.set("dockout", "night")
-		s.fx("skip", { t = -0.45, glow = false })
+		s.fx("skip", { t = -0.45, glow = true, size = 1.6 }) -- night: a grey stone never showed (F17)
 		local n = s.add("Narr", { face = "determined", hold = "stone" })
 		local sp = 1.0 / math.max(s.dur * 0.9, 0.7)
 		n.clip(0, "throw", { speed = sp })
