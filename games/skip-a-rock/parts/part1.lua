@@ -323,11 +323,8 @@ return function(K: any)
 		m.talk(0, s.dur)
 		m.act(0.1, "rest", 0.1) -- arm swings down ...
 		m.act(0.52, "rest", 0.1) -- ... and slaps back up onto the board (lands ~0.38 and ~0.8)
-		-- s01b opened on one frame of white hair and the stock smile (F21): the narrator's hair and faces load on his
-		-- first appearance. He stands here behind the lens (never in frame) wearing both s01b faces, so they are in
-		-- before the cut.
-		local warm = s.add("Narr", { pos = { -4.0, 9.8 }, yaw = 180, face = "gasp" })
-		warm.face(0.45, "shock")
+		-- (F23: a hidden "warm-up" narrator behind the lens filled the whole frame with his back: never park actors
+		-- near a fixed lens)
 		s.glide({ -2.0, 3.0, 8.2 }, { -2.1, 3.05, 7.7 }, { -5.0, 2.7, -1.0 }, { -5.0, 3.2, -1.0 }, { fixed = true, fov = 70 })
 		s.crash(0.36, 0.8)
 		s.shake(0.05, 0.02, 0.18)
