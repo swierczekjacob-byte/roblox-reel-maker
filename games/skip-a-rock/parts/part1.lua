@@ -177,8 +177,10 @@ return function(K: any)
 	-- skipping on the night lake by itself, close, a hit on frame 1), THEN the narrator's shocked face
 	shot("s01", 0, 3, "HOOK: the glowing stone skipping across the night lake by itself, close and low, rings on every hop", function(s)
 		s.set("dockout", "night")
-		s.fx("skip", { t = 0.9, glow = true, speed = 9, size = 1.6 })
-		lakeLow(s)
+		s.fx("skip", { t = 0.8, glow = true, speed = 9, size = 1.6 })
+		-- side-on, a little above the water: the stone crosses the frame hop by hop and the rings read (run F13: from
+		-- behind, low, it only shrank toward the horizon)
+		s.glide({ 7.5, 2.8, 7 }, { 7.5, 2.7, 9.5 }, { 0, 0.6, 12 }, { 0, 0.6, 19 }, { fixed = true, fov = 55 })
 		s.sfx(0, "boom", nil, -2)
 		s.sfx(0.3, "tick")
 		s.sfx(0.75, "tick")
