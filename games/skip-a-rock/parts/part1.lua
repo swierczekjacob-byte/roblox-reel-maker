@@ -241,6 +241,9 @@ return function(K: any)
 			* CFrame.Angles(0, t * 25, 0)
 		fxParts.stone.CFrame = cf
 		fxParts.stone.Transparency = 0
+		if env.key then
+			env.key("stone", cf.Position) -- camera pass 3: lens checks keep the skipping stone in frame
+		end
 		-- lit: the stone itself warms a little (it is not lit by its own light) inside a faint halo
 		fxParts.stone.Color = lit and Color3.fromRGB(176, 140, 104) or Color3.fromRGB(112, 108, 104)
 		fxParts.halo.CFrame = cf
