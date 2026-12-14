@@ -1,6 +1,6 @@
 
 -- ============================================================ evaluating the recorded keys at a shot's local time
-local DIST = { CU = 3.3, MCU = 4.6, MED = 6.5, FULL = 9, WIDE = 14 }
+local DIST = { ECU = 2.4, CU = 3.3, MCU = 4.6, MED = 6.5, FULL = 9, WIDE = 14 }
 local function distOf(d: any): number
 	if type(d) == "number" then
 		return d
@@ -147,37 +147,6 @@ local function actorPoint(s: any, A: any, part: string, lt: number): Vector3
 end
 
 -- ============================================================ camera
-local function resolveTarget(s: any, x: any, lt: number, dist: number): (Vector3, Vector3)
-	-- returns aim point and the "front" direction the camera is placed from
-	if type(x) == "table" and x.faces then -- an actor
-		local part = dist <= 4.2 and "head" or "chest"
-		local cf = actorCF(s, x, 0)
-		local off = part == "head" and -UP * 0.1 or (dist <= 8 and UP * 0.5 or Vector3.zero)
-		return actorPoint(s, x, part, lt) + off, cf.LookVector
-	elseif type(x) == "table" and x.actor then -- a.head(t) / chest / feet
-		local cf = actorCF(s, x.actor, 0)
-		local lift = (x.part == "chest" and dist <= 4.2) and UP * 0.6 or Vector3.zero -- inserts keep the chin in frame
-		return actorPoint(s, x.actor, x.part, x.t or lt) + lift, cf.LookVector
-	elseif type(x) == "table" and x.kind and x.moves then -- a prop
-		local m = s._propModels and s._propModels[x.n]
-		local p = m and m.PrimaryPart and m.PrimaryPart.Position or xzWorld(s, x.pos)
-		return p, setCF(s).LookVector
-	elseif type(x) == "string" and DRESS[x] then
-		return DRESS[x].Position, setCF(s).LookVector
-	elseif type(x) == "table" and type(x[1]) == "number" then -- {x, y, z} in the set frame
-		local b = setCF(s)
-		return (b * CFrame.new(x[1], x[2] or 0, -(x[3] or 0))).Position, b.LookVector
-	end
-	return setCF(s).Position + UP * 4, setCF(s).LookVector
-end
-local function heightFor(d: number): number
-	if d <= 4.2 then
-		return 0.05
-	elseif d <= 8 then
-		return 0.45
-	end
-	return 3 + (d - 8) * 0.35 -- wide = the player camera: high, looking down at the place
-end
 -- the reference reels shoot on a wide lens close to the actors (strong perspective, big foreground):
 -- wider FOV than a plain camera, and the camera moved in so the framing (head+shoulders, waist-up, full) is kept
 local OLD_FOV = function(d: number): number
@@ -197,18 +166,196 @@ local function lensK(d: number): number -- distance factor that keeps the framin
 	return math.tan(math.rad(OLD_FOV(d) / 2)) / math.tan(math.rad(fovFor(d) / 2)) * frameK(d)
 end
 -- portrait frames are narrow (vertical FOV 45 at close range shows only 2 x d x 0.41 studs): close distances are
--- pushed out so a CU holds head + shoulders and a chest insert never fills the frame with a shirt
+-- pushed out so a CU holds head + shoulders and a chest insert never fills the frame with a shirt. ECU (under 3
+-- studs, engine pass Dec 14) is the refs' face-filling close-up: no floor, the face fills ~3/4 of the width.
 local function lensDist(d: number): number
-	if d <= 4.2 then
+	if d < 3 then
+		return d * 1.5
+	elseif d <= 4.2 then
 		return math.max(d * 1.5, 5.2) -- gate review: CUs cut foreheads at 4.6; lane 5 run 2: CU at 4.0 still read as a face filling the frame
 	end
 	return d
 end
--- gate 3: "camera nearly always eye level, square on": unless a shot names its height, shots rotate eye / low /
--- high / eye so cuts change angle like the reference (low = hero up-angle, high = looking down on the subject)
-local ANGLE_STEP = { 0, -0.75, 1.1, 0.25 }
+-- lens distance from the aim point for a push size (studs)
+local function pushReach(d: number): number
+	return lensDist(d) * lensK(d)
+end
+-- how far below the head centre an actor target aims: ~19% of the framed height, so the face sits on the upper
+-- third line (refs: head centres at 0.25-0.32 of the height) and body, water and set fill the rest instead of sky
+-- over the head; wides aim at the waist so feet and ground are in
+local function aimDrop(d: number): number
+	local H = 2 * pushReach(d) * math.tan(math.rad(fovFor(d) / 2))
+	if d > 8 then
+		return math.min(H * 0.2, 2.6)
+	end
+	return H * 0.19
+end
+-- where the lens is PLACED from (below the head centre): the pre-Dec 14 aim points (CU 0.1, MED chest + 0.5, wide
+-- chest), kept so a written o.h puts the lens exactly where it was (solved and filmed positions stay valid); only
+-- the look moves down to aimDrop
+local function anchorDrop(d: number): number
+	return d <= 4.2 and 0.1 or (d <= 8 and 0.9 or 1.4)
+end
+-- lens height over the anchor for a wanted elevation (deg) of the lens seen from the face (+ = looking down on it)
+local function hForElev(d: number, elev: number): number
+	return anchorDrop(d) + math.tan(math.rad(elev)) * pushReach(d)
+end
+local function heightFor(d: number): number
+	if d <= 8 then
+		return hForElev(d, 3) -- eye level, a touch above
+	end
+	return 3 + (d - 8) * 0.35 -- wide = the player camera: high, looking down at the place
+end
+local function resolveTarget(s: any, x: any, lt: number, dist: number): (Vector3, Vector3, Vector3)
+	-- returns aim point, the "front" direction the camera is placed from, and the point the lens is placed from
+	if type(x) == "table" and x.faces then -- an actor
+		-- engine pass (Dec 14): the aim sits below the head by a share of the framed height, so the face lands in the
+		-- upper third (refs) and the frame fills with body, water and set instead of sky over the head
+		local cf = actorCF(s, x, 0)
+		local hd = actorPoint(s, x, "head", lt)
+		local o = s.camMove and s.camMove.o
+		if o and o.third == false then -- opt-out: the old centred aim
+			return hd - UP * anchorDrop(dist), cf.LookVector, hd - UP * anchorDrop(dist)
+		end
+		-- a crash zoom narrows the lens round the aim: the drop shrinks with it so the head stays put in the frame
+		local ck = 1
+		for _, a in ipairs(s.accents) do
+			if a.kind == "crash" and lt >= a.t then
+				ck *= lerpN(1, a.v, smooth((lt - a.t) / 0.1))
+			end
+		end
+		return hd - UP * (aimDrop(dist) * (s._armK or 1) * ck), cf.LookVector, hd - UP * anchorDrop(dist)
+	elseif type(x) == "table" and x.actor then -- a.head(t) / chest / feet
+		local cf = actorCF(s, x.actor, 0)
+		local lift = (x.part == "chest" and dist <= 4.2) and UP * 0.6 or Vector3.zero -- inserts keep the chin in frame
+		return actorPoint(s, x.actor, x.part, x.t or lt) + lift, cf.LookVector
+	elseif type(x) == "table" and x.kind and x.moves then -- a prop
+		local m = s._propModels and s._propModels[x.n]
+		local p = m and m.PrimaryPart and m.PrimaryPart.Position or xzWorld(s, x.pos)
+		return p, setCF(s).LookVector
+	elseif type(x) == "string" and DRESS[x] then
+		return DRESS[x].Position, setCF(s).LookVector
+	elseif type(x) == "table" and type(x[1]) == "number" then -- {x, y, z} in the set frame
+		local b = setCF(s)
+		return (b * CFrame.new(x[1], x[2] or 0, -(x[3] or 0))).Position, b.LookVector
+	end
+	return setCF(s).Position + UP * 4, setCF(s).LookVector
+end
+-- ============================================================ camera grammar (engine pass, Dec 14)
+-- Measured on the 3 refs (30 frames, /tmp/board/ref_*.jpg): sizes ECU/BCU 23%, MCU 20%, MED (knees/waist up) 33%,
+-- wide 10%, inserts/overhead 13%; heights low 30%, high 30%, eye 40%; a strong dutch on ~15%. Where a shot leaves
+-- them out the kit picks size (no camera written), lens height (no o.h) and roll (no o.roll) to reproduce that mix,
+-- never repeating the previous shot's size + height. Written values always win.
+local ELEV = { low = -14, eye = 3, high = 24 } -- lens elevation seen from the face, degrees
+local H_CYCLE = { "eye", "low", "high", "eye", "low", "eye", "high" }
+local SIZE_CYCLE = { "MED", "CU", "MCU", "MED", "ECU", "FULL", "MED", "MCU", "CU", "WIDE" }
 local function autoH(s: any, d: number): number
-	return heightFor(d) + ANGLE_STEP[((s.i or 0) % #ANGLE_STEP) + 1] * (d <= 4.2 and 0.8 or 1)
+	local g = s._gramH or "eye"
+	if d > 8 then
+		return g == "low" and hForElev(d, -8) or heightFor(d) -- wides: the high player camera, or a low ground-level wide
+	end
+	return hForElev(d, ELEV[g])
+end
+-- shot size by the framed height at the subject (pure: written numbers only, the same in Studio and the cloud)
+local function shotSize(s: any): string
+	local c = s.camMove
+	if not c then
+		return "WIDE"
+	end
+	local o = c.o or {}
+	local D, fov
+	if c.kind == "push" then
+		local d = (distOf(c.d0) + distOf(c.d1 or c.d0)) / 2
+		D, fov = pushReach(d), o.fov or fovFor(d)
+	elseif c.kind == "orbit" then
+		local d = o.dist or 6.5
+		D, fov = d * lensK(d), o.fov or fovFor(d)
+	elseif c.kind == "track" then
+		local d = c.dist or 8
+		D, fov = d * lensK(d), o.fov or fovFor(d)
+	elseif c.kind == "glide" then
+		local function v(t: { number }): Vector3
+			return Vector3.new(t[1], t[2] or 0, t[3] or 0)
+		end
+		D, fov = ((v(c.p0) + v(c.p1)) / 2 - (v(c.aim0) + v(c.aim1)) / 2).Magnitude, o.fov or 60
+	elseif c.kind == "ots" then
+		return "MCU"
+	else
+		return "WIDE"
+	end
+	for _, a in ipairs(s.accents) do
+		if a.kind == "crash" and a.t < s.dur * 0.5 then
+			fov *= a.v
+		end
+	end
+	local H = 2 * D * math.tan(math.rad(fov / 2))
+	return H < 3.2 and "ECU" or (H < 5.2 and "CU" or (H < 7.5 and "MCU" or (H < 11 and "MED" or (H < 16 and "FULL" or "WIDE"))))
+end
+-- lens height class of a written camera (low / eye / high by the elevation seen from the subject)
+local function shotHeight(s: any): string?
+	local c = s.camMove
+	local o = c and c.o or {}
+	local elev
+	if not c then
+		return nil
+	elseif c.kind == "push" or c.kind == "orbit" then
+		if o.h == nil then
+			return nil
+		end
+		local d = c.kind == "orbit" and (o.dist or 6.5) or (distOf(c.d0) + distOf(c.d1 or c.d0)) / 2
+		elev = math.deg(math.atan2(o.h - anchorDrop(d), pushReach(d)))
+	elseif c.kind == "track" then
+		if o.h == nil then
+			return nil
+		end
+		elev = math.deg(math.atan2(o.h, (c.dist or 8) * lensK(c.dist or 8)))
+	elseif c.kind == "glide" then
+		local p = (Vector3.new(c.p0[1], c.p0[2] or 0, c.p0[3] or 0) + Vector3.new(c.p1[1], c.p1[2] or 0, c.p1[3] or 0)) / 2
+		local a = (Vector3.new(c.aim0[1], c.aim0[2] or 0, c.aim0[3] or 0) + Vector3.new(c.aim1[1], c.aim1[2] or 0, c.aim1[3] or 0)) / 2
+		elev = math.deg(math.atan2(p.Y - a.Y, flat(p - a).Magnitude))
+	elseif c.kind == "drone" then
+		return "high"
+	else
+		return "eye"
+	end
+	return elev < -6 and "low" or (elev > 12 and "high" or "eye")
+end
+do
+	local prevSize, prevH = nil, nil
+	local repeats = {}
+	for i, s in ipairs(SHOTS) do
+		local c = s.camMove
+		if c and c.auto then -- no camera written: the size comes from the cycle, never the previous shot's size
+			for j = 0, #SIZE_CYCLE - 1 do
+				local sz = SIZE_CYCLE[(i + j - 1) % #SIZE_CYCLE + 1]
+				if sz ~= prevSize then
+					c.d0, c.d1 = sz, sz
+					break
+				end
+			end
+		end
+		local size = shotSize(s)
+		local h = shotHeight(s)
+		if h == nil and c and (c.kind == "push" or c.kind == "orbit" or c.kind == "track") then
+			for j = 0, #H_CYCLE - 1 do
+				local g = H_CYCLE[(i + j - 1) % #H_CYCLE + 1]
+				if not (size == prevSize and g == prevH) then
+					s._gramH = g
+					break
+				end
+			end
+			h = s._gramH
+		end
+		h = h or "eye"
+		s._size, s._height = size, h
+		if size == prevSize and h == prevH then
+			table.insert(repeats, s.id .. " " .. size .. "/" .. h)
+		end
+		prevSize, prevH = size, h
+	end
+	if #repeats > 0 then
+		log("gate VARIETY", "same size + height as the shot before:", table.concat(repeats, ", "))
+	end
 end
 local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, number)
 	local c = s.camMove
@@ -222,13 +369,14 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 	if c.kind == "push" then
 		local d0, d1 = distOf(c.d0), distOf(c.d1)
 		if d1 == d0 and not o.still then
-			d1 = d0 * 0.86 -- gate 3: in-shot motion was 2/3 of the refs': a held size still creeps in
+			d1 = d0 * 0.8 -- gate 3: in-shot motion was 2/3 of the refs': a held size still creeps in (0.86 -> 0.8, Dec 14)
 		end
 		local d = lerpN(d0, d1, u)
-		local aim, front = resolveTarget(s, c.target, lt, d)
+		local aim, front, anchor = resolveTarget(s, c.target, lt, d)
 		local yaw = math.rad((o.yaw or 25) * side + yawFix)
 		local dir = CFrame.Angles(0, yaw, 0) * front
-		return aim + dir * (lensDist(d) * lensK(d) * (s._distFix or 1)) + UP * (o.h or autoH(s, d)), aim, o.fov or fovFor(d)
+		local reach = pushReach(d) * (s._distFix or 1) * (s._armK or 1)
+		return (anchor or aim) + dir * reach + UP * (o.h or autoH(s, d)), aim, o.fov or fovFor(d)
 	elseif c.kind == "ots" then
 		-- over the near actor's shoulder onto the far actor's face: the lens sits behind the near head, out to one side
 		-- far enough that the line to the far face passes clear of the near hair (lateral ~1.5 at head height)
@@ -246,9 +394,9 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 		return pos:Lerp(pos + fwd * 0.35, u), aim, o.fov or 50
 	elseif c.kind == "orbit" then
 		local d = o.dist or 6.5
-		local aim, front = resolveTarget(s, c.target, lt, d)
+		local aim, front, anchor = resolveTarget(s, c.target, lt, d)
 		local yaw = math.rad(lerpN(o.yaw0 or -30, o.yaw1 or 30, u) + yawFix)
-		return aim + (CFrame.Angles(0, yaw, 0) * front) * (d * lensK(d) * (s._distFix or 1)) + UP * (o.h or heightFor(d)), aim, o.fov or fovFor(d)
+		return (anchor or aim) + (CFrame.Angles(0, yaw, 0) * front) * (d * lensK(d) * (s._distFix or 1) * (s._armK or 1)) + UP * (o.h or autoH(s, d)), aim, o.fov or fovFor(d)
 	elseif c.kind == "drone" then
 		local d = o.dist or 16
 		local aim, front = resolveTarget(s, c.target, lt, d)
@@ -270,8 +418,8 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 		perp = CFrame.Angles(0, math.rad(side < 0 and -20 or 0), 0) * perp
 		perp = CFrame.Angles(0, math.rad(yawFix), 0) * perp
 		local d0 = c.dist or math.max(6, (a - b).Magnitude * 1.8 + 3)
-		local d = d0 * lensK(d0) * (s._distFix or 1)
-		return mid + perp * d + UP * (o.h or heightFor(d0)), mid, o.fov or fovFor(d0)
+		local d = d0 * lensK(d0) * (s._distFix or 1) * (s._armK or 1)
+		return mid + perp * d + UP * (o.h or autoH(s, d0)), mid, o.fov or fovFor(d0)
 	elseif c.kind == "glide" then
 		local b = setCF(s)
 		-- heights are from the floor the actors stand on (the set origin can sit on a dock lamp or a slope:
@@ -298,18 +446,25 @@ local function camPos(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 		if k == "glide" and yawFix ~= 0 then
 			off = CFrame.Angles(0, math.rad(yawFix), 0) * off
 		end
-		pos = aim + off * (s._distFix or 1)
+		pos = aim + off * (s._distFix or 1) * (s._armK or 1)
 	end
 	return pos + UP * (s._hFix or 0), aim, fov
 end
 local function camAt(s: any, lt: number): (CFrame, number, number)
 	local pos, aim, fov = camPos(s, lt, s._yawFix or 0)
-	-- a slight dutch tilt on two shots in three, like the reference (o.roll overrides; glides stay level)
+	if s._fovK then -- arm-span guard on a written lens path: open the lens instead of moving it (never into a wall)
+		fov = math.min(fov * s._fovK, math.max(fov, 76))
+	end
+	-- dutch (engine pass Dec 14): the refs tilt hard on ~1 shot in 6, always on a low or high angle, never a slight
+	-- tilt on everything (the old +-5 on two shots in three read as wobble). o.roll overrides; glides stay level.
 	local roll = s.camMove and s.camMove.o and s.camMove.o.roll
 	if roll == nil then
 		local k = s.camMove and s.camMove.kind
-		local n = (s.i or 0) % 3
-		roll = (k == "glide" or k == nil) and 0 or (n == 1 and 5 or (n == 2 and -5 or 0))
+		local i = s.i or 0
+		roll = 0
+		if k ~= "glide" and k ~= nil and s._height ~= "eye" and i % 3 == 0 then
+			roll = (i // 3) % 2 == 0 and 8 or -8
+		end
 	end
 	for _, a in ipairs(s.accents) do
 		if a.kind == "crash" and lt >= a.t then
@@ -1112,6 +1267,131 @@ local function cropXY(cf: CFrame, fov: number, p: Vector3): (number, number, boo
 	local fx = 0.5 + nx / 2
 	return 0.5 + (fx - 0.5) / cropW, 0.5 - ny / 2, true
 end
+-- ============================================================ arm-span guard (engine pass, Dec 14)
+-- An R6 body is 4 studs across the arms. In a 9:16 crop a MED-ish framing (torso under ~80% of the width, most of
+-- the arm length in frame) puts the arms on the frame edges as two bars once the span passes ~85% of the width.
+-- Close-ups are fine (torso fills the width, arms off the sides) and so are framings with the whole silhouette in
+-- with margin. Every shot with people is checked at start, middle and end on the rest silhouette (arms down);
+-- push/orbit/track move the lens out (or in, to a close-up, when that is the smaller change and the head stays in),
+-- free glides/drones pull back along their aim line (the solver then checks the lens), fixed glides open the lens a
+-- little instead (their path is exact; a wider lens can't put it in a wall).
+-- Opt out per shot with o.arms = false.
+local ARM_LIM = 0.85
+-- dir "wide" / "tight" measures how far an in-zone actor is from leaving it that way (span / torso), nil the nearer
+local function armsBar(s: any, lt: number, dir: string?): (number, string?)
+	local cf, fov = camAt(s, lt)
+	local worst, who = 0, nil
+	for _, A in ipairs(s.actors) do
+		if not A.away and not string.match(A.key, "^C%d") and CAST[A.key] then
+			local acf = actorCF(s, A, lt)
+			local hd = actorPoint(s, A, "head", lt)
+			local r, f = acf.RightVector, acf.LookVector
+			local ax0, ax1, tx0, tx1, y0, y1 = math.huge, -math.huge, math.huge, -math.huge, math.huge, -math.huge
+			local ok = true
+			for _, sy in ipairs({ 0.5, 2.5 }) do -- shoulder top, hand
+				for _, sz in ipairs({ -0.5, 0.5 }) do
+					for _, sx in ipairs({ -1, 1 }) do
+						local base = hd - UP * sy + f * sz
+						local x, y, front = cropXY(cf, fov, base + r * (2 * sx))
+						local xt, _, front2 = cropXY(cf, fov, base + r * sx)
+						ok = ok and front and front2
+						ax0, ax1 = math.min(ax0, x), math.max(ax1, x)
+						tx0, tx1 = math.min(tx0, xt), math.max(tx1, xt)
+						y0, y1 = math.min(y0, y), math.max(y1, y)
+					end
+				end
+			end
+			local hx, _, hf = cropXY(cf, fov, hd)
+			if ok and hf and hx > -0.05 and hx < 1.05 then
+				local vis = math.clamp((1 - y0) / math.max(y1 - y0, 0.001), 0, 1)
+				local span, torso = ax1 - ax0, tx1 - tx0
+				if vis > 0.5 and span > ARM_LIM and torso < 0.8 then
+					local sr, tr = span / ARM_LIM, 0.8 / math.max(torso, 0.01)
+					local bad = dir == "wide" and sr or (dir == "tight" and tr or math.min(sr, tr))
+					if bad > worst then
+						worst, who = bad, A.key
+					end
+				end
+			end
+		end
+	end
+	return worst, who
+end
+-- every face-on head (and hat room) inside the crop
+local function headsIn(s: any, lt: number): boolean
+	local cf, fov = camAt(s, lt)
+	for _, A in ipairs(s.actors) do
+		if not A.away and CAST[A.key] then
+			local hd = actorPoint(s, A, "head", lt)
+			local _, yt, ft = cropXY(cf, fov, hd + UP * 0.75)
+			local _, yb, fb = cropXY(cf, fov, hd - UP * 0.5)
+			if not (ft and fb) or yt < 0.03 or yb > 0.9 then
+				return false
+			end
+		end
+	end
+	return true
+end
+local ARM_K = { 1.08, 0.92, 1.16, 0.85, 1.25, 0.78, 1.35, 1.5, 1.65 }
+local ARM_WIDE = { 1.08, 1.16, 1.25, 1.35, 1.5 }
+local ARM_FOV = { 1.06, 1.12, 1.18, 1.25, 1.32 }
+local function armFix(s: any, times: { number })
+	s._armK, s._fovK = nil, nil
+	local c = s.camMove
+	if not c or (c.o and c.o.arms == false) or c.kind == "ots" or #s.actors == 0 then
+		return
+	end
+	local function worstAt(dir: string?): (number, string?)
+		local w, who = 0, nil
+		for _, tm in ipairs(times) do
+			local b, k = armsBar(s, tm, dir)
+			if b > w then
+				w, who = b, k
+			end
+		end
+		return w, who
+	end
+	local w0, who0 = worstAt()
+	if w0 <= 1 then
+		return
+	end
+	local path = c.kind == "glide" or c.kind == "drone" -- a written path: only ever wider
+	local useFov = path and c.o and c.o.fixed -- fixed: the lens stays put, the lens opens
+	local best, bestW = nil, w0
+	local wideW, tightW = worstAt("wide"), worstAt("tight") -- progress so far each way (a partial fix still helps)
+	local span0 = wideW * ARM_LIM
+	for _, k in ipairs(useFov and ARM_FOV or (path and ARM_WIDE or ARM_K)) do
+		if useFov then
+			s._fovK = k
+		else
+			s._armK = k
+		end
+		local w = worstAt()
+		local prog = worstAt(k > 1 and "wide" or "tight")
+		local ref = k > 1 and wideW or tightW
+		if k < 1 then -- tighter only while every head stays in with hat room (heads come first)
+			for _, tm in ipairs(times) do
+				if not headsIn(s, tm) then
+					w = math.huge
+					break
+				end
+			end
+		end
+		if w <= 1 then
+			best, bestW = k, w
+			break
+		end
+		if k > 1 and prog < ref - 0.02 then -- partial: keep the widest that still helps (never a partial close-up)
+			best, bestW, wideW = k, w, prog
+		end
+	end
+	if useFov then
+		s._fovK = best
+	else
+		s._armK = best
+	end
+	log("gate ARMS", s.id, who0 or "?", string.format("arms %.0f%% of the width", span0 * 100), best and string.format("-> %s x%.2f%s", useFov and "lens" or "distance", best, bestW > 1 and " (partly)" or "") or "-> no fix found")
+end
 -- the faces and heads the solver must keep, at the current frame
 local function subjectsNow(s: any, lt: number): { any }
 	local out = {}
@@ -1187,6 +1467,10 @@ local function solveScore(s: any, lt: number, subs: { any }, close: boolean): (n
 			why = why or string.format("near block %d%%", math.floor(cover * 100 + 0.5))
 		end
 	end
+	if s._armsOn and armsBar(s, lt) > 1 then
+		pen += 3
+		why = why or "arms bar the frame"
+	end
 	for _, sb in ipairs(subs) do
 		local camP = cf.Position
 		local toCam = flat(camP - sb.pos)
@@ -1245,37 +1529,60 @@ local function checkShot(s: any)
 		frame(s.t0 + tm)
 		subsAt[i] = subjectsNow(s, tm)
 	end
-	local best, bestPen, bestWhy, firstWhy = nil, math.huge, nil, nil
 	-- o.fixed: the move is exact (an effect is staged in front of it); the solver may not swing it round its far
 	-- aim point (run F10: a 40-stud lake glide swung ~15 studs sideways and lost the hook stone)
 	local fixed = s.camMove and s.camMove.o and s.camMove.o.fixed
-	for ci, cnd in ipairs(fixed and {} or SOLVE_CANDS) do
-		s._yawFix, s._distFix, s._hFix = cnd[1], cnd[2], cnd[3]
-		local pen, why = 0, nil
-		for i, tm in ipairs(times) do
-			frame(s.t0 + tm)
-			local lb = lensBad(s, tm, cnd[1])
-			if lb then
-				pen += 100
-				why = why or lb
+	-- arm-span guard first (pure maths, no lens move for glides), then the solver keeps it (arms count 3 in its score)
+	s._yawFix, s._distFix, s._hFix = 0, 1, 0
+	do -- the guard skips the opening frame of a crash zoom (a wide first frame that snaps in is meant)
+		local gt = { times[2], times[3] }
+		local early = false
+		for _, a in ipairs(s.accents) do
+			early = early or (a.kind == "crash" and a.t < 0.25)
+		end
+		if not early then
+			table.insert(gt, 1, times[1])
+		end
+		armFix(s, gt)
+	end
+	s._armsOn = not fixed and s.camMove ~= nil and not (s.camMove.o and s.camMove.o.arms == false) and s.camMove.kind ~= "ots"
+	local function solve(): (any, number, string?, string?)
+		local best, bestPen, bestWhy, firstWhy = nil, math.huge, nil, nil
+		for ci, cnd in ipairs(fixed and {} or SOLVE_CANDS) do
+			s._yawFix, s._distFix, s._hFix = cnd[1], cnd[2], cnd[3]
+			local pen, why = 0, nil
+			for i, tm in ipairs(times) do
+				frame(s.t0 + tm)
+				local lb = lensBad(s, tm, cnd[1])
+				if lb then
+					pen += 100
+					why = why or lb
+					break
+				end
+				local p, w = solveScore(s, tm, subsAt[i], close)
+				pen += p
+				why = why or w
+				if pen >= bestPen then
+					break
+				end
+			end
+			if ci == 1 then
+				firstWhy = why
+			end
+			if pen < bestPen then
+				best, bestPen, bestWhy = cnd, pen, why
+			end
+			if pen == 0 then
 				break
 			end
-			local p, w = solveScore(s, tm, subsAt[i], close)
-			pen += p
-			why = why or w
-			if pen >= bestPen then
-				break
-			end
 		end
-		if ci == 1 then
-			firstWhy = why
-		end
-		if pen < bestPen then
-			best, bestPen, bestWhy = cnd, pen, why
-		end
-		if pen == 0 then
-			break
-		end
+		return best, bestPen, bestWhy, firstWhy
+	end
+	local best, bestPen, bestWhy, firstWhy = solve()
+	if bestPen >= 100 and s._armK then -- the guard's distance put every candidate's lens in something: drop it (s57)
+		log("gate ARMS", s.id, "distance fix dropped: the lens would sit in or behind something")
+		s._armK = nil
+		best, bestPen, bestWhy, firstWhy = solve()
 	end
 	if best then
 		s._yawFix, s._distFix, s._hFix = best[1], best[2], best[3]
