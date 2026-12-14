@@ -579,7 +579,8 @@ local W_SKIN = Color3.fromRGB(245, 242, 250) -- near-white key: keeps skin its o
 local IN_KEY = { c = W_SKIN, b = 1.0, r = 7 }
 -- engine pass 2: the rooms' practical lamps (set spec `lamps`) were 255,200,150: F27 s28b cabin skin 253,191,130
 -- (G/R 0.75, R-B 123). Still warm, less orange; a look may set its own `lamp`
-local LAMP_C = Color3.fromRGB(255, 216, 186)
+-- engine pass 3 (F28 s28b cabin: white sleeves 198,144,87, lit skin G/R 0.75 R-B 105): 255,216,186 -> 255,226,204
+local LAMP_C = Color3.fromRGB(255, 226, 204)
 local IN_RIM = { c = Color3.fromRGB(255, 214, 170), b = 1.2, r = 6 }
 local LOOKS = {
 	-- plain afternoon: the sun is the key; face key only a touch (0.22) so faces in the sun's shade still read
@@ -593,7 +594,7 @@ local LOOKS = {
 		sat = 0.32, con = 0.18, tint = Color3.fromRGB(255, 222, 192), expo = -0.4,
 		dens = 0.3, haze = 1.8, atmoC = Color3.fromRGB(255, 210, 175),
 		key = { c = Color3.fromRGB(255, 230, 208), b = 0.32, r = 5 }, rim = { c = Color3.fromRGB(255, 205, 150), b = 2.0 },
-		inside = { bright = 2.2, inAmb = Color3.fromRGB(81, 65, 56), expo = -0.5, key = IN_KEY, rim = IN_RIM } },
+		inside = { bright = 2.2, inAmb = Color3.fromRGB(80, 75, 75), expo = -0.5, key = IN_KEY, rim = IN_RIM } }, -- pass 3: neutral shade fill (F28 cabin shade 114,71,44 brown)
 	-- gate 3 (night "dim purple, muddy") and F21 (night read as daylight): darker than Dec 13 but not muddy: a blue
 	-- fill at ~45% of the old level, the moon rim (cool, strong) cuts people off the dark, warm face key 0.42 at expo
 	-- 0.75 = the same light on faces as the old 0.32 at 1.15 (round 3 calibration: no white/pink skin)
@@ -605,17 +606,34 @@ local LOOKS = {
 	-- cone 80): an edge down the coat and trousers. A cool body fill (kit 06_light, 0.5 / 7) lifts dark clothes off
 	-- the black. Face key 0.42 -> 0.34 at +0.35 expo = the same light on faces (round 3 calibration, no pink), colour
 	-- near-white (F27 night faces G/R 0.70: orange under the 255,214,180 key)
-	night = { clock = 0.3, bright = 1.8, amb = Color3.fromRGB(112, 120, 160), env = 0.3, spec = 0.25, soft = 0.3,
-		sat = 0.22, con = 0.18, tint = Color3.fromRGB(226, 230, 255), expo = 1.1, bloomI = 0.5, bloomT = 1.7,
+	-- engine pass 3 (F28: night went over-lit: skin 208-217 luma, G/R 0.93-0.97, R-B -10..+19 = white-lavender, whites
+	-- clipped; s01/s45 faces lavender even unclipped (R-B -24..-26). Refs' night skin G/R 0.78-0.87, R-B 50-85). The
+	-- face's light was mostly BLUE: the body fill (now a spot under the face, kit 06_light) put ~1.7x the key's light
+	-- on it, plus a blue ambient, tint and saturation 0.22. Now: fill off the face (spot on the chest, less blue), the
+	-- key carries the face (0.34 -> 0.40, near-white turned warm by the skin guard), ambient 95% as bright but less
+	-- blue, tint and saturation gentler, expo 1.1 -> 1.0, bloom threshold 1.7 -> 2.1 (the white-lavender halos), rim
+	-- 2.4 -> 1.9 and less blue (the white hat edge), near = key/rim/fill x0.8 at 4 studs .. x1.1 at 11 studs.
+	-- Model (calibrated on the F28 strips): close face 219,205,220 (G/R 0.94, R-B -1, luma 211) -> ~197,161,129
+	-- (G/R 0.82, R-B 68, luma 168); MED ~208,176,145 (0.85, 63, 182); s45-like 200,177,185 -> ~181,142,112 (0.78,
+	-- 70, 151); white shirt blue channel 254 (clipped) -> ~234; background about -5%.
+	night = { clock = 0.3, bright = 1.8, amb = Color3.fromRGB(108, 114, 146), env = 0.22, spec = 0.25, soft = 0.3,
+		sat = 0.12, con = 0.18, tint = Color3.fromRGB(234, 237, 255), expo = 1.0, bloomI = 0.35, bloomT = 2.1,
 		dens = 0.3, haze = 1, atmoC = Color3.fromRGB(50, 60, 95),
-		key = { c = Color3.fromRGB(250, 238, 230), b = 0.34, r = 4.5 },
-		rim = { c = Color3.fromRGB(150, 180, 255), b = 2.4, r = 8, drop = 1.8, ang = 80 },
-		fill = { c = Color3.fromRGB(190, 205, 255), b = 0.5, r = 7 },
+		key = { c = Color3.fromRGB(250, 238, 230), b = 0.4, r = 4.5 },
+		rim = { c = Color3.fromRGB(165, 190, 255), b = 1.9, r = 8, drop = 1.8, ang = 80 },
+		fill = { c = Color3.fromRGB(205, 212, 240), b = 0.4, r = 6 },
+		near = { 4, 11, 0.8, 1.1 },
 		-- night rooms: the Dec 13 final -0.1 (1.15 - 1.25) and the store lamps' warm light; rim a dim lamp glow.
 		-- Pass 2 (F27 s16 basement mean 48): expo -0.1 -> 0.05, a weaker body fill
 		inside = { bright = 2.2, inAmb = Color3.fromRGB(68, 68, 81), expo = 0.05, key = IN_KEY,
-			fill = { c = Color3.fromRGB(200, 210, 255), b = 0.3, r = 6 },
-			rim = { c = Color3.fromRGB(255, 200, 150), b = 0.8, r = 6 } } },
+			fill = { c = Color3.fromRGB(205, 212, 240), b = 0.3, r = 6 },
+			rim = { c = Color3.fromRGB(255, 200, 150), b = 0.8, r = 6 } },
+		-- engine pass 3, the bedroom at night (s05 "every night ... jolted awake in the dark", s43; F28 s05 "reads as a
+		-- daylit pink room, not night"): the ceiling lamp (0.8 / 16 lit the whole room) down to 35%, less moon through
+		-- the window, a cool dim fill; the face key stays (0.85) so his face reads against a dark blue room. The
+		-- basement keeps the night `inside` numbers above.
+		rooms = { bedroom = { bright = 1.5, inAmb = Color3.fromRGB(54, 58, 76), expo = -0.1, lampK = 0.35,
+			key = { c = W_SKIN, b = 0.85, r = 7 }, rim = { c = Color3.fromRGB(170, 190, 255), b = 1.0, r = 6 } } } },
 	-- morning outdoors: low cool-white sun, softer shadows (0.25), clean neutral fill
 	morning = { clock = 8.2, bright = 2.7, amb = Color3.fromRGB(112, 110, 118), env = 0.3, spec = 0.4, soft = 0.25,
 		sat = 0.28, con = 0.15, tint = Color3.fromRGB(255, 234, 218), expo = -0.35,
@@ -632,7 +650,12 @@ local LOOKS = {
 	-- engine pass 2 (F27 s62 on gold: "blue midday, not sunset"; the game's painted skybox is blue at any clock):
 	-- sky = false parks the game's Sky for this look, so the procedural sky goes orange with the sun at 17.7 (low,
 	-- under the old 17.75 that turned skin orange only with the old warm tint/fill; the skin guard holds the face)
-	sunset = { clock = 17.7, sky = false, bright = 2.8, amb = Color3.fromRGB(120, 108, 110), env = 0.25, spec = 0.45, soft = 0.12,
+	-- engine pass 3 (F28 s62 still "evening blue": the place has no Sky object, so Roblox's default blue skybox shows
+	-- at any clock): skyCard paints an orange sunset gradient behind the set (kit 06_light LIGHT.skyCard), top coral
+	-- to gold at the horizon; the clouds go peach
+	sunset = { clock = 17.7, sky = false, cloudC = Color3.fromRGB(255, 196, 160), cover = 0.4,
+		skyCard = { { 0, Color3.fromRGB(222, 116, 98) }, { 0.45, Color3.fromRGB(248, 146, 84) }, { 0.8, Color3.fromRGB(255, 188, 110) },
+			{ 1, Color3.fromRGB(255, 214, 150) } }, bright = 2.8, amb = Color3.fromRGB(120, 108, 110), env = 0.25, spec = 0.45, soft = 0.12,
 		sat = 0.2, con = 0.17, tint = Color3.fromRGB(255, 240, 228), expo = -0.1,
 		dens = 0.42, haze = 2.6, atmoC = Color3.fromRGB(255, 172, 120), decay = Color3.fromRGB(235, 120, 86), glare = 1.1, offset = 0.15,
 		key = { c = W_SKIN, b = 0.55, r = 5 }, rim = { c = Color3.fromRGB(255, 170, 110), b = 2.2 },
@@ -649,16 +672,29 @@ local curLook = ""
 local atmoBase: any = nil
 local lookCache: { [string]: any } = {}
 -- a look with its interior overrides merged in (cached)
-local function lookFor(name: string, indoor: boolean): any
-	local id = name .. (indoor and "/in" or "")
+-- engine pass 3: base.rooms[setName] = overrides for one room on top of `inside`; every room gets outAmb (its sky
+-- fill ~ its own fill, see LIGHT.grade) and env 0.08 unless the look sets them (F28 one-frame pops after cuts in)
+local function lookFor(name: string, indoor: boolean, setName: string?): any
+	local base = LOOKS[name] or LOOKS.day
+	local room = indoor and base.rooms and setName and base.rooms[setName] or nil
+	local id = name .. (indoor and "/in" or "") .. (room and ("/" .. (setName :: string)) or "")
 	local L = lookCache[id]
 	if not L then
-		local base = LOOKS[name] or LOOKS.day
 		L = table.clone(base)
 		if indoor and base.inside then
 			for k, v in pairs(base.inside) do
 				L[k] = v
 			end
+		end
+		if room then
+			for k, v in pairs(room) do
+				L[k] = v
+			end
+		end
+		if indoor then
+			local ia = L.inAmb or L.amb:Lerp(Color3.new(0, 0, 0), 0.5)
+			L.outAmb = L.outAmb or ia:Lerp(L.amb, 0.25)
+			L.env = (room and room.env) or (base.inside and base.inside.env) or 0.08
 		end
 		L = LIGHT.skinSafe(L) -- kit 06_light: caps warm tint / fill / saturation, near-white face key on the skin
 		lookCache[id] = L
@@ -671,9 +707,10 @@ local curOpts: any = { rim = true, key = true, dof = true, shade = true }
 -- the throw night came out in daylight), so the look is re-asserted each frame; the post-effect sweep runs on change.
 -- indoor = the shot's set is an interior room; s = the shot (for its s.light opt-outs)
 local sweptL: any = nil
+local lampBase: { [Light]: number } = {}
 local function applyLook(name: string, indoor: boolean?, s: any?)
 	curLook = name
-	local L = lookFor(name, indoor == true)
+	local L = lookFor(name, indoor == true, s and s.setName)
 	curL = L
 	curOpts = LIGHT.opts(s)
 	-- engine pass 2: nothing is written before the first reel frame (checkShot sets every shot up before the intro
@@ -686,9 +723,23 @@ local function applyLook(name: string, indoor: boolean?, s: any?)
 	if changed then
 		LIGHT.sky(L.sky ~= false) -- sunset: the painted skybox stays blue, the procedural sky follows the sun
 		-- the rooms' practical lamps (F27 s28b cabin: skin 253,191,130 under 255,200,150 lamps): per-look colour
+		-- engine pass 3: L.lampK dims them (night bedroom); the store rooms' own lights (F28 cabin: white sleeves lit
+		-- 198,144,87) are kept no warmer than the lamp colour (green >= 0.86 x red, blue >= 0.76 x red), once
 		for _, d in ipairs(interiors:GetDescendants()) do
-			if d:IsA("PointLight") and d.Name == "ReelLamp" then
-				d.Color = L.lamp or LAMP_C
+			if d:IsA("Light") then
+				local lt = d :: Light
+				local b0 = lampBase[lt]
+				if not b0 then
+					b0 = lt.Brightness
+					lampBase[lt] = b0
+					if lt.Name ~= "ReelLamp" then
+						lt.Color = LIGHT.warmCap(lt.Color, 0.86, 0.76)
+					end
+				end
+				if lt.Name == "ReelLamp" then
+					lt.Color = L.lamp or LAMP_C
+				end
+				lt.Brightness = b0 * (L.lampK or 1)
 			end
 		end
 		for _, root in ipairs({ Lighting, cam } :: { Instance }) do
@@ -707,9 +758,10 @@ local function applyLook(name: string, indoor: boolean?, s: any?)
 	Lighting.ColorShift_Bottom = Color3.new(0, 0, 0)
 	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
 	if clouds then
-		LIGHT.keep(clouds, { "Cover", "Density" })
-		clouds.Cover = name == "night" and 0.45 or 0.55
+		LIGHT.keep(clouds, { "Cover", "Density", "Color" })
+		clouds.Cover = L.cover or (name == "night" and 0.45 or 0.55)
 		clouds.Density = 0.6
+		clouds.Color = L.cloudC or Color3.new(1, 1, 1)
 	end
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 	if atmo then

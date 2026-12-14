@@ -564,7 +564,10 @@ local function setupShot(s: any)
 			s._propModels[Pr.n] = propKind(Pr)
 		end
 	end
-	applyLook(s.look or REC.look)
+	do -- the same look frame() applies (engine pass 3: this used to apply the outdoor variant first on a cut into a room)
+		local spec = REC.sets and s.setName and REC.sets[s.setName]
+		applyLook(s.look or REC.look, spec ~= nil and spec.interior ~= nil, s)
+	end
 end
 local cardGui = Instance.new("ScreenGui")
 cardGui.Name = "ReelCard"
@@ -1296,6 +1299,8 @@ local function frame(t: number)
 		end
 		LIGHT.rig(list, cf, curL, curOpts)
 		LIGHT.dof(dof, cf, focus, heads, curOpts, fov)
+		LIGHT.skyCard(curL, cf, fov) -- sunset: painted sky behind the set (engine pass 3)
+		LIGHT.focus(cam, cf, focus) -- the engine lights around Focus first (engine pass 3: first-frame pops)
 	end
 end
 
