@@ -74,7 +74,9 @@ local c1 = string.find(run, "-- actor's world frame", 1, true)
 assert(cp0 and cp1 and c0 and c1, "10_run.lua: lastKey/curPose not found")
 src ..= string.sub(run, cp0, cp1 - 1) .. string.sub(run, c0, c1 - 1)
 src ..= "\nreturn { P = P, CLIPS = CLIPS, clipAt = clipAt, clipAtW = clipAtW, jointMove = jointMove, poseJoint = poseJoint,"
-	.. " curPose = curPose, smooth = smooth, secondary = secondary, MOTION = MOTION, R6MAP = R6MAP }\n"
+	.. " curPose = curPose, smooth = smooth, secondary = secondary, MOTION = MOTION, R6MAP = R6MAP,"
+	.. " ACC_KINDS = ACC_KINDS, accentAt = accentAt, idleExtra = idleExtra, talkHead = talkHead, emoteW = emoteW,"
+	.. " emoteClock = emoteClock, ACC_NECK_SCALE = ACC_NECK_SCALE, idleBoost = idleBoost }\n"
 local K = luau.load(src, {
 	debugName = "kit",
 	environment = setmetatable({
@@ -387,6 +389,120 @@ if sMax > 0.1 then
 	capFails += 1
 	print(string.format("SECONDARY too big: %.3f rad", sMax))
 end
+
+-- 6. acting beats (engine pass 2): a beat, the talking head and the body-follow never put the head into an arm deeper
+-- than the pose alone (+TOL); the idle boost stays modest; beats, emote weights and clocks never pop
+local accFails = 0
+local function neckWith(base: { number }, ax: number, ay: number, az: number): { number }
+	local x = base[1] + ax -- the same clamp as applyActor
+	if ax < 0 then
+		x = math.max(x, math.min(base[1], -0.6))
+	else
+		x = math.min(x, math.max(base[1], 0.55))
+	end
+	return { x, base[2] + ay, base[3] + az }
+end
+local held = {}
+for name in pairs(P) do
+	table.insert(held, { "pose " .. name, poseV(name), name })
+end
+for cname, c in pairs(CLIPS) do
+	for _, k in ipairs(c.keys) do
+		local v = withRest(k[2])
+		table.insert(held, { "clip " .. cname .. "@" .. k[1], v })
+	end
+end
+for _, h in ipairs(held) do
+	local base = h[2]
+	local own = pen(base)
+	local neck = base.Neck or { 0, 0, 0 }
+	for kind, kv in pairs(K.ACC_KINDS) do
+		for _, sg in ipairs({ 1, -1 }) do
+			-- peak beat + the biggest talking bob, both ways
+			for _, tb in ipairs({ 0.08, -0.08 }) do
+				local j = table.clone(base)
+				local room = h[3] and K.ACC_NECK_SCALE[h[3]] or 1
+				j.Neck = neckWith(neck, (kv.Neck[1] + tb) * room, (kv.Neck[2] * sg + 0.05 * sg) * room, (kv.Neck[3] * sg + 0.06 * sg) * room)
+				local d, what = pen(j)
+				checks += 1
+				if d > own + TOL then
+					accFails += 1
+					print(string.format("ACCENT %s %s%s: %.3f deep vs pose %.3f (%s)", h[1], kind, sg > 0 and "+" or "-", d, own, what))
+				end
+			end
+		end
+	end
+end
+local iMax = 0
+for t = 0, 20, 0.01 do
+	for _, jn in ipairs(JN) do
+		local x, y, z = K.secondary(jn, t, 3.7, 1)
+		local ex, ey, ez = K.idleExtra(jn, t, 3.7, 1)
+		iMax = math.max(iMax, math.abs(x + ex), math.abs(y + ey), math.abs(z + ez))
+	end
+end
+if iMax > 0.25 then
+	accFails += 1
+	print(string.format("IDLE BOOST too big: %.3f rad", iMax))
+end
+do -- a beat run: faces and poses landing close together and far apart (hand-overs must not pop)
+	local A = { key = "Chk", poses = { { t = -1, v = "rest" }, { t = 0.3, v = "shrug" }, { t = 0.9, v = "rest" } },
+		faces = { { t = -1, v = "neutral" }, { t = 0.05, v = "shock" }, { t = 0.25, v = "sad" }, { t = 0.6, v = "angry" }, { t = 0.68, v = "happy" } },
+		anims = { { t = 1.2, v = "cheer" } } }
+	local prev
+	local bMax = 0
+	for i = 0, 2 * 240 do
+		local t = i / 240
+		local cur = {}
+		for _, jn in ipairs({ "Neck", "Waist" }) do
+			local x, y, z = K.accentAt(A, K.curPose, jn, t)
+			cur[jn] = { x, y, z }
+			if prev then
+				for ch = 1, 3 do
+					bMax = math.max(bMax, math.abs(cur[jn][ch] - prev[jn][ch]))
+				end
+			end
+		end
+		prev = cur
+	end
+	-- the idle boost fades in and out (never switches) round beats, a one-shot clip, a looping emote, a talk, a move
+	A.looks, A.nods, A.shakes, A.jumps = { { t = 2.6, yaw = 30, pitch = 0 } }, {}, {}, {}
+	A.talks, A.moves = { { t = 4.0, t1 = 4.6 } }, { { t = 6.0, t1 = 6.5 } }
+	A.clips = { { t = 3.0, v = "pickup", speed = 1 }, { t = 7.5, v = "talk", speed = 1, dur = 0.8 } }
+	A.anims = { { t = 1.2, v = "cheer", speed = 1, at = 0 }, { t = 5.0, v = "laugh", speed = 1, at = 0, dur = 0.6 } }
+	A._acc, A._segs = nil, nil
+	local b0, iStep, iSeen = nil, 0, 0
+	for i = 0, 10 * 240 do
+		local b = K.idleBoost(A, K.curPose, i / 240, { laugh = true })
+		if b0 then
+			iStep = math.max(iStep, math.abs(b - b0))
+		end
+		iSeen = math.max(iSeen, b)
+		b0 = b
+	end
+	if iStep > 0.04 or iSeen < 1 then -- (0.25 s smoothstep peaks at 0.025 a step)
+		accFails += 1
+		print(string.format("IDLE BOOST switches (%.3f in one step) or never reaches 1 (%.2f)", iStep, iSeen))
+	end
+	if bMax > 0.03 then -- 7 rad/s: a beat is quick, never a pop
+		accFails += 1
+		print(string.format("BEAT pops: %.3f rad in one 1/240 s step", bMax))
+	end
+	local w0, c0 = K.emoteW(-0.1, true), K.emoteClock(-0.1, true)
+	for i = 1, 240 do
+		local t = i / 240 - 0.1
+		local w, c = K.emoteW(t, true), K.emoteClock(t, true)
+		local slope = (c - c0) * 240
+		if w < w0 - 1e-9 or w - w0 > 0.015 or slope < -1e-6 or slope > 1 + 1e-6 or (t > 0.36 and math.abs(slope - 1) > 1e-6) then
+			accFails += 1
+			print(string.format("EMOTE blend/clock jumps at %.3f s (w %.3f -> %.3f, clock slope %.3f)", t, w0, w, slope))
+			break
+		end
+		w0, c0 = w, c
+	end
+	print(string.format("beats: biggest step %.4f rad / (1/240 s); idle boost <= %.3f rad", bMax, iMax))
+end
+capFails += accFails
 
 print(string.format("motioncheck: %d paths, %d deeper than old/ends, %d cap/settle faults, %d pops; worst added depth %.3f studs at %s; biggest step %.3f rad (%s); secondary <= %.3f rad",
 	checks, fails, capFails, stepFails, worstGain, worstWhat, stepWorst, stepWhat, sMax))

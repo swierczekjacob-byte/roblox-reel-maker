@@ -556,6 +556,10 @@ local ANIMS: { [string]: { id: number, loop: boolean, pri: Enum.AnimationPriorit
 	climb = { id = 180436334, loop = true, pri = Enum.AnimationPriority.Action2 },
 	slash = { id = 129967390, loop = false, pri = Enum.AnimationPriority.Action3 },
 }
+local ANIM_LOOPS: { [string]: boolean } = {} -- (06_motion idleBoost: a looping emote keeps the actor busy)
+for name, a in pairs(ANIMS) do
+	ANIM_LOOPS[name] = a.loop
+end
 local ANIM_OBJ: { [string]: Animation } = {}
 for name, a in pairs(ANIMS) do
 	local o = Instance.new("Animation")
@@ -622,14 +626,17 @@ local function applyAnims(s: any, c: any, A: any, lt: number, moving: boolean, k
 		want.tool = { 1, abs }
 	end
 	local action = 0
+	-- weighted (06_motion): emotes come in and out over EMOTE_IN, eased, their clock starting slow (s29: a 0.2 s
+	-- smoothstep into the stock cheer threw the arms from the sides to straight up in ~0.1 s)
+	local weighted = s.motionMode ~= "linear" and A.motionMode ~= "linear"
 	local k, p = lastKey(A.anims, lt)
 	local function addKey(key: any, w: number)
 		if not key or not key.v or not ANIMS[key.v] or w <= 0.001 then
 			return
 		end
-		local u = (lt - key.t) * key.speed + key.at
+		local u = emoteClock(lt - key.t, weighted) * key.speed + key.at
 		if key.dur then
-			w *= 1 - smooth((lt - key.t - key.dur) / 0.2)
+			w *= 1 - emoteW(lt - key.t - key.dur, weighted)
 		end
 		if w <= 0.001 then
 			return
@@ -644,7 +651,7 @@ local function applyAnims(s: any, c: any, A: any, lt: number, moving: boolean, k
 		end
 	end
 	if k then
-		local kin = smooth((lt - k.t) / 0.2)
+		local kin = emoteW(lt - k.t, weighted)
 		addKey(k, kin)
 		addKey(p, 1 - kin)
 	end
@@ -684,43 +691,7 @@ local function applyActor(s: any, A: any, lt: number)
 	if not c then
 		return
 	end
-	-- a warm practical light on the face at night (gate review: night shots were flat navy; the reference lights faces)
-	local headP = c.rig:FindFirstChild("Head")
-	if headP then
-		-- the light sits on an attachment 2.2 studs in front of the face: a light INSIDE the head never lights the
-		-- head's own surface (its normals point away from it), so runs F6/F7 saw no change on the faces
-		local att = headP:FindFirstChild("ReelKeyAt") :: Attachment?
-		if not att then
-			local na = Instance.new("Attachment")
-			na.Name = "ReelKeyAt"
-			na.Position = Vector3.new(0, 0.4, -2.2)
-			na.Parent = headP
-			att = na
-		end
-		local key = (att :: Attachment):FindFirstChild("ReelKey") :: PointLight?
-		if not key then
-			local k = Instance.new("PointLight")
-			k.Name = "ReelKey"
-			k.Color = Color3.fromRGB(255, 196, 140)
-			k.Brightness = 0.55 -- run 14: 1.4 blew faces white in groups (lights add up)
-			k.Range = 6
-			k.Shadows = false
-			k.Parent = att
-			key = k
-		end
-		-- interiors too (run F6: skin and blond hair went brown under the rooms' warm store lamps): a near-white fill
-		local spec = REC.sets and s.setName and REC.sets[s.setName]
-		local indoor = spec ~= nil and spec.interior ~= nil
-		-- round 3 (F22 s03b/s06d/s45/s47: night skin blown white/pink, every actor's key lights its neighbours too and the
-		-- night exposure is +1.15): night key softer, shorter, less orange; s62 sunset turned skin orange: a near-white
-		-- fill at sunset so the face keeps its own colour under the warm sky
-		local kl = key :: PointLight
-		local sunset = curLook == "sunset"
-		kl.Enabled = curLook == "night" or indoor or sunset
-		kl.Color = (indoor or sunset) and Color3.fromRGB(245, 242, 250) or Color3.fromRGB(255, 214, 180)
-		kl.Brightness = indoor and 1.0 or sunset and 0.5 or 0.32
-		kl.Range = indoor and 7 or sunset and 6 or 4.5
-	end
+	-- (the face key light is LIGHT.rig's, kit 06_light: it sets it on every actor every frame, after this)
 	local cf, moving, kind = actorCF(s, A, lt)
 	local pose, prev, since = curPose(A, lt)
 	local jumpY = 0
@@ -734,8 +705,9 @@ local function applyActor(s: any, A: any, lt: number)
 	do
 		local ak, ap = lastKey(A.anims, lt)
 		if ak then
-			local kin = smooth((lt - ak.t) / 0.2)
-			local out = ak.dur and (1 - smooth((lt - ak.t - ak.dur) / 0.2)) or 1
+			local wtd = s.motionMode ~= "linear" and A.motionMode ~= "linear"
+			local kin = emoteW(lt - ak.t, wtd)
+			local out = ak.dur and (1 - emoteW(lt - ak.t - ak.dur, wtd)) or 1
 			animDrop = (ak.drop or 0) * kin * out + ((ap and ap.drop) or 0) * (1 - kin)
 		end
 	end
@@ -778,16 +750,26 @@ local function applyActor(s: any, A: any, lt: number)
 	-- the walk clip replaces the drawn leg swing once animations are on
 	local amp = (moving and not animOn) and (kind == "run" and 1.0 or 0.45) or 0
 	local ph = lt * (kind == "run" and 11 or 6.5)
-	local lk, lp = lastKey(A.looks, lt)
-	local lookYaw, lookPitch = 0, 0
-	if lk then
-		local kk = smooth((lt - lk.t) / 0.2)
+	local function lookAt(tt: number): (number, number)
+		local lk, lp = lastKey(A.looks, tt)
+		if not lk then
+			return 0, 0
+		end
+		local kk = smooth((tt - lk.t) / 0.2)
 		local y0, p0 = lp and lp.yaw or 0, lp and lp.pitch or 0
 		if weighted then -- the head turns with weight: a dip back on a big turn, a little past, then settles
-			kk = moveFrac(lt - lk.t, math.rad(math.sqrt((lk.yaw - y0) ^ 2 + ((lk.pitch or 0) - p0) ^ 2)), true, true)
+			kk = moveFrac(tt - lk.t, math.rad(math.sqrt((lk.yaw - y0) ^ 2 + ((lk.pitch or 0) - p0) ^ 2)), true, true)
 		end
-		lookYaw = lerpN(y0, lk.yaw, kk)
-		lookPitch = lerpN(p0, lk.pitch or 0, kk)
+		return lerpN(y0, lk.yaw, kk), lerpN(p0, lk.pitch or 0, kk)
+	end
+	local lookYaw, lookPitch = lookAt(lt)
+	-- weighted: the body follows the head a beat later, a share of the way (06_motion LOOK_BODY); the neck gives the
+	-- same back, so the gaze stays where it was keyed
+	local bodyYaw, bodyPitch = 0, 0
+	if weighted and not moving and not ACC_NECK_SCALE[pose] then -- (hands on the head: the head stays put in them)
+		local by, bp = lookAt(lt - MOTION.LOOK_LAG)
+		bodyYaw = math.clamp(math.rad(by) * MOTION.LOOK_BODY, -0.4, 0.4)
+		bodyPitch = math.clamp(math.rad(bp) * MOTION.LOOK_BODY * 0.6, -0.15, 0.15)
 	end
 	-- acting clip this frame (eased in/out over 0.15 s)
 	local clipV: { [string]: { number } }? = nil
@@ -853,6 +835,12 @@ local function applyActor(s: any, A: any, lt: number)
 		if lt >= tw.t and lt <= tw.t1 then
 			A.talkNow = math.min(smooth((lt - tw.t) / 0.25), smooth((tw.t1 - lt) / 0.25))
 		end
+	end
+	-- weighted: how long this actor has had nothing going on (06_motion idleBoost: bigger breath/weight shift after
+	-- IDLE_AFTER s of stillness)
+	local boost = 0
+	if weighted and not A.still and not moving then
+		boost = idleBoost(A, curPose, lt, ANIM_LOOPS)
 	end
 	-- arms toward the lens fold down (blind gate 7: on a camera in front, an R6 arm raised 20-90 deg forward points
 	-- at the lens, and the close lens throws it out to the frame edge: "T-pose" at 1.5-4, 43-48, 56-59 s). With the
@@ -995,6 +983,34 @@ local function applyActor(s: any, A: any, lt: number)
 		if weighted and not moving and not A.still then -- breathing, head micro-turns, weight shift: never frozen
 			local sx, sy, sz = secondary(name, lt, s.t0 + #A.key * 1.37, 1 - 0.6 * action)
 			x, y, z = x + sx, y + sy, z + sz
+		end
+		if weighted and not A.still then -- acting that reads on camera (06_motion): idle boost, beats, talking head, body follows look
+			local ph1 = s.t0 + #A.key * 1.37
+			if not moving then
+				local ex, ey, ez = idleExtra(name, lt, ph1, boost)
+				x, y, z = x + ex, y + ey, z + ez
+			end
+			if name == "Neck" or (name == "Waist" and not moving) then
+				local ax, ay, az = accentAt(A, curPose, name, lt)
+				local tx, ty, tz = talkHead(name, lt, ph1, (A.talkNow or 0) * (1 - action))
+				ax, ay, az = ax + tx, ay + ty, az + tz
+				if name == "Neck" then
+					local room = ACC_NECK_SCALE[pose] or 1
+					ax, ay, az = ax * room - bodyPitch * 0.5, ay * room - bodyYaw * 0.5, az * room
+					-- a beat never takes the chin past 0.6 down / 0.55 up beyond what the pose already has (head into torso)
+					local x0 = x
+					x += ax
+					if ax < 0 then
+						x = math.max(x, math.min(x0, -0.6))
+					else
+						x = math.min(x, math.max(x0, 0.55))
+					end
+				else
+					ax, ay = ax + bodyPitch, ay + bodyYaw
+					x += ax
+				end
+				y, z = y + ay, z + az
+			end
 		end
 		if fold > 0 and (name == "RightShoulder" or name == "LeftShoulder") and x > 0.3 then
 			local taper = 1 - smooth((x - 1.8) / 0.5) -- overhead (wave, cheer, hands on head) stays
