@@ -357,69 +357,308 @@ return function(K: any)
 	end)
 	-- Team-mid restage (Dec 14, review staging 5 / acting 5): every actor acts on the line, groups staggered in depth
 	-- at 3/4, framing varies wide / waist / insert, arms that reach forward are shot from the side (no zombie arms)
-	shot("s11", 29, 33, "the mayor tips a box of round pebbles onto the beach, a kid gasping behind, the pile in front", function(s)
+	-- Round 2 (F21 review, Dec 14): s11/s12/s15/s19 go back to F18's simpler staging with its faults fixed; s22-s25b are
+	-- really under the dock (a part-built deck over the beach sand); actors side by side stay >= 3 studs apart and
+	-- beach actors stay at z >= 0.4 (the beach StallC footprint reaches z -0.4: F21 CLIPs in s11); no barrels near a lens.
+	-- Part-built pieces for these shots ("mid" fx): built once from fx parts (in the ReelSet folder, so ground rays and
+	-- the CLIP gate skip them and the lens gates see them), shown while their shot runs, taken out a moment after.
+	-- (no CFrame at load: the cloud exporter runs this file under Lune)
+	local function farCF(): any
+		return CFrame.new(0, 5000, 0)
+	end
+	local function uprightCF(): any
+		return CFrame.Angles(0, 0, math.rad(90))
+	end
+	local midBuilt: { [string]: any } = {}
+	local midHider: any = nil
+	local function midModel(key: string, env: any, build: (any) -> any): any
+		local b = midBuilt[key]
+		if b then
+			local ok = pcall(function()
+				b.m.Parent = env.setFolder
+			end)
+			if not ok or b.m.Parent == nil then
+				b = nil
+			end
+		end
+		if not b then
+			local m = Instance.new("Model")
+			m.Name = "ReelMid_" .. key
+			local refs = build(m)
+			m.Parent = env.setFolder
+			b = { m = m, refs = refs or {}, used = 0 }
+			midBuilt[key] = b
+		end
+		b.used = os.clock()
+		if not midHider then
+			midHider = game:GetService("RunService").Heartbeat:Connect(function()
+				for _, x in pairs(midBuilt) do
+					if x.m.Parent ~= nil and os.clock() - x.used > 0.25 then
+						x.m.Parent = nil
+					end
+				end
+			end)
+		end
+		return b
+	end
+	-- a set point (x right, z toward the camera) at world height y
+	local function midAt(env: any, x: number, y: number, z: number): any
+		local base = env.set
+		local p = (base * CFrame.new(x, 0, -z)).Position
+		return CFrame.new(p.X, y, p.Z) * (base - base.Position)
+	end
+	local function midGround(env: any, x: number, z: number): number
+		local g = env.ground((env.set * CFrame.new(x, 0, -z)).Position)
+		return g.Y
+	end
+	-- UNDER THE OLD DOCK (s22-s25b; F21: "he just sits on the dock in daylight"): a plank deck on dark joists 6.3 studs
+	-- over the beach sand, pilings and skirt boards down both sides (x +-4.6), open to the bright lake behind him (z -0.3)
+	-- and running out past the lens (z 12.8). Built on the beach set: the actors stand on the real sand between the
+	-- sandcastle and the pebble pile, which now lie under the deck. A dim warm fill in front keeps faces readable.
+	local UD = { x = 4.6, z0 = -0.3, z1 = 12.8, clear = 6.3 }
+	local function buildUnder(m: any, env: any): any
+		local top, low = -math.huge, math.huge
+		for _, q in ipairs({ { -0.6, 0.6 }, { 0, 2.6 }, { 0, 6 }, { 0, 10 }, { 0, 12.5 }, { 3.4, 5 }, { -3.4, 5 } }) do
+			local y = midGround(env, q[1], q[2])
+			top, low = math.max(top, y), math.min(low, y)
+		end
+		local ceil = top + UD.clear -- joist undersides (world height)
+		local len, zc = UD.z1 - UD.z0, (UD.z0 + UD.z1) / 2
+		local WOOD, PALE, DARK = Color3.fromRGB(86, 64, 46), Color3.fromRGB(102, 80, 58), Color3.fromRGB(54, 41, 32)
+		for i = 0, 8 do -- deck planks along the dock, thin gaps between (slits of light)
+			local x = -UD.x + 0.5 + i * (2 * UD.x - 1) / 8
+			env.part({ Size = Vector3.new(0.9, 0.25, len), CFrame = midAt(env, x, ceil + 0.72, zc), Color = (i % 2 == 0) and WOOD or PALE, Material = Enum.Material.WoodPlanks, Parent = m })
+		end
+		local z = UD.z0 + 0.1
+		while z <= UD.z1 do -- heavy joists across, overhead in every frame
+			env.part({ Size = Vector3.new(2 * UD.x + 0.4, 0.6, 0.45), CFrame = midAt(env, 0, ceil + 0.3, z), Color = DARK, Material = Enum.Material.Wood, Parent = m })
+			z += 1.8
+		end
+		for _, sx in ipairs({ -1, 1 }) do
+			env.part({ Size = Vector3.new(0.5, 0.7, len), CFrame = midAt(env, sx * (UD.x - 0.1), ceil + 0.25, zc), Color = DARK, Material = Enum.Material.Wood, Parent = m })
+			for _, pz in ipairs({ UD.z0 + 0.2, 3.2, 6.4, 9.6, UD.z1 - 0.3 }) do
+				local g = midGround(env, sx * (UD.x - 0.3), pz) - 0.6
+				local h = ceil + 0.6 - g
+				env.part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 0.8, 0.8), CFrame = midAt(env, sx * (UD.x - 0.3), g + h / 2, pz) * uprightCF(), Color = Color3.fromRGB(72, 58, 46), Material = Enum.Material.Wood, Parent = m })
+			end
+			local y = low - 0.5
+			while y < ceil do -- skirt boards: the low sun stays out, the sides read dark
+				env.part({ Size = Vector3.new(0.2, 0.8, len), CFrame = midAt(env, sx * (UD.x + 0.15), y + 0.4, zc), Color = WOOD, Material = Enum.Material.WoodPlanks, Parent = m })
+				y += 0.92
+			end
+		end
+		for _, px in ipairs({ -2.5, 2.5 }) do -- two pilings framing the bright opening behind him
+			local g = midGround(env, px, UD.z0 + 0.2) - 0.6
+			local h = ceil + 0.6 - g
+			env.part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 0.75, 0.75), CFrame = midAt(env, px, g + h / 2, UD.z0 + 0.2) * uprightCF(), Color = Color3.fromRGB(72, 58, 46), Material = Enum.Material.Wood, Parent = m })
+		end
+		for i, q in ipairs({ { -3.6, 1.9 }, { 3.7, 3.7 }, { -3.7, 7.3 }, { 3.5, 9.1 }, { -2.1, 0.2 }, { 2.2, 5.5 } }) do -- weed hanging off the joists
+			local hl = 0.5 + (i % 3) * 0.3
+			env.part({ Size = Vector3.new(0.12, hl, 0.12), CFrame = midAt(env, q[1], ceil - hl / 2, q[2]), Color = Color3.fromRGB(68, 102, 56), Material = Enum.Material.Grass, CastShadow = false, Parent = m })
+		end
+		local fill = env.part({ Size = Vector3.new(0.2, 0.2, 0.2), CFrame = midAt(env, 0.4, top + 3.4, 5.2), Transparency = 1, CanQuery = false, CastShadow = false, Parent = m })
+		local pl = Instance.new("PointLight")
+		pl.Color = Color3.fromRGB(255, 222, 186)
+		pl.Brightness = 0.9
+		pl.Range = 9
+		pl.Shadows = false
+		pl.Parent = fill
+		return {}
+	end
+	-- THE DUMP (s11; F21: "box never visibly tips"): a cardboard box in the mayor's hands ("give" pose) tips forward over
+	-- its front edge on "dumped" and round pebbles pour out onto a heap in front of him. p = { x, z, yaw (his), t }
+	local function buildDump(m: any, env: any): any
+		local r = { peb = {}, inner = {} }
+		r.body = env.part({ Size = Vector3.new(1.8, 1.1, 1.3), Color = Color3.fromRGB(196, 158, 108), Material = Enum.Material.Cardboard, Parent = m })
+		r.mouth = env.part({ Size = Vector3.new(1.6, 0.06, 1.1), Color = Color3.fromRGB(70, 54, 40), Material = Enum.Material.SmoothPlastic, CastShadow = false, Parent = m })
+		for i = 1, 16 do
+			local sz = 0.36 + (i % 4) * 0.08
+			local c = 140 + (i % 4) * 12
+			table.insert(r.peb, env.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(sz, sz, sz), Color = Color3.fromRGB(c, c - 2, c - 10), Material = Enum.Material.Slate, Parent = m }))
+		end
+		for i = 1, 4 do
+			table.insert(r.inner, env.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.45, 0.45, 0.45), Color = Color3.fromRGB(150, 148, 140), Material = Enum.Material.Slate, Parent = m }))
+		end
+		return r
+	end
+	local function animDump(r: any, lt: number, p: any, env: any)
+		local Y = math.rad(p.yaw or 0)
+		local fx, fz = -math.sin(Y), math.cos(Y)
+		local gy = midGround(env, p.x, p.z)
+		local hx, hz = p.x + fx * 1.6, p.z + fz * 1.6
+		local H = midAt(env, hx, gy + 3.15, hz).Position
+		local F1 = midAt(env, hx + fx, gy + 3.15, hz + fz).Position
+		local cf0 = CFrame.lookAt(H, F1)
+		local edge = Vector3.new(0, -0.55, -0.65) -- front-bottom edge (-Z = his forward)
+		local function boxAt(t: number): any
+			local u = math.clamp((t - p.t) / 0.4, 0, 1)
+			u = u * u * (3 - 2 * u)
+			return cf0 * CFrame.new(edge) * CFrame.Angles(-math.rad(110) * u, 0, 0) * CFrame.new(-edge)
+		end
+		local cf = boxAt(lt)
+		r.body.CFrame = cf
+		r.mouth.CFrame = cf * CFrame.new(0, 0.53, 0)
+		local tipped = lt > p.t + 0.12
+		for i, q in ipairs(r.inner) do
+			q.CFrame = tipped and farCF() or cf * CFrame.new(-0.55 + (i - 1) * 0.36, 0.5, (i % 2) * 0.3 - 0.15)
+		end
+		for i, b in ipairs(r.peb) do
+			local t0 = p.t + 0.12 + (i - 1) * 0.028
+			local k = lt - t0
+			if k < 0 then
+				b.CFrame = farCF()
+			else
+				local src = (boxAt(t0) * CFrame.new(((i % 3) - 1) * 0.45, 0.55, -0.3)).Position
+				local a = i * 2.39
+				local rad = 0.15 + (i % 5) * 0.17
+				local lx, lz = p.x + fx * 2.7 + math.cos(a) * rad, p.z + fz * 2.7 + math.sin(a) * rad
+				local ly = midGround(env, lx, lz) + b.Size.Y * 0.4 + ((i > 9) and 0.22 or 0)
+				local land = midAt(env, lx, ly, lz).Position
+				local T = 0.3
+				local u = math.min(k / T, 1)
+				local pos = Vector3.new(src.X + (land.X - src.X) * u, src.Y + (land.Y - src.Y) * u * u, src.Z + (land.Z - src.Z) * u)
+				b.CFrame = CFrame.new(pos)
+			end
+		end
+	end
+	-- THE CABIN WALL (s28b/s28c; F21: "a blank white panel right behind the heads"): a plank board standing in front of
+	-- the wall behind them with a fishing net, a framed lake photo, a shelf of jars and two crossed oars. No shadows (the
+	-- room's own back lamp still reaches the actors).
+	local function buildWall(m: any, env: any): any
+		local base = env.set
+		local function F(x: number, y: number, z: number): any
+			return base * CFrame.new(x, y, -z)
+		end
+		local Z = -3.9
+		local function P(props: any)
+			props.CastShadow = false
+			props.Parent = m
+			return env.part(props)
+		end
+		for i = 0, 4 do
+			P({ Size = Vector3.new(7.6, 0.8, 0.15), CFrame = F(0, 2.6 + i * 0.84, Z), Color = (i % 2 == 0) and Color3.fromRGB(124, 88, 58) or Color3.fromRGB(110, 78, 52), Material = Enum.Material.WoodPlanks })
+		end
+		for i = 0, 8 do -- the net, hung on the left (screen right)
+			P({ Size = Vector3.new(0.05, 2.6, 0.05), CFrame = F(-3.3 + i * 0.34, 4.5, Z + 0.12) * CFrame.Angles(0, 0, math.rad((i % 2) * 4 - 2)), Color = Color3.fromRGB(66, 62, 54), Material = Enum.Material.Fabric })
+			P({ Size = Vector3.new(2.8, 0.05, 0.05), CFrame = F(-1.95, 3.3 + i * 0.3, Z + 0.13), Color = Color3.fromRGB(66, 62, 54), Material = Enum.Material.Fabric })
+		end
+		for i = 0, 3 do -- floats on the net
+			P({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.3, 0.3, 0.3), CFrame = F(-3.1 + i * 0.75, 5.85, Z + 0.18), Color = Color3.fromRGB(230, 120, 40), Material = Enum.Material.SmoothPlastic })
+		end
+		P({ Size = Vector3.new(1.5, 1.15, 0.12), CFrame = F(2.1, 5.0, Z + 0.1), Color = Color3.fromRGB(60, 40, 28), Material = Enum.Material.Wood }) -- photo frame
+		P({ Size = Vector3.new(1.25, 0.45, 0.04), CFrame = F(2.1, 5.2, Z + 0.17), Color = Color3.fromRGB(150, 200, 235), Material = Enum.Material.SmoothPlastic })
+		P({ Size = Vector3.new(1.25, 0.45, 0.04), CFrame = F(2.1, 4.78, Z + 0.17), Color = Color3.fromRGB(60, 120, 170), Material = Enum.Material.SmoothPlastic })
+		P({ Size = Vector3.new(2.4, 0.14, 0.55), CFrame = F(2.0, 3.45, Z + 0.3), Color = Color3.fromRGB(92, 64, 42), Material = Enum.Material.Wood }) -- shelf
+		for i, c in ipairs({ Color3.fromRGB(120, 170, 120), Color3.fromRGB(200, 150, 60), Color3.fromRGB(110, 140, 190) }) do
+			P({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5 + (i % 2) * 0.2, 0.38, 0.38), CFrame = F(1.2 + i * 0.55, 3.8 + (i % 2) * 0.1, Z + 0.32) * uprightCF(), Color = c, Material = Enum.Material.Glass, Transparency = 0.2 })
+		end
+		for _, sg in ipairs({ -1, 1 }) do -- crossed oars, top middle
+			P({ Size = Vector3.new(0.16, 3.0, 0.08), CFrame = F(0.2, 5.6, Z + 0.2) * CFrame.Angles(0, 0, math.rad(32 * sg)), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood })
+			P({ Size = Vector3.new(0.5, 0.9, 0.06), CFrame = F(0.2, 5.6, Z + 0.22) * CFrame.Angles(0, 0, math.rad(32 * sg)) * CFrame.new(0, 1.45, 0), Color = Color3.fromRGB(170, 60, 50), Material = Enum.Material.Wood })
+		end
+		return {}
+	end
+	-- a stone turned face-on to a lens position (s27: the held stone read edge-on at eye level): { sx, sy, sz, cx, cy, cz }
+	local function buildStone(m: any, env: any): any
+		local st = env.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(1, 1, 1), Color = Color3.fromRGB(112, 118, 122), Material = Enum.Material.Slate, Parent = m })
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Scale = Vector3.new(0.95, 0.36, 0.74)
+		mesh.Parent = st
+		return { st = st }
+	end
+	K.fx("mid", function(_s: any, lt: number, p: any, env: any)
+		if p.kind == "under" then
+			midModel("under", env, function(m: any): any
+				return buildUnder(m, env)
+			end)
+		elseif p.kind == "wall" then
+			midModel("wall", env, function(m: any): any
+				return buildWall(m, env)
+			end)
+		elseif p.kind == "dump" then
+			local b = midModel("dump", env, function(m: any): any
+				return buildDump(m, env)
+			end)
+			animDump(b.refs, lt, p, env)
+		elseif p.kind == "stone" then
+			local b = midModel("stone", env, function(m: any): any
+				return buildStone(m, env)
+			end)
+			local fy = midGround(env, p.sx, p.sz)
+			local sp = midAt(env, p.sx, fy + p.sy, p.sz).Position
+			local cp = midAt(env, p.cx, fy + p.cy, p.cz).Position
+			b.refs.st.CFrame = CFrame.lookAt(sp, cp) * CFrame.Angles(-math.rad(70), 0, 0) -- flat face mostly to the lens
+		end
+	end)
+	shot("s11", 29, 33, "the mayor tips a box of round pebbles onto the beach, a kid gasping over his shoulder, the heap in front", function(s)
+		-- F18 framing (the mayor big and close, the sign behind) + the tip and the kid; both on the dry strip (z >= 0.4)
 		s.set("beach")
 		local td = s.w(31) -- "dumped"
-		local m = s.add("Mayor", { pos = { 1.2, -0.4 }, yaw = -40, pose = "give", face = "smug", hold = "box" })
-		local k = s.add("Kid2", { pos = { -2.6, -3.2 }, yaw = "Mayor", face = "worried" })
-		local box = s.prop("box", { pos = { 2.9, 1.0 }, y = 0, yaw = 40, hidden = true })
-		box.show(td)
-		m.hold(td, nil)
-		m.pose(td, "shrug")
-		m.pose(td + 0.35, "cross")
+		local m = s.add("Mayor", { pos = { 1.0, 3.0 }, yaw = -10, pose = "give", face = "smug" })
+		local k = s.add("Kid2", { pos = { -0.9, 0.5 }, yaw = -20, face = "worried" }) -- over his left shoulder, 3.1 away
+		s.fx("mid", { kind = "dump", x = 1.0, z = 3.0, yaw = -10, t = td })
+		k.look(0, -25, -8)
 		m.face(td + 0.1, "grin")
-		m.nod(td + 0.4)
-		k.face(td + 0.05, "gasp")
-		k.act(td + 0.05, "shock", 0.6)
-		s.push(m, "FULL", "MED", { yaw = 20, h = 0.8 })
-		s.sfx(0.1, "thud", nil, -3)
+		m.nod(td + 0.55)
+		k.face(td + 0.12, "gasp")
+		k.act(td + 0.12, "shock", 0.6)
+		k.jump(td + 0.14, 0.35)
+		s.push({ 0.2, 3.5, 1.9 }, 7.6, 6.8, { yaw = 0, h = 0.7, fov = 58 })
+		s.sfx(td + 0.3, "thud", nil, -3)
 	end)
-	shot("s12", 34, 38, "WIDE, high: kids spread over the pebble beach, one digging, one walking head down, one far behind", function(s)
+	shot("s12", 34, 38, "WIDE, high: kids spread over the pebble beach at three depths, one digging in the near heap", function(s)
+		-- Fable (F18 pick): camera up high, three kids at three depths seen from the 3/4 corner, nobody facing away
 		s.set("beach")
-		local a = s.add("Kid1", { pos = { -3.0, 1.6 }, yaw = 70, face = "confused" })
-		local b = s.add("Kid2", { pos = { 3.0, 0.4 }, yaw = -30, pose = "crouch", face = "bored" })
-		local c = s.add("C2", { pos = { -1.2, -3.8 }, yaw = 80, face = "worried" })
-		a.walk(0, s.dur, { -0.6, 2.4 })
-		a.look(0, 0, -20)
+		local b = s.add("Kid2", { pos = { 2.6, 0.6 }, yaw = -45, pose = "crouch", face = "bored" }) -- near, in the pile
+		local a = s.add("Kid1", { pos = { -1.6, 1.2 }, yaw = -55, face = "confused" }) -- middle, head down
+		local c = s.add("C2", { pos = { -4.6, 0.8 }, yaw = -70, face = "worried" }) -- far
 		b.clip(0.05, "pickup", { speed = 1.2 })
-		c.walk(0.1, s.dur, { 2.2, -4.2 })
-		c.look(0.1, 0, -20)
+		a.walk(0, s.dur, { -0.4, 2.0 })
+		a.look(0, 0, -22)
 		a.shakeHead(s.dur * 0.6)
-		s.push(a, "WIDE", 11.5, { yaw = 15, h = 2.6 })
+		c.walk(0.1, s.dur, { -3.6, 1.2 })
+		c.look(0.1, 0, -18)
+		s.push({ 0.0, 2.4, 1.4 }, "WIDE", 12.5, { yaw = -45, h = 7.5 })
 	end)
-	shot("s12b", 39, 43, "waist, from above: a kid crouched digging in the pebble pile, her friend shrugging behind", function(s)
+	shot("s12b", 39, 43, "waist, from above: a kid crouched digging at the pebble heap, her friend shrugging behind", function(s)
+		-- F21 kept (Fable pick); the friend now stands on dry sand 3.4 behind (F21: in the water, then inside Kid2)
 		s.set("beach")
-		local k = s.add("Kid2", { pos = { 3.0, 0.6 }, yaw = -25, pose = "crouch", face = "confused" })
-		local f = s.add("Kid1", { pos = { 5.3, -1.8 }, yaw = "Kid2", face = "bored" })
+		local k = s.add("Kid2", { pos = { 3.0, 3.6 }, yaw = -25, pose = "crouch", face = "confused" })
+		local f = s.add("Kid1", { pos = { 1.4, 0.6 }, yaw = -28, face = "bored" })
 		k.clip(0, "pickup", { speed = 1.3 })
 		k.face(s.w(41), "sad") -- "flat"
 		k.shakeHead(s.w(42))
 		f.act(s.w(41), "shrug", 0.7)
 		f.face(s.w(41), "embarrassed")
-		s.push(k, "MED", 5.0, { yaw = 20, h = 1.3 })
+		s.push({ 2.4, 2.6, 2.6 }, 6.2, 5.4, { yaw = 10, h = 1.6 })
 	end)
-	shot("s14", 44, 48, "grounded: a kid on his bed hiding the stone, his mom over him jabbing a finger, telling him off", function(s)
+	shot("s14", 44, 48, "grounded: a kid on his bed hiding the stone at his side, his mom jabbing a finger at him across the frame", function(s)
+		-- mirrored (F21: her near arm jabbed across her own face): her jabbing right arm is on the far side now, the kid
+		-- turns away from her with the stone in his hand on our side
 		s.set("kidroom")
-		s.prop("bench", { pos = { -1.6, -0.25 }, yaw = -35 })
-		local k = s.add("Kid1", { pos = { -1.6, 0 }, yaw = -35, pose = "hold", face = "oops", hold = "stone" })
+		s.prop("bench", { pos = { 1.6, -0.25 }, yaw = -20 })
+		local k = s.add("Kid1", { pos = { 1.6, 0 }, yaw = -20, face = "oops", hold = "stone" })
 		k.anim(-1, "sit", { drop = 0.5 })
-		local m = s.add("Bea", { pos = { 0.9, -1.0 }, yaw = "Kid1", face = "angry" })
+		local m = s.add("Bea", { pos = { -1.3, -1.3 }, yaw = "Kid1", face = "angry" })
 		m.clip(0, "jab")
 		m.talk(0.05, s.dur - 0.05)
-		k.look(0, 0, 10)
+		k.look(0, 25, 5)
 		k.face(s.w(46), "scared") -- "grounded"
-		k.act(s.w(46), "recoil", 0.4)
-		s.track(k, m, 6.4, { h = 0.9 })
+		k.act(s.w(46), "recoil", 0.35)
+		s.push({ 0.15, 3.4, -0.6 }, 6.6, 6.0, { yaw = -15, h = 0.9 })
 		s.sfx(0.1, "bonk")
 	end)
-	shot("s15", 49, 50, "close from a little above: the kid slumped on his bed, crying over the stone in his lap", function(s)
+	shot("s15", 49, 50, "close, a little above: the kid slumped on his bed crying, the stone in his hands in his lap", function(s)
+		-- F18 close-up (Fable pick) but crying from the first frame and the stone held in the lap, on our side; slow push
 		s.set("kidroom")
-		s.prop("bench", { pos = { -1.6, -0.25 }, yaw = -35 })
-		local k = s.add("Kid1", { pos = { -1.6, 0 }, yaw = -35, pose = "hold", face = "cry", hold = "stone" })
+		s.prop("bench", { pos = { 1.6, -0.25 }, yaw = -20 })
+		local k = s.add("Kid1", { pos = { 1.6, 0 }, yaw = -20, pose = "hold", face = "cry", hold = "stone" })
 		k.anim(-1, "sit", { drop = 0.5 })
-		k.look(0, 0, -8)
-		k.nod(0.25) -- a sob
-		s.push(k, "MCU", 4.2, { side = -1, yaw = 30, h = 1.0 })
+		k.face(0, "cry")
+		k.look(0, 0, 16) -- chin up out of the hold pose's head-down, the face stays readable
+		k.nod(0.35) -- a sob
+		s.push(k, "MCU", 4.0, { side = -1, yaw = 20, h = 0.5 })
 	end)
 	shot("s16", 51, 56, "the basement: old Gus with a lantern beside the chained trophies, looking down", function(s)
 		-- Dec 14: brick cellar; Gus on the right of frame, the chained trophy table under its bulb on the left, the
@@ -439,20 +678,24 @@ return function(K: any)
 		s.push(g, "CU", 3.1, { h = 0.15 })
 	end)
 	shot("s18b", 60, 63, "WIDE, low: the rope across the old throwing dock in front, the mayor pacing behind it on guard", function(s)
+		-- Fable: lens just over rope height so the rope crosses the bottom third in front; posts out of frame; he paces
+		-- toward us at 3/4 (F21: a sideways walk read as a profile)
 		s.set("dock")
-		local m = s.add("Mayor", { pos = { -1.6, -1.6 }, yaw = 0, face = "suspicious" })
+		local m = s.add("Mayor", { pos = { -1.8, -2.4 }, yaw = -50, face = "suspicious" })
 		s.prop("rope", { pos = { 0, 2.6 }, y = 0 })
-		m.walk(0, s.dur * 0.7, { 0.8, -1.6 })
-		m.turn(s.dur * 0.72, 0)
-		m.pose(s.dur * 0.72, "cross")
-		m.look(s.dur * 0.72, 0, 0)
-		s.push(m, 11, 9.5, { yaw = 15, h = 0.6 })
+		m.walk(0, s.dur * 0.6, { 0.6, -1.0 })
+		m.turn(s.dur * 0.62, 0)
+		m.pose(s.dur * 0.62, "cross")
+		m.face(s.dur * 0.62, "angry")
+		m.shakeHead(s.dur * 0.8)
+		s.glide({ 0.3, 3.9, 5.6 }, { 0.2, 3.8, 5.1 }, { -0.3, 3.0, -1.4 }, nil, { fov = 62 })
 	end)
-	shot("s18c", 64, 67, "two-shot across the rope: a kid reaches for it, the mayor jabs at him and shakes his head", function(s)
+	shot("s18c", 64, 67, "two-shot across the rope from the side: a kid reaches for it, the mayor jabs at him across the frame and shakes his head", function(s)
+		-- Fable: the kid at 3/4 front (F21: his back the whole shot); both cheated ~50 deg to a lens off the dock's side
 		s.set("dock")
 		s.prop("rope", { pos = { 0, 2.6 }, y = 0 })
-		local k = s.add("Kid2", { pos = { -2.6, 3.4 }, yaw = "Mayor", face = "happy" })
-		local m = s.add("Mayor", { pos = { 1.2, 1.7 }, yaw = "Kid2", face = "angry" })
+		local k = s.add("Kid2", { pos = { -0.4, 4.2 }, yaw = -130, face = "happy" })
+		local m = s.add("Mayor", { pos = { 0.4, 1.0 }, yaw = -12, face = "angry" })
 		k.act(0, "reach", 0.45)
 		m.clip(0, "jab", { dur = 0.5 })
 		m.face(0.1, "yell")
@@ -461,129 +704,175 @@ return function(K: any)
 		k.pose(0.5, "slump")
 		m.pose(0.5, "cross")
 		m.shakeHead(0.55)
-		s.track(k, m, 6.6, { h = 0.3 })
+		s.glide({ 8.6, 4.6, 6.4 }, { 8.1, 4.5, 6.0 }, { 0.0, 3.6, 2.6 }, nil, { fov = 58 })
 		s.sfx(0.1, "thud", nil, -3)
 	end)
 	-- INTRO (the narrator): FULL with townsfolk, then him doing his thing
 	shot("s19", 68, 71, "the new kid carries a moving box into his new room, looking round it, boxes everywhere", function(s)
+		-- F18 walk-in (Fable pick) with F21's look-round; the box carried lower (arms at 40 deg, not 60) so face and chest stay clear
 		s.set("bedroom")
-		local n = s.add("Narr", { pos = { -0.6, -3.6 }, yaw = 15, pose = "give", face = "happy", hold = "box" })
-		n.walk(0, s.dur * 0.8, { 0.2, 0.6 })
-		n.look(0.15, 30, 8)
-		n.look(0.55, -30, 8)
-		n.face(0.5, "grin")
-		s.push(n, 7.5, "MED", { yaw = 40, h = -0.2 })
+		local n = s.add("Narr", { pos = { 0, -4 }, pose = "fish", face = "happy", hold = "box" }) -- arms lower than "give"
+		n.walk(0, s.dur * 0.85, { 0, 0.8 })
+		n.look(0.2, 30, 6)
+		n.look(0.6, -30, 6)
+		n.look(0.95, 0, 4)
+		n.face(0.55, "grin")
+		s.push(n, 7.5, "MED", { yaw = 30 })
 	end)
-	shot("s20", 72, 77, "two townsfolk staggered in the plaza stare at him; one leans in and whispers, the other nods", function(s)
+	shot("s20", 72, 77, "two townsfolk in the plaza stare at him; one leans in whispering behind her hand, the other nods", function(s)
+		-- Fable: the whisper reads (hand at the mouth, head turned in, a lean toward her), the two 3.5 apart (F21: arms
+		-- inside each other), the one behind clear of them
 		s.set("plaza")
-		local a = s.add("C1", { pos = { -0.9, 0.9 }, yaw = -35, face = "sly" })
-		local b = s.add("C4", { pos = { 1.1, -0.9 }, yaw = 25, pose = "cross", face = "suspicious" })
-		local c = s.add("C3", { pos = { -3.6, -4.2 }, yaw = 30, pose = "cross", face = "bored" })
-		a.clip(0.1, "talk")
+		local a = s.add("C1", { pos = { -0.2, 1.0 }, yaw = -30, pose = "think", face = "sly" })
+		local b = s.add("C4", { pos = { 3.0, -0.6 }, yaw = 20, pose = "cross", face = "suspicious" })
+		local c = s.add("C3", { pos = { -3.6, -4.2 }, yaw = 0, pose = "cross", face = "bored" })
+		a.look(0, -40, -5)
+		a.move(0.05, { 0.2, 0.85 }, 0.45) -- leans in
 		a.talk(0.1, s.w(75))
 		a.face(s.w(75), "suspicious")
+		b.look(0.1, 30, 0)
 		b.nod(0.5)
 		b.clip(s.w(76), "tsk")
 		c.nod(0.6)
-		s.track(a, b, 6.2, { h = 0.5, side = -1 })
+		s.track(a, b, 7.4, { h = 0.5 })
 	end)
-	shot("s22", 78, 84, "low, from the dark: the narrator crouches in under the dock toward us, looking round", function(s)
-		s.set("underdock")
-		local n = s.add("Narr", { pos = { -0.8, -1.8 }, yaw = 20, pose = "crouch", face = "happy" })
-		n.move(0, { 0.2, 0.4 }, s.dur * 0.85)
-		n.clip(0.2, "lookaround", { speed = 1.2 })
+	shot("s22", 78, 84, "low, from the dark under the dock: dark beams overhead, the narrator crouch-walks in toward us, looking round", function(s)
+		s.set("beach")
+		s.fx("mid", { kind = "under" })
+		local n = s.add("Narr", { pos = { -0.2, 0.7 }, pose = "crouch", face = "worried" })
+		n.move(0, { -0.1, 2.6 }, s.dur * 0.9)
+		for i = 0, 3 do -- a crouch-walk bob
+			n.jump(0.05 + i * 0.32, 0.18)
+		end
+		n.clip(0.15, "lookaround", { speed = 1.2 })
 		n.face(s.w(83), "confused") -- "crawled"
-		s.push(n, "FULL", 6.8, { yaw = 35, h = -0.6 })
+		s.push(n, 8.0, 6.8, { yaw = 8, h = -0.8 })
 	end)
-	shot("s23", 85, 89, "side-on, low: the narrator stoops and picks the flat stone up off the sand, gasping", function(s)
-		s.set("underdock")
-		local n = s.add("Narr", { pos = { 0, 0 }, yaw = 0, face = "confused" })
-		local st = s.prop("stone", { pos = { 0.15, 1.3 }, y = 0.15, yaw = 0, scale = 1.2 })
+	shot("s23", 85, 89, "under the dock, 3/4 low: the narrator stoops and picks the flat stone up off the sand, gasping on THIS", function(s)
+		-- Fable: mirrored (lens on his right, the side the hand comes up), face kept to the lens
+		s.set("beach")
+		s.fx("mid", { kind = "under" })
+		local n = s.add("Narr", { pos = { -0.4, 1.4 }, yaw = 0, face = "confused" })
+		local st = s.prop("stone", { pos = { -0.25, 2.7 }, y = -0.12, yaw = 0, scale = 1.2 })
 		local tg = s.w(88) -- "found"
 		n.clip(math.max(tg - 0.45, 0), "pickup")
 		st.hide(tg)
 		n.hold(tg, "stone")
-		n.face(tg, "gasp")
-		s.push(n, "MED", 5.6, { yaw = 60, h = -0.3 })
-		s.sfx(0.1, "sparkle")
+		n.face(tg, "confused")
+		n.face(s.w(89), "gasp") -- "this"
+		s.push(n, 5.6, 5.0, { side = -1, yaw = 30, h = -0.3 })
+		s.sfx(s.w(89), "sparkle")
 	end)
-	shot("s24", 90, 91, "INSERT edge-on: the stone held flat in his hand, big and sharp, his shocked face behind", function(s)
-		s.set("underdock")
-		local n = s.add("Narr", { yaw = "back", pose = "give", face = "shock" })
-		present(s, n, "stone", 0, 0, -1, { h = 3.35, back = 4.2, push = 0.4, scale = 1.3, fov = 62 })
-		n.look(0, 0, -12)
-		s.crash(0.05, 0.85)
+	shot("s24", 90, 91, "INSERT: the stone flat in his open palm big and close in the lower third, his shocked face behind", function(s)
+		-- Fable: a true insert (F21: small at hip height). Fixed lens 2.3 from the stone, looking down onto it (the
+		-- flat pebble shows its face), his face upper third; numbers checked with a 9:16 projection
+		s.set("beach")
+		s.fx("mid", { kind = "under" })
+		local n = s.add("Narr", { pos = { -0.6, 1.6 }, yaw = -20, pose = "give", face = "shock" })
+		s.prop("stone", { pos = { 1.41, 2.73 }, y = 2.8, yaw = 41, scale = 1.15 }) -- centre 3.1: on the palm
+		n.look(0, 0, -10)
+		s.glide({ 3.0, 4.0, 4.13 }, { 2.79, 3.88, 3.95 }, { 0.8, 3.6, 2.4 }, nil, { fov = 66, fixed = true })
+		s.crash(0.05, 0.9)
 		s.sfx(0.05, "ding")
 	end)
-	shot("s25", 92, 93, "And warm: from above, the narrator cups the stone at his chest, surprised and smiling", function(s)
-		s.set("underdock")
-		local n = s.add("Narr", { pose = "hold", face = "gasp", hold = "stone" })
+	shot("s25", 92, 93, "And warm: a little above, the narrator cups the stone at his chest, surprised then smiling", function(s)
+		-- Fable: lower lens (F21: hair filled the frame), hands and stone at the chest below the chin, no head-down nod
+		s.set("beach")
+		s.fx("mid", { kind = "under" })
+		local n = s.add("Narr", { pos = { 0, 1.6 }, pose = "recoil", face = "gasp", hold = "stone" })
+		n.look(0, 0, 8)
 		n.face(0.3, "happy")
-		n.nod(0.2)
-		s.push(n, "MCU", 4.0, { yaw = 35, h = 1.3 })
+		s.push(n, "MCU", 4.0, { yaw = 30, h = 1.0 })
 	end)
 	shot("s25b", 94, 100, "the narrator backs up clutching the stone, looking all round under the dock (slow orbit)", function(s)
-		s.set("underdock")
-		local n = s.add("Narr", { pos = { 0, 0.4 }, pose = "recoil", face = "suspicious", hold = "stone" })
-		n.move(0.1, { 0.3, -0.6 }, s.dur * 0.5)
+		s.set("beach")
+		s.fx("mid", { kind = "under" })
+		local n = s.add("Narr", { pos = { 0, 2.2 }, pose = "recoil", face = "suspicious", hold = "stone" })
+		n.move(0.1, { 0.2, 1.0 }, s.dur * 0.5)
 		n.clip(0.2, "lookaround")
 		n.face(s.w(98), "scared") -- "been"
-		s.orbit(n, { dist = 6.2, yaw0 = -40, yaw1 = 5, h = 0.9 })
+		s.orbit(n, { dist = 4.8, yaw0 = -30, yaw1 = 10, h = 0.9 })
 	end)
 	-- INTRO (Gus): side-on so the rod crosses the frame; the narrator comes up the dock behind him
 	shot("s26", 101, 104, "old Gus fishing at the dock end, side-on, rod across the frame, the narrator walking up behind", function(s)
+		-- Fable: near-profile from over the water on his left (the barrel and crates at the dock end stay out of frame),
+		-- the rod running off the frame edge, eyes open; the narrator comes up the planks behind him
 		s.set("dockout")
-		local g = s.add("Gus", { pos = { 0.4, 0 }, pose = "fish", face = "bored", hold = "rod" })
-		local n = s.add("Narr", { pos = { 0.0, -5.5 }, pose = "hold", face = "happy", hold = "stone" })
-		n.walk(0, s.dur, { 0.2, -3.6 })
+		local g = s.add("Gus", { pos = { 0, -0.5 }, pose = "fish", face = "bored", hold = "rod" })
+		local n = s.add("Narr", { pos = { 1.8, -6.6 }, pose = "hold", face = "happy", hold = "stone" })
+		n.walk(0, s.dur, { 1.5, -4.2 })
 		g.act(0.45, "reach", 0.3) -- a tug on the line
-		g.face(0.7, "sleepy")
-		g.nod(0.9)
-		s.push(g, "MED", 6.0, { yaw = 35, h = 0.5 })
+		g.face(0.75, "suspicious")
+		g.look(0.8, 25, 0) -- half an ear to the footsteps
+		s.push(g, "MED", 6.0, { yaw = 50, h = 0.5 })
 	end)
-	shot("s27", 105, 110, "profile two-shot: the narrator holds the stone out, Gus turns from his rod to it: shock", function(s)
+	shot("s27", 105, 110, "two-shot from the shore end: the narrator holds the stone out between them, Gus snaps round to it: shock", function(s)
+		-- Fable: no barrel (the lens is on the shore side now; the dock-end clutter is behind them), the stone held out
+		-- in his near hand between the two faces, turned face-on to the lens (a held stone read edge-on)
 		s.set("dockout")
-		local n = s.add("Narr", { pos = { -2.5, 0.2 }, yaw = "right", pose = "give", face = "grin", hold = "stone" })
-		local g = s.add("Gus", { pos = { 0.9, 0 }, pose = "fish", face = "bored", hold = "rod" })
-		g.turn(0.12, 50) -- half round to him: the rod swings across the frame, clear of him
+		local n = s.add("Narr", { pos = { -2.0, -0.8 }, yaw = -122, pose = "give", face = "grin" })
+		local g = s.add("Gus", { pos = { 1.2, 0.6 }, yaw = 162, face = "bored" })
+		s.fx("mid", { kind = "stone", sx = 0.28, sy = 3.3, sz = -0.46, cx = 4.4, cy = 4.35, cz = -8.3 })
+		n.look(0, 30, 0)
+		g.look(0, -70, 5) -- still looking out at his line
+		g.look(0.12, -30, 0)
 		g.face(0.15, "shock")
+		g.act(0.15, "shock", 0.8)
 		g.jump(0.18, 0.5)
 		n.face(s.w(108), "happy") -- "my"
-		s.track(n, g, 6.4, { h = 0.4 })
-		s.crash(0.15, 0.85)
+		s.glide({ 4.6, 4.4, -8.6 }, { 4.2, 4.3, -8.0 }, { -0.3, 3.8, -0.3 }, nil, { fov = 58 })
+		s.crash(0.15, 0.88)
 		s.sfx(0.1, "bonk")
 	end)
-	shot("s28", 111, 113, "ACTION, low: Gus throws his arms out and steps back, the rod clattering down in front of him", function(s)
+	shot("s28", 111, 113, "ACTION, low: Gus throws his arms out and stumbles back a step, the rod clattering down through the foreground", function(s)
 		s.set("dock")
-		local g = s.add("Gus", { pos = { 0, -0.5 }, pose = "shock", face = "gasp" })
-		local rod = s.prop("rod", { pos = { 0.2, 1.1 }, y = 2.4, yaw = 90 })
-		rod.move(0.08, { 0.3, 1.3 }, 0.25, 0)
-		g.move(0.05, { 0, -1.1 }, 0.3)
+		local g = s.add("Gus", { pos = { 0, -0.4 }, pose = "shock", face = "gasp" })
+		local rod = s.prop("rod", { pos = { 0.5, 0.9 }, y = 2.7, yaw = 75 })
+		rod.move(0.06, { 0.9, 1.7 }, 0.24, 0)
+		rod.turn(0.06, 40, 0.3)
+		rod.move(0.3, { 1.0, 1.8 }, 0.07, 0.3) -- clatter: a bounce
+		rod.move(0.37, { 1.05, 1.85 }, 0.08, 0)
+		g.jump(0.04, 0.5)
+		g.move(0.04, { 0.1, -1.8 }, 0.32) -- a real step back
 		g.face(0.3, "scared")
+		g.act(0.36, "recoil", 0.2)
 		s.push(g, "MED", 5.6, { side = -1, yaw = 35, h = -0.7 })
-		s.sfx(0.4, "thud", nil, -3)
+		s.shake(0.05, 0.3, 0.45)
+		s.sfx(0.3, "thud", nil, -3)
 	end)
 	-- F18 ~28.5 s: a dark block over Gus; both on benches side by side, nothing between them and the lens
 	shot("s28b", 114, 117, "He sat me down: in his cabin Gus pats the bench, the narrator sits beside him with the stone", function(s)
+		-- Fable: the wall behind the heads dressed (net, photo, shelf, oars), the pat big and visible; the two staggered
+		-- 3.8 apart (F21: 3.0 side by side, his beckoning arm inside the narrator)
 		s.set("cabin")
-		s.prop("bench", { pos = { -1.5, -0.3 }, yaw = -25 })
-		s.prop("bench", { pos = { 1.5, -0.6 }, yaw = 25 })
-		local g = s.add("Gus", { pos = { -1.5, 0 }, yaw = -25, face = "worried" })
-		local n = s.add("Narr", { pos = { 1.5, -0.3 }, yaw = 25, pose = "hold", face = "confused", hold = "stone" })
+		s.fx("mid", { kind = "wall" })
+		s.prop("bench", { pos = { -1.3, 0.25 }, yaw = 0 })
+		s.prop("bench", { pos = { 1.9, -1.85 }, yaw = 25 })
+		local g = s.add("Gus", { pos = { -1.3, 0.5 }, yaw = -30, face = "worried" })
+		local n = s.add("Narr", { pos = { 1.9, -1.6 }, yaw = 25, pose = "hold", face = "confused", hold = "stone" })
 		g.anim(-1, "sit", { drop = 0.5 })
 		n.anim(-1, "sit", { drop = 0.5 })
-		g.clip(0, "beckon")
-		g.face(0.4, "sad")
-		s.track(g, n, 6.2, { h = 0.7 })
+		for _, t in ipairs({ 0.02, 0.2, 0.38 }) do -- pat, pat, pat
+			g.act(t, "point", 0.1)
+		end
+		g.face(0.3, "sad")
+		n.look(0, 20, 0)
+		n.nod(s.w(117)) -- "down"
+		s.push({ 0.3, 3.4, -0.5 }, 7.0, 6.4, { yaw = 0, h = 0.5 })
 	end)
-	shot("s28c", 118, 121, "Gus telling him everything, waist-close at 3/4, both hands moving as he talks", function(s)
+	shot("s28c", 118, 121, "Gus telling him everything, waist-close at 3/4, a new hand gesture on every word", function(s)
 		s.set("cabin")
-		s.prop("bench", { pos = { -1.5, -0.3 }, yaw = -25 })
-		local g = s.add("Gus", { pos = { -1.5, 0 }, yaw = -25, face = "sad" })
+		s.fx("mid", { kind = "wall" })
+		s.prop("bench", { pos = { -1.3, 0.25 }, yaw = -20 })
+		local g = s.add("Gus", { pos = { -1.3, 0.5 }, yaw = -20, face = "sad" })
 		g.anim(-1, "sit", { drop = 0.5 })
-		g.clip(0, "talk")
 		g.talk(0.05, s.dur - 0.1)
-		g.face(s.w(121), "worried") -- "everything"
+		g.act(s.w(118), "shrug", 0.15) -- "and"
+		g.clip(s.w(119), "talk", { dur = s.w(120) - s.w(119), speed = 1.6 }) -- "told"
+		g.act(s.w(120), "fists", 0.2) -- "me"
+		g.nod(s.w(120) + 0.05)
+		g.act(s.w(121), "shrug", 0.3) -- "everything"
+		g.face(s.w(121), "worried")
 		s.push(g, "MCU", 4.2, { yaw = 30, h = 0.3 })
 	end)
 	-- FLASH: younger cast. Team review (F18/F19): the flashback figures were small in side-by-side two-shots (a 9:16 frame
