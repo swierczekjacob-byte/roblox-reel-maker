@@ -102,6 +102,9 @@ return function(K: any)
 		sandtowel = { kind = "towel", set = "sand", x = 2.2, z = -6.2, yaw = 20 },
 		sandducks = { kind = "ducks", set = "sand", x = -14, z = -6, n = 3, heading = 30 },
 		sandshells = { kind = "shells", set = "sand", x = 1.2, z = -15.2, radius = 2.2 },
+		-- round 6 (hook, s12/s12b on real sand): the mayor's pebble heap, up the bank behind s42's lens (z 10.5, looking
+		-- -z) and outside s55's view (z 3..9), so no other sand shot sees it; the kids stand on its water side (x -1.4)
+		sandpebbles = { kind = "pebbles", set = "sand", x = 1.5, z = 14.0 },
 	})
 	-- interiors from free store models (the lane inserts them into ReplicatedStorage.ReelSets). The kit finds an open
 	-- floor spot with furniture behind on its own (spot = "auto"); floor = studs from the model's bottom to its floor.
@@ -201,7 +204,10 @@ return function(K: any)
 		-- Pond is not the dock's, so the stone skipped off frame to the right of every lake shot)
 		local lv = base.LookVector
 		local out = Vector3.new(lv.X, 0, lv.Z).Unit
-		local from = base.Position + out * 2 + Vector3.new(0, 1.6, 0)
+		-- round 6 (hook): p.x = start this many studs to the dockout set's right (default 0, the stone's old lane), so a
+		-- shot can run it past an actor instead of behind him
+		local rv = base.RightVector
+		local from = base.Position + out * 2 + Vector3.new(rv.X, 0, rv.Z).Unit * (p.x or 0) + Vector3.new(0, 1.6, 0)
 		-- the real water surface, found once by a ray at the terrain water 12 studs out: GameConfig.WaterLevel is not
 		-- the Pond's surface here, so the stone ran under the water in every take (F1-F8: never seen)
 		if not fxParts.wy then
@@ -371,42 +377,49 @@ return function(K: any)
 		s.sfx(0.02, "whoosh")
 		s.sfx(0.3, "tick")
 	end)
-	shot("s03", 7, 10, "the narrator and a kid at the dock end at night, the glowing stone skipping out behind them: he points after it, she grabs his arm", function(s)
+	shot("s03", 7, 10, "the narrator and a kid at the dock end at night, the glowing stone skipping out between them: he points after it, she grabs his arm", function(s)
 		s.set("dockout", "night")
-		-- Round 4 (Fable: "pair small, top third empty sky"; F23: Kid2's fists filled the lens from 4.8 studs, 4 CLIPs):
-		-- planned with a 9:16 projection. Lens 5.5 up, 8.5 back on the planks, tilted down so the lake (not sky) is
-		-- behind both heads (horizon at 0.63 up, heads 0.36 / 0.38 up = upper third, knees-up). The narrator left,
-		-- side-on to screen right (yaw -100), head back to us (face ~8 deg off), pointing arm level across the frame;
-		-- Kid2 right, 1 stud deeper and 2.6 apart (no arm reaches the other), turned to him and to us, hands up at her
-		-- chest, hopping. The stone is drawn from z 4 (dist 2) and skims straight out between their waists and up the
-		-- frame's middle (x 0..0.1, y -0.3..0), one ring at z 9.
-		s.fx("skip", { t = 0.2, glow = true, speed = 10, size = 2 })
-		local n = s.add("Narr", { pos = { -0.8, 1.0 }, yaw = -100, pose = "point", face = "shock" })
-		n.look(0, -55, 4)
-		n.face(s.dur * 0.55, "grin")
-		local k = s.add("Kid2", { pos = { 1.6, 2.0 }, yaw = 125, pose = "recoil", face = "gasp" })
-		k.look(0, 55, 2)
-		k.jump(0.1, 0.3)
-		k.face(s.dur * 0.55, "scared")
-		s.glide({ 1.5, 5.5, -6.5 }, { 1.35, 5.35, -6.0 }, { 0.3, 2.4, 2.0 }, nil, { fixed = true, fov = 58 })
-		s.sfx(0.3, "tick")
+		-- Round 6 (F25 9/16: "arms folded in a mid-frame band; the point and the arm-grab don't read"): the two face each
+		-- other side-on across the stone's lane (it skims straight out at x 0), heads turned back to the lens. The
+		-- narrator (left, facing +x) jabs his NEAR (right) arm out level at it; Kid2 (right, facing -x, 1 stud nearer the
+		-- lens) gasps, arms out low, then shoots her NEAR (left) hand onto his forearm at 0.2 s. Their arms touch face to face
+		-- (his z -0.7..0.3, hers z -1.7..-0.7; his tip x ~0.4-0.6, hers -0.25: her hand over his wrist), no arm in a body.
+		-- R6 profiles 2.4 apart are as tight as a touching point + grab gets, so the frame is thigh-up, not waist-up.
+		-- 9:16 projection (calibrated on the F25 frame): heads u 0.22 / 0.79, v 0.29 / 0.32 (upper third), the arms
+		-- meet at u 0.49 v 0.52, lake behind both heads to the top (horizon ~0); the stone (drawn from z 11 to z 20 in
+		-- the shot) climbs the gap between the heads, v 0.45 -> 0.33, clear above their arms.
+		s.fx("skip", { t = 0.69, glow = true, speed = 13, size = 2.5 })
+		local n = s.add("Narr", { pos = { -1.15, 1.3 }, yaw = -90, pose = "point", face = "shock" })
+		n.look(0, -60, 10) -- back over his shoulder to us
+		n.clip(0, "jab", { speed = 1.2 }) -- the point pumps at it
+		n.face(0.4, "grin")
+		local k = s.add("Kid2", { pos = { 1.25, 0.3 }, yaw = 90, pose = "shock", face = "gasp" })
+		k.look(0, 60, 10)
+		-- arms flung out low in a gasp, then her near hand shoots onto his forearm (not slap_l: its raised arm stood on
+		-- the line from the lens to her face for the first 0.2 s; not recoil: its hands at her chest met his fingertip)
+		k.pose(0.2, "point_l")
+		k.face(0.3, "scared")
+		s.glide({ 0.1, 6.5, -7.0 }, { 0.1, 6.4, -6.6 }, { 0.1, 2.6, 1.5 }, nil, { fixed = true, fov = 50 })
+		s.sfx(0.25, "tick")
 	end)
-	shot("s03b", 11, 13, "for forty years: old Gus sitting alone on the dock edge at night, the glowing stone skimming right past him", function(s)
+	shot("s03b", 11, 13, "for forty years: old Gus sitting alone on the dock edge at night, the glowing stone skimming past him", function(s)
 		s.set("dockout", "night")
-		-- Round 4 (Fable: "Gus in the bottom half under black sky, stone unseen, static"): turned round. Gus sits on the
-		-- planks at the dock end with his back to the lake, facing the lens (yaw 195), 2+ studs off the barrel; the lens
-		-- 3.5 up on the dock, tilted down onto him, so the lake fills the frame behind him (horizon 0.72 up). Face at
-		-- (-0.2, 0.3) = upper third, waist-up, a slow push in. The stone skims out behind his left shoulder at head
-		-- height on screen (x 0.35..0.45, y -0.2..0.2), 3+ studs from him (its small light never blows him out), one
-		-- ring at 0.58; he glances round toward it. His lantern on the planks beside him keys his face.
-		s.fx("skip", { t = 0.2, glow = true, speed = 9, size = 1.5 })
-		local g = s.add("Gus", { pos = { -1.2, 1.2 }, yaw = 195, face = "sad" })
+		-- Round 6 (F25 9: "Gus low in frame, arms blown white, stone never seen"): no lantern prop (it sat a stud from his
+		-- arm and blew the white sleeves out; only the kit's soft night key on his face now), Gus 0.6 further from the
+		-- barrel, the lens up and back with a wider lens so his face sits in the upper third. The stone now starts 1.4 to
+		-- the right of the old lane (fx x) so it skims out past his left shoulder instead of behind his body. 9:16
+		-- projection: face u 0.42 v 0.33, hat top v 0.21, his shoulders v ~0.37 (left one at u 0.79), the lake up to the
+		-- horizon at v 0.16; the stone (z 10 -> 23 in the shot) at u 0.73-0.76, v 0.41 -> 0.28, open water right of his
+		-- head. He sags (slump), shakes his head on "forty", then glances round toward it on "years".
+		s.fx("skip", { t = 0.6, glow = true, speed = 14, size = 2, x = 1.4 })
+		local g = s.add("Gus", { pos = { -0.6, 1.3 }, yaw = 190, pose = "slump", face = "sad" })
 		g.anim(-1, "sit", { drop = 2 })
-		g.look(0, 0, -12) -- eyes down
-		g.look(0.5, 35, 4) -- glances round over his left shoulder toward the tick
-		g.face(0.5, "lookup")
-		s.prop("lantern", { pos = { -2.2, 1.3 }, y = 0.2 }) -- beside him, in frame at the lower left
-		s.glide({ -0.5, 3.5, -4.0 }, { -0.55, 3.45, -3.7 }, { -0.95, 1.1, 3.0 }, nil, { fixed = true, fov = 50 })
+		g.look(0, 0, 4)
+		g.shakeHead(s.w(12))
+		g.pose(s.w(13), "rest")
+		g.look(s.w(13), 35, 8) -- glances round over his left shoulder toward it
+		g.face(s.w(13), "lookup")
+		s.glide({ 0.3, 3.4, -4.5 }, { 0.3, 3.4, -4.2 }, { -0.4, 0.5, 2.5 }, nil, { fixed = true, fov = 62 })
 	end)
 	shot("s05", 14, 19, "every night: the narrator jolted awake in his room by the tick, looking round in the dark", function(s)
 		s.set("bedroom", "night")
@@ -841,38 +854,39 @@ return function(K: any)
 		s.push({ -0.4, 3.5, 1.9 }, 7.0, 6.3, { yaw = 20, h = 0.7, fov = 58, roll = 0 })
 		s.sfx(td + 0.3, "thud", nil, -3)
 	end)
-	shot("s12", 34, 38, "WIDE, high: kids spread over the pebble beach at three depths, one digging in the near heap", function(s)
-		-- round 3 (F22: dutch-tilted high wide, the kids a row in the middle band, the bottom 40% bare sand): a level
-		-- fixed lens at kid eye height looking down the beach (+x), so the three depths are real: the digger big and
-		-- waist-up on the right, one trudging toward us on the left, the third far off digging at the pebble pile under
-		-- the umbrella (9:16 projection: heads x 0.81 / 0.16 / 0.48, y 0.19 / 0.28 / 0.33; nobody behind another)
-		s.set("beach")
-		local b = s.add("Kid2", { pos = { -1.5, 1.25 }, yaw = 45, face = "bored" }) -- near, digging
-		local a = s.add("Kid1", { pos = { 1.2, 2.9 }, yaw = 80, face = "confused" }) -- middle, trudging toward us
-		local c = s.add("C2", { pos = { 4.8, 1.2 }, yaw = 70, face = "worried" }) -- far, at the pebble pile
-		b.clip(0.05, "pickup", { speed = 1.2 })
+	shot("s12", 34, 38, "MID two-shot on the sand: two kids at the mayor's pebble heap, one digging through it, the other scratching his head", function(s)
+		-- Round 6 (F25 9/11: "kids tiny, half the frame bare sand"; F25's tighter take was the same pair and framing as
+		-- s12b = a jump cut): on the real "sand" set (the old "beach" set is dock 2's deck) at the sand pebble heap
+		-- (dressing sandpebbles, x 1.5 z 14). Eye-level MID two-shot from inland looking out at the water: both kids on
+		-- the heap's water side facing the lens, the heap big across the bottom of the frame. s12b then cuts to a high
+		-- close on Kid2 alone. 9:16 projection: heads u 0.28 / 0.71, v 0.24 (upper third), hips v 0.51, heap centre
+		-- v ~0.87 and running out of the bottom edge, the lake behind both heads (horizon v 0.07, a little tilted down).
+		s.set("sand")
+		local b = s.add("Kid2", { pos = { -1.4, 13.0 }, yaw = -80, face = "determined" }) -- digging
+		local a = s.add("Kid1", { pos = { -1.5, 15.0 }, yaw = -100, face = "confused" })
+		b.clip(0.05, "pickup", { speed = 1.2 }) -- bends into the heap, comes up with one to her eyes
 		b.face(s.w(37), "sad") -- "so"
 		b.shakeHead(s.w(37) + 0.1)
-		a.walk(0, s.dur, { 0.2, 2.6 })
-		a.look(0, 0, -18)
-		a.shakeHead(s.dur * 0.6)
-		c.clip(0.2, "pickup", { speed = 0.9 })
-		s.glide({ -5.6, 3.5, 2.6 }, { -5.2, 3.45, 2.5 }, { 1.2, 3.0, 1.6 }, nil, { fov = 54 })
+		a.look(0, 15, -10) -- down at her heap
+		a.clip(0.1, "scratch")
+		a.look(s.w(36), 0, 5) -- "beach,": up to us
+		a.face(s.w(36), "bored")
+		s.glide({ 6.5, 5.8, 14.0 }, { 6.1, 5.7, 14.0 }, { -1.3, 2.2, 14.0 }, nil, { fixed = true, fov = 56 })
 	end)
-	shot("s12b", 39, 43, "waist, from above: a kid crouched digging at the pebble heap, her friend shrugging behind", function(s)
-		-- round 3 (F21/F22: the crouch pose's bent legs read as white blocks; F22's solver swung 90 deg to free the
-		-- friend's face from behind her head and brought a barrel in at the lens): she stoops to dig (pickup clip, no
-		-- crouch pose), the friend 3.1 behind and well to the side; fixed lens from above (9:16 projection: heads
-		-- x 0.25 / 0.87, y 0.33 / 0.27; her waist 0.73, the pebble pile at her feet)
-		s.set("beach")
-		local k = s.add("Kid2", { pos = { 3.0, 3.0 }, yaw = -15, face = "confused" })
-		local f = s.add("Kid1", { pos = { 0.6, 1.0 }, yaw = -15, face = "bored" })
-		k.clip(0, "pickup", { speed = 1.3 })
-		k.face(s.w(41), "sad") -- "flat"
-		k.shakeHead(s.w(42))
-		f.act(s.w(41), "shrug", 0.7)
-		f.face(s.w(41), "embarrassed")
-		s.glide({ 2.6, 5.6, 8.2 }, { 2.5, 5.4, 7.6 }, { 2.2, 3.1, 2.0 }, nil, { fov = 54 })
+	shot("s12b", 39, 43, "CLOSE from above: Kid2 alone at the pebble heap looks up at us, shrugs and shakes her head", function(s)
+		-- Round 6: a different size AND angle from s12 (no jump cut): a high close on Kid2 alone, lens ~2.6 out in front
+		-- of her and 2.0 over her head, looking down past her at the pebbles and the sand (filled: sand and pebbles round
+		-- her, the waterline top-left). 9:16 projection: face u 0.41 v 0.31 (a third of the frame tall), her body
+		-- tapering to her feet at v ~0.87 among the heap's edge (u 0.65 v 0.73). She looks down at the heap, then up at
+		-- us with a shrug on "flat" and a head shake on "left".
+		s.set("sand")
+		local k = s.add("Kid2", { pos = { -1.4, 13.0 }, yaw = -110, face = "confused" })
+		k.look(0, -10, -20) -- down at the pebbles
+		k.look(s.w(41), -15, 25) -- "flat": up at us
+		k.act(s.w(41), "shrug", 0.5)
+		k.face(s.w(41), "sad")
+		k.shakeHead(s.w(43)) -- "left."
+		s.glide({ 0.88, 6.4, 11.44 }, { 0.75, 6.3, 11.55 }, { -1.5, 3.2, 13.3 }, nil, { fixed = true, fov = 52 })
 	end)
 	shot("s14", 44, 48, "grounded: a kid on his bed hiding the stone at his side, his mom jabbing a finger at him across the frame", function(s)
 		-- mirrored (F21: her near arm jabbed across her own face): her jabbing right arm is on the far side now, the kid
