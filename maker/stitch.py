@@ -23,6 +23,16 @@ def black_end(path: str) -> float:
     return float(m.group(1)) if m else 0.0
 
 
+def tail_black(path: str, after: float) -> float:
+    """Start of the black tail (the take's end card) after `after` s, or a large number."""
+    r = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-ss", f"{after:.3f}", "-i", path, "-vf", "blackdetect=d=0.03:pix_th=0.12", "-an", "-f", "null", "-"],
+        capture_output=True, text=True,
+    )
+    m = re.findall(r"black_start:([\d.]+)", r.stderr)
+    return after + float(m[0]) if m else 1e9
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
@@ -50,11 +60,31 @@ def main() -> None:
             + (f"fps={a.fps},setpts=PTS-STARTPTS" if a.fast else
                f"minterpolate=fps={a.fps}:mi_mode=mci:mc_mode=aobmc:vsbmc=1,setpts=PTS-STARTPTS")
         )
+        # -t is an INPUT option here: as an output option it also cut the tpad hold (the cause of the black join frames)
+        # a take can end a few frames before its length (F22: 4 and 8 black frames at the joins): stop before the black
+        # tail and hold the last real frame instead
+        avail = tail_black(path, start + 2.0) - start - 0.04
+        use = min(float(length) - 0.12, avail)
+        pad = float(length) - use
+        if pad > 0.13:
+            print(f"[stitch] {os.path.basename(path)}: picture ends {pad - 0.12:.2f} s early, holding the last frame")
         subprocess.run(
-            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{start:.3f}", "-i", path, "-t", f"{float(length) - 0.12:.3f}",
-             "-vf", vf + ",tpad=stop_mode=clone:stop_duration=0.12", "-an", "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", piece],
+            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{start:.3f}", "-t", f"{use:.3f}", "-i", path,
+             "-vf", vf + f",tpad=stop_mode=clone:stop_duration={pad:.3f}", "-an", "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", piece],
             check=True,
         )
+        # belt and braces: any black frames left at the piece's end (VFR takes drift a few frames) become the last real one
+        tb = tail_black(piece, max(0.0, float(length) - 1.5))
+        if tb < float(length) - 0.01:
+            fixed = piece.replace(".mp4", "f.mp4")
+            subprocess.run(
+                ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-t", f"{tb - 0.01:.3f}", "-i", piece,
+                 "-vf", f"tpad=stop_mode=clone:stop_duration={float(length) - tb + 0.01:.3f}", "-an", "-c:v", "libx264",
+                 "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", fixed],
+                check=True,
+            )
+            print(f"[stitch] {os.path.basename(path)}: {float(length) - tb:.2f} s of black at the end held on the last frame")
+            piece = fixed
         print(f"[stitch] {os.path.basename(path)}: picture from {start:.2f} s, {length} s")
         pieces.append(piece)
     lst = os.path.join(tmp, "list.txt")
