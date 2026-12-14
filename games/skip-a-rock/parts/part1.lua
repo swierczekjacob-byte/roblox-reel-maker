@@ -15,9 +15,8 @@ return function(K: any)
 	K.dress({
 		sign = { kind = "sign", set = "beach", x = -8.5, z = -4, yaw = 0, text = "NO SKIPPING\nBY ORDER OF THE MAYOR" },
 		pebbles = { kind = "pebbles", set = "beach", x = 3.5, z = 1.5 },
-		trophies = { kind = "trophies", set = "basement", x = 0.9, z = -1.9, yaw = 0 },
+		trophies = { kind = "trophies", set = "basement", x = 1.1, z = -1.0, yaw = 0 }, -- level with Gus, beside him
 		-- free store dressing (ReplicatedStorage.ReelSets, inserted by the lane): busy backgrounds like the reference
-		shelf = { kind = "model", model = "Shelf", set = "basement", x = -3.4, z = -2.4, yaw = 90 },
 		barrel = { kind = "model", model = "Market", child = "Barrel", set = "dock", x = -1.5, z = -2.6 },
 		dockbox = { kind = "model", model = "Market", child = "BoxA", set = "dock", x = -1.4, z = -3.6, yaw = 15 },
 		docklamp = { kind = "model", model = "Lantern", set = "dock", x = 1.5, z = -2.8 },
@@ -99,6 +98,14 @@ return function(K: any)
 		end
 		local W = fxParts.wy :: number
 		local t = lt + (p.t or 0)
+		if t < 0 then -- not thrown yet: nothing sits glowing at the dock end (F18: a static glow by his feet)
+			fxParts.stone.CFrame = CFrame.new(0, 5000, 0)
+			fxParts.glow.Enabled = false
+			for _, r in ipairs(fxParts.rings) do
+				r.Transparency = 1
+			end
+			return
+		end
 		local speed = p.speed or 22
 		local hop = 7
 		local dist = math.max(t, 0) * speed
@@ -220,7 +227,7 @@ return function(K: any)
 	end)
 	shot("s05", 14, 19, "every night: the narrator sitting up in bed in his room, hands over his ears", function(s)
 		s.set("bedroom", "night")
-		local n = s.add("Narr", { pose = "hands_head", face = "scared" })
+		local n = s.add("Narr", { face = "scared" }) -- hands_head hid the face (F18)
 		n.clip(0, "lookaround", { speed = 1.2 })
 		s.push(n, "MED", 5.8, { yaw = 20, h = 0.3 })
 		s.sfx(0.3, "tick", nil, -4)
