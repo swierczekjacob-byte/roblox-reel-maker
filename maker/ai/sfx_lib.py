@@ -4,6 +4,10 @@ commercial use under $1M a year revenue), run on HomePC. sound.py then plays the
 
     python maker/ai/sfx_lib.py LIBDIR [--kinds whoosh,splat,...] [--takes 4] [--model stabilityai/stable-audio-open-small]
                                       [--device xpu|cpu] [--steps 8]
+    python maker/ai/sfx_lib.py LIBDIR --sa3 C:/Dev/ai/scripts/sa3_sfx.py [--python C:/Dev/ai/venv-sfx/Scripts/python.exe]
+
+--sa3 uses Stable Audio 3 Small SFX (the newer effects model) through HomePC's tested script
+(`sa3_sfx.py "prompt" SECONDS out.wav xpu`), then trims each take the same way.
 
 Writes LIBDIR/<kind>/<n>.wav (48 kHz mono, silence trimmed, faded). Use it with
     python3 maker/sound.py voice.wav cues.json out.wav --sfx-lib LIBDIR
@@ -14,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 
 PROMPTS = {
     "whoosh": "fast air whoosh swish past the microphone, clean, no music",
@@ -50,10 +55,48 @@ def main() -> None:
     ap.add_argument("--device")
     ap.add_argument("--steps", type=int, default=8, help="8 for the small models, ~100 for stable-audio-open-1.0")
     ap.add_argument("--seconds", type=float, default=SECONDS)
+    ap.add_argument("--sa3", help="path to HomePC's sa3_sfx.py: use Stable Audio 3 Small SFX instead")
+    ap.add_argument("--python", default=sys.executable, help="python of the venv that runs --sa3")
     a = ap.parse_args()
 
     import numpy as np
     import soundfile as sf
+
+    def save(y, sr: int, kind: str, n: int) -> None:
+        y = np.asarray(y, dtype="float64")
+        y = y.mean(axis=1) if y.ndim == 2 else y
+        y = y[: int(a.seconds * sr)]
+        env = np.abs(y)
+        keep = np.where(env > env.max() * 0.02)[0]
+        if len(keep) == 0:
+            return
+        y = y[max(0, keep[0] - int(0.005 * sr)): keep[-1] + int(0.05 * sr)]
+        y = np.interp(np.linspace(0, len(y) - 1, int(len(y) * 48000 / sr)), np.arange(len(y)), y)
+        f = min(len(y) // 4, 480)
+        y[-f:] *= np.linspace(1, 0, f)
+        y = y / (np.abs(y).max() + 1e-9) * 0.7
+        path = os.path.join(a.libdir, kind, f"{n + 1}.wav")
+        sf.write(path, y.astype("float32"), 48000, subtype="PCM_16")
+        print(f"[ReelSFX] {path} {len(y) / 48000:.2f}s")
+
+    kinds = [k.strip() for k in a.kinds.split(",") if k.strip()]
+    if a.sa3:
+        import subprocess
+        import tempfile
+
+        tmp = tempfile.mkdtemp(prefix="sa3_")
+        for kind in kinds:
+            if kind not in PROMPTS:
+                print(f"[ReelSFX] no prompt for {kind}, skipped")
+                continue
+            os.makedirs(os.path.join(a.libdir, kind), exist_ok=True)
+            for n in range(a.takes):
+                raw = os.path.join(tmp, f"{kind}_{n}.wav")
+                subprocess.run([a.python, a.sa3, PROMPTS[kind], str(a.seconds), raw, a.device or "xpu"], check=True)
+                y, sr = sf.read(raw)
+                save(y, sr, kind, n)
+        return
+
     import torch
     from stable_audio_tools import get_pretrained_model
     from stable_audio_tools.inference.generation import generate_diffusion_cond
@@ -63,30 +106,18 @@ def main() -> None:
     model = model.to(device)
     sr, size = cfg["sample_rate"], cfg["sample_size"]
     small = "small" in a.model
-    for kind in [k.strip() for k in a.kinds.split(",") if k.strip()]:
+    for kind in kinds:
         if kind not in PROMPTS:
             print(f"[ReelSFX] no prompt for {kind}, skipped")
             continue
         os.makedirs(os.path.join(a.libdir, kind), exist_ok=True)
         for n in range(a.takes):
-            torch.manual_seed(1000 * n + len(kind))
+            seed = 1000 * n + len(kind)  # an explicit seed: the default -1 overflows int32 on Windows
             cond = [{"prompt": PROMPTS[kind], "seconds_start": 0, "seconds_total": a.seconds}]
+            extra = {"sampler_type": "pingpong", "cfg_scale": 1.0} if small else {"cfg_scale": 7}
             out = generate_diffusion_cond(model, steps=a.steps, conditioning=cond, sample_size=size, device=device,
-                                          **({"sampler_type": "pingpong"} if small else {"cfg_scale": 7}))
-            y = out[0].float().mean(dim=0).cpu().numpy()
-            y = y[: int(a.seconds * sr)]
-            env = np.abs(y)
-            keep = np.where(env > env.max() * 0.02)[0]
-            if len(keep) == 0:
-                continue
-            y = y[max(0, keep[0] - int(0.005 * sr)): keep[-1] + int(0.05 * sr)]
-            y = np.interp(np.linspace(0, len(y) - 1, int(len(y) * 48000 / sr)), np.arange(len(y)), y)
-            f = min(len(y) // 4, 480)
-            y[-f:] *= np.linspace(1, 0, f)
-            y = y / (np.abs(y).max() + 1e-9) * 0.7
-            path = os.path.join(a.libdir, kind, f"{n + 1}.wav")
-            sf.write(path, y.astype("float32"), 48000, subtype="PCM_16")
-            print(f"[ReelSFX] {path} {len(y) / 48000:.2f}s")
+                                          seed=seed, **extra)
+            save(out[0].float().cpu().numpy().T, sr, kind, n)
 
 
 if __name__ == "__main__":

@@ -43,13 +43,19 @@ def pick_device(want: str | None) -> str:
 
 
 def load(model: str, device: str):
+    """Load on the CPU, then move the parts: from_pretrained(device="xpu") fails on Arc ("Attempting to deserialize
+    object on a CUDA device"; HomePC check Dec 14)."""
     if model == "turbo":
-        from chatterbox.tts_turbo import ChatterboxTurboTTS
-
-        return ChatterboxTurboTTS.from_pretrained(device=device)
-    from chatterbox.tts import ChatterboxTTS
-
-    return ChatterboxTTS.from_pretrained(device=device)
+        from chatterbox.tts_turbo import ChatterboxTurboTTS as Model
+    else:
+        from chatterbox.tts import ChatterboxTTS as Model
+    m = Model.from_pretrained(device="cpu")
+    if device != "cpu":
+        for part in ("t3", "s3gen", "ve", "conds"):
+            if getattr(m, part, None) is not None:
+                setattr(m, part, getattr(m, part).to(device))
+        m.device = device
+    return m
 
 
 def main() -> None:
@@ -65,8 +71,8 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args()
 
+    import soundfile as sf
     import torch
-    import torchaudio
 
     sents = sentences(a.script)
     if not sents:
@@ -88,7 +94,8 @@ def main() -> None:
             wav = wav.unsqueeze(0)
         parts += [wav, gap]
         print(f"[ReelTTS] {i + 1}/{len(sents)} {wav.shape[-1] / model.sr:.2f}s  {text[:60]}")
-    torchaudio.save(os.path.join(a.outdir, "take.wav"), torch.cat(parts, dim=-1), model.sr)
+    # torchaudio.save needs TorchCodec on Windows: write with soundfile
+    sf.write(os.path.join(a.outdir, "take.wav"), torch.cat(parts, dim=-1).squeeze(0).numpy(), model.sr)
     clean = " ".join(re.sub(r"\s+", " ", TAG.sub("", s)).strip() for s in sents)
     open(os.path.join(a.outdir, "script_clean.txt"), "w", encoding="utf-8").write(clean + "\n")
     print(f"[ReelTTS] wrote {a.outdir}/take.wav and script_clean.txt; next: maker/voice.py")
