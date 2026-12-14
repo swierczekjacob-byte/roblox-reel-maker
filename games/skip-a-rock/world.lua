@@ -622,10 +622,13 @@ local LOOKS = {
 		key = { c = Color3.fromRGB(250, 238, 230), b = 0.4, r = 4.5 },
 		rim = { c = Color3.fromRGB(165, 190, 255), b = 1.9, r = 8, drop = 1.8, ang = 80 },
 		fill = { c = Color3.fromRGB(205, 212, 240), b = 0.4, r = 6 },
+		-- engine pass 4 (F29 s45 luma 50 vs F28 75: faces unchanged, the floor round their feet 16 vs 109): a warm
+		-- lamp-coloured ground pool in front of each actor (kit 06_light), off the face; rooms: none (inside below)
+		pool = { c = Color3.fromRGB(255, 222, 190), b = 0.6, r = 7.5 },
 		near = { 4, 11, 0.8, 1.1 },
 		-- night rooms: the Dec 13 final -0.1 (1.15 - 1.25) and the store lamps' warm light; rim a dim lamp glow.
 		-- Pass 2 (F27 s16 basement mean 48): expo -0.1 -> 0.05, a weaker body fill
-		inside = { bright = 2.2, inAmb = Color3.fromRGB(68, 68, 81), expo = 0.05, key = IN_KEY,
+		inside = { bright = 2.2, inAmb = Color3.fromRGB(68, 68, 81), expo = 0.05, key = IN_KEY, pool = false,
 			fill = { c = Color3.fromRGB(205, 212, 240), b = 0.3, r = 6 },
 			rim = { c = Color3.fromRGB(255, 200, 150), b = 0.8, r = 6 } },
 		-- engine pass 3, the bedroom at night (s05 "every night ... jolted awake in the dark", s43; F28 s05 "reads as a
@@ -653,11 +656,13 @@ local LOOKS = {
 	-- engine pass 3 (F28 s62 still "evening blue": the place has no Sky object, so Roblox's default blue skybox shows
 	-- at any clock): skyCard paints an orange sunset gradient behind the set (kit 06_light LIGHT.skyCard), top coral
 	-- to gold at the horizon; the clouds go peach
+	-- engine pass 4 (F29 s62: the card never showed, see kit 06_light SKY CARD): density 0.42 -> 0.32 so the haze
+	-- over the card (420 studs out now) stays thin and the painted orange reads
 	sunset = { clock = 17.7, sky = false, cloudC = Color3.fromRGB(255, 196, 160), cover = 0.4,
 		skyCard = { { 0, Color3.fromRGB(222, 116, 98) }, { 0.45, Color3.fromRGB(248, 146, 84) }, { 0.8, Color3.fromRGB(255, 188, 110) },
 			{ 1, Color3.fromRGB(255, 214, 150) } }, bright = 2.8, amb = Color3.fromRGB(120, 108, 110), env = 0.25, spec = 0.45, soft = 0.12,
 		sat = 0.2, con = 0.17, tint = Color3.fromRGB(255, 240, 228), expo = -0.1,
-		dens = 0.42, haze = 2.6, atmoC = Color3.fromRGB(255, 172, 120), decay = Color3.fromRGB(235, 120, 86), glare = 1.1, offset = 0.15,
+		dens = 0.32, haze = 2.6, atmoC = Color3.fromRGB(255, 172, 120), decay = Color3.fromRGB(235, 120, 86), glare = 1.1, offset = 0.15,
 		key = { c = W_SKIN, b = 0.55, r = 5 }, rim = { c = Color3.fromRGB(255, 170, 110), b = 2.2 },
 		inside = { bright = 2.3, inAmb = Color3.fromRGB(77, 71, 68), expo = -0.35, key = IN_KEY, rim = IN_RIM } },
 	-- flashback: a faded warm memory: low saturation, warm tint, low contrast (0.1), soft shadows (0.4), a dreamy

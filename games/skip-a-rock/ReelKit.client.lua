@@ -1480,10 +1480,10 @@ end
 function LIGHT.opts(s: any): any
 	local o = s and s.light
 	if not LIGHT.on or o == false then
-		return { rim = false, key = true, dof = false, shade = false }
+		return { rim = false, key = true, dof = false, shade = false, pool = false }
 	end
 	o = type(o) == "table" and o or {}
-	return { rim = o.rim ~= false, key = o.key ~= false, dof = o.dof ~= false, shade = o.shade ~= false, fill = o.fill ~= false, focus = o.focus, blur = o.blur }
+	return { rim = o.rim ~= false, key = o.key ~= false, dof = o.dof ~= false, shade = o.shade ~= false, fill = o.fill ~= false, pool = o.pool ~= false, focus = o.focus, blur = o.blur }
 end
 
 -- SKIN GUARD (engine pass 2; F27 s12b s28b s32 s54: skin went orange-brown under warm light). Measured on the stills:
@@ -1700,12 +1700,51 @@ function LIGHT.rig(list: { any }, camCF: CFrame, L: any, o: any)
 				fillL.Angle = F.ang or 80
 			end
 		end
+		-- GROUND POOL (engine pass 4; F29 s45 night plaza mean luma 50 vs F28 75, measured: faces the same 178 vs 183
+		-- and the roof 37 vs 41, but the floor round their feet 16 vs 109 and the trousers black). The pass-2 body fill
+		-- (a PointLight at the neck) also lit the ground and the legs; pass 3's chest spot (right for the faces) leaves
+		-- the floor black. A look's pool = { c, b, r } puts a dim PointLight 0.6 over the ground 2 studs in front of each
+		-- actor (toward the lens): a lamp-lit patch of floor + legs. Model: the face is ~4.4 studs off it, lit from 63
+		-- deg below its plane -> ~0.04 of the face key's light (no white-lavender); floor at 1-3 studs ~ the F28 level.
+		-- Several actors share: b / sqrt(n). Per shot s.light = { pool = false }.
+		local P = L.pool
+		local poolL = rim.pool
+		if type(P) == "table" and not poolL then
+			local na = Instance.new("Attachment")
+			na.Name = "ReelPoolAt"
+			local nl = Instance.new("PointLight")
+			nl.Name = "ReelPool"
+			nl.Shadows = false
+			nl.Parent = na
+			na.Parent = workspace.Terrain
+			table.insert(LIGHT.made, na)
+			poolL = nl
+			rim.pool = nl
+			rim.poolAt = na
+		end
+		if poolL then
+			local on = type(P) == "table" and o.pool and (P.b or 0) > 0 and not e.away
+			poolL.Enabled = on
+			if on then
+				local root = rig:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local gy = root and (root.Position.Y - 3) or (hp.Y - 4.5)
+				local flat = Vector3.new(toCam.X, 0, toCam.Z)
+				flat = flat.Magnitude > 0.01 and flat.Unit or head.CFrame.LookVector
+				rim.poolAt.WorldPosition = Vector3.new(hp.X, gy + 0.6, hp.Z) + flat * 2.0
+				poolL.Color = P.c or Color3.fromRGB(255, 226, 196)
+				poolL.Brightness = P.b * nk / math.sqrt(math.max(#list, 1))
+				poolL.Range = P.r or 7
+			end
+		end
 	end
 	for rig, rim in pairs(LIGHT.rims) do -- actors parked out of this shot: their rim stays where it was, so off
 		if not seen[rig] then
 			rim.sl.Enabled = false
 			if rim.fill then
 				rim.fill.Enabled = false
+			end
+			if rim.pool then
+				rim.pool.Enabled = false
 			end
 		end
 	end
@@ -1771,16 +1810,24 @@ end
 -- SKY CARD (engine pass 3; F27 s62 "blue midday", F28 s62 "evening blue, not sunset"). The place has no Sky object, so
 -- Roblox draws its default painted blue skybox at any ClockTime (parking a Sky, pass 2, had nothing to park) and the
 -- Atmosphere's orange only tints the band at the horizon. A look with skyCard = { { pos 0..1 top->bottom, Color3 }, ... }
--- gets a painted gradient behind everything: one unlit card (SurfaceGui, LightInfluence 0) 800 studs out along the
+-- gets a painted gradient behind everything: one unlit card (SurfaceGui, LightInfluence 0) D studs out along the
 -- lens's flat heading, its bottom edge 2% under eye level (the lake surface in front covers that strip, so the card
--- meets the water at the horizon, and land farther than 800 studs reads as warm haze), wide and tall enough for this
+-- meets the water at the horizon, and land farther than D studs reads as warm haze), wide and tall enough for this
 -- frame's field of view and tilt. CanQuery/CanTouch/CastShadow off: lens gates, rays and shadows never see it.
 -- Client-only, built on first use, destroyed by LIGHT.restore (CUT). Every other look: hidden.
+-- Engine pass 4 (F29 s62: no card in any frame, sky still the default teal): the card was parented to workspace
+-- straight, outside the ReelSet folder and not in `ours`, so 01_head's hideWorld (workspace.DescendantAdded: every
+-- SurfaceGui that is not the reel's gets Enabled = false) switched its gui off the moment it was added. Now every
+-- piece is registered in `ours` before it is parented, and the gui is switched on again every frame. Also nearer
+-- (800 -> 420 studs, D below): Atmosphere haze blends far geometry, guis included, into the default sky's colour, and
+-- at the sunset look's density most of an 800-stud card would have been haze; a far shore beyond 420 studs is
+-- covered by the card's warm bottom band (reads as sunset haze), the water in front still meets it at the horizon.
 do
 	local card: Part? = nil
+	local gui: SurfaceGui? = nil
 	local grad: UIGradient? = nil
 	local gradFor: any = nil
-	local D = 800
+	local D = 420
 	function LIGHT.skyCard(L: any, camCF: CFrame, fov: number?)
 		local G = L and L.skyCard
 		if not G then
@@ -1798,7 +1845,7 @@ do
 			local sg = Instance.new("SurfaceGui")
 			sg.Face = Enum.NormalId.Front
 			sg.LightInfluence = 0
-			sg.MaxDistance = 100000 -- the card is 800 studs out (the default limit would hide it)
+			sg.MaxDistance = 100000 -- the card is D studs out (the default limit would hide it)
 			sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 			sg.CanvasSize = Vector2.new(64, 512)
 			local f = Instance.new("Frame")
@@ -1807,10 +1854,13 @@ do
 			f.BackgroundColor3 = Color3.new(1, 1, 1)
 			local g = Instance.new("UIGradient")
 			g.Rotation = 90 -- colour keypoints run top (0) -> bottom (1)
+			for _, x in ipairs({ p, sg, f, g } :: { Instance }) do
+				ours[x] = true -- hideWorld leaves the reel's own things alone (pass 4: it disabled this gui)
+			end
 			g.Parent = f
 			f.Parent = sg
 			sg.Parent = p
-			card, grad = p, g
+			card, gui, grad = p, sg, g
 			table.insert(LIGHT.made, p)
 		end
 		local c = card :: Part
@@ -1841,6 +1891,13 @@ do
 		c.CFrame = CFrame.lookAt(mid, mid - flat)
 		if c.Parent ~= workspace then
 			c.Parent = workspace
+		end
+		local sg = gui :: SurfaceGui
+		if not sg.Enabled then
+			sg.Enabled = true
+		end
+		if c.LocalTransparencyModifier ~= 0 then
+			c.LocalTransparencyModifier = 0
 		end
 	end
 end
@@ -3095,10 +3152,13 @@ local LOOKS = {
 		key = { c = Color3.fromRGB(250, 238, 230), b = 0.4, r = 4.5 },
 		rim = { c = Color3.fromRGB(165, 190, 255), b = 1.9, r = 8, drop = 1.8, ang = 80 },
 		fill = { c = Color3.fromRGB(205, 212, 240), b = 0.4, r = 6 },
+		-- engine pass 4 (F29 s45 luma 50 vs F28 75: faces unchanged, the floor round their feet 16 vs 109): a warm
+		-- lamp-coloured ground pool in front of each actor (kit 06_light), off the face; rooms: none (inside below)
+		pool = { c = Color3.fromRGB(255, 222, 190), b = 0.6, r = 7.5 },
 		near = { 4, 11, 0.8, 1.1 },
 		-- night rooms: the Dec 13 final -0.1 (1.15 - 1.25) and the store lamps' warm light; rim a dim lamp glow.
 		-- Pass 2 (F27 s16 basement mean 48): expo -0.1 -> 0.05, a weaker body fill
-		inside = { bright = 2.2, inAmb = Color3.fromRGB(68, 68, 81), expo = 0.05, key = IN_KEY,
+		inside = { bright = 2.2, inAmb = Color3.fromRGB(68, 68, 81), expo = 0.05, key = IN_KEY, pool = false,
 			fill = { c = Color3.fromRGB(205, 212, 240), b = 0.3, r = 6 },
 			rim = { c = Color3.fromRGB(255, 200, 150), b = 0.8, r = 6 } },
 		-- engine pass 3, the bedroom at night (s05 "every night ... jolted awake in the dark", s43; F28 s05 "reads as a
@@ -3126,11 +3186,13 @@ local LOOKS = {
 	-- engine pass 3 (F28 s62 still "evening blue": the place has no Sky object, so Roblox's default blue skybox shows
 	-- at any clock): skyCard paints an orange sunset gradient behind the set (kit 06_light LIGHT.skyCard), top coral
 	-- to gold at the horizon; the clouds go peach
+	-- engine pass 4 (F29 s62: the card never showed, see kit 06_light SKY CARD): density 0.42 -> 0.32 so the haze
+	-- over the card (420 studs out now) stays thin and the painted orange reads
 	sunset = { clock = 17.7, sky = false, cloudC = Color3.fromRGB(255, 196, 160), cover = 0.4,
 		skyCard = { { 0, Color3.fromRGB(222, 116, 98) }, { 0.45, Color3.fromRGB(248, 146, 84) }, { 0.8, Color3.fromRGB(255, 188, 110) },
 			{ 1, Color3.fromRGB(255, 214, 150) } }, bright = 2.8, amb = Color3.fromRGB(120, 108, 110), env = 0.25, spec = 0.45, soft = 0.12,
 		sat = 0.2, con = 0.17, tint = Color3.fromRGB(255, 240, 228), expo = -0.1,
-		dens = 0.42, haze = 2.6, atmoC = Color3.fromRGB(255, 172, 120), decay = Color3.fromRGB(235, 120, 86), glare = 1.1, offset = 0.15,
+		dens = 0.32, haze = 2.6, atmoC = Color3.fromRGB(255, 172, 120), decay = Color3.fromRGB(235, 120, 86), glare = 1.1, offset = 0.15,
 		key = { c = W_SKIN, b = 0.55, r = 5 }, rim = { c = Color3.fromRGB(255, 170, 110), b = 2.2 },
 		inside = { bright = 2.3, inAmb = Color3.fromRGB(77, 71, 68), expo = -0.35, key = IN_KEY, rim = IN_RIM } },
 	-- flashback: a faded warm memory: low saturation, warm tint, low contrast (0.1), soft shadows (0.4), a dreamy
@@ -5245,6 +5307,7 @@ RunService:BindToRenderStep("ReelCam", Enum.RenderPriority.Last.Value + 50, func
 		end
 	end
 end)
+local WARMING = false -- engine pass 4: the warm-up pass before ROLL (no shot log lines)
 local function frame(t: number)
 	LIGHT.begin() -- first reel frame: Lighting snapshot (Play: after the game's lighting script ran), looks go live
 	local idx = shotAt(t)
@@ -5252,7 +5315,9 @@ local function frame(t: number)
 	if idx ~= curShot then
 		curShot = idx
 		setupShot(s)
-		log("shot", s.id, string.format("%.2f", s.t0))
+		if not WARMING then
+			log("shot", s.id, string.format("%.2f", s.t0))
+		end
 	end
 	local lt = math.max(0, t - s.t0)
 	-- rooms: the outdoor exposure blew bedrooms and the basement white (gate 8), so interior sets use their look's
@@ -6116,6 +6181,38 @@ do
 	task.wait(0.5)
 end
 local t0, t1 = SHOTS[a].t0, SHOTS[b].t1
+-- WARM-UP (engine pass 4, LIGHT lane; F29 s20: Bea's hair drawn flat white for the first 2 frames of the shot, face
+-- and clothes normal = her hair mesh's texture was not loaded yet, not a light: a rig parked out of sight is never
+-- drawn, so its textures are only fetched when it first comes on screen). Behind the black cover, before READY: the
+-- cast's rigs are preloaded (8 s at most), then every shot of the segment is shown for 3 rendered frames at its
+-- first frame, so every rig, prop and set has been on screen once (textures fetched, lighting round each place
+-- warmed through Camera.Focus) before the capture starts. No log lines, no sound; the segment then starts clean.
+do
+	local w0 = os.clock()
+	local rigs: { Instance } = {}
+	for _, c in pairs(CAST) do
+		table.insert(rigs, c.rig)
+	end
+	local done = false
+	task.spawn(function()
+		pcall(function()
+			game:GetService("ContentProvider"):PreloadAsync(rigs)
+		end)
+		done = true
+	end)
+	while not done and os.clock() - w0 < 8 do
+		task.wait(0.1)
+	end
+	WARMING = true
+	for i = a, b do
+		pcall(frame, SHOTS[i].t0)
+		for _ = 1, 3 do
+			RunService.RenderStepped:Wait()
+		end
+	end
+	WARMING = false
+	log("warm-up", string.format("%d shots, %.1f s", b - a + 1, os.clock() - w0))
+end
 curShot = 0
 frame(t0)
 task.wait(1)

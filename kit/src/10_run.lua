@@ -1248,6 +1248,7 @@ RunService:BindToRenderStep("ReelCam", Enum.RenderPriority.Last.Value + 50, func
 		end
 	end
 end)
+local WARMING = false -- engine pass 4: the warm-up pass before ROLL (no shot log lines)
 local function frame(t: number)
 	LIGHT.begin() -- first reel frame: Lighting snapshot (Play: after the game's lighting script ran), looks go live
 	local idx = shotAt(t)
@@ -1255,7 +1256,9 @@ local function frame(t: number)
 	if idx ~= curShot then
 		curShot = idx
 		setupShot(s)
-		log("shot", s.id, string.format("%.2f", s.t0))
+		if not WARMING then
+			log("shot", s.id, string.format("%.2f", s.t0))
+		end
 	end
 	local lt = math.max(0, t - s.t0)
 	-- rooms: the outdoor exposure blew bedrooms and the basement white (gate 8), so interior sets use their look's
@@ -2119,6 +2122,38 @@ do
 	task.wait(0.5)
 end
 local t0, t1 = SHOTS[a].t0, SHOTS[b].t1
+-- WARM-UP (engine pass 4, LIGHT lane; F29 s20: Bea's hair drawn flat white for the first 2 frames of the shot, face
+-- and clothes normal = her hair mesh's texture was not loaded yet, not a light: a rig parked out of sight is never
+-- drawn, so its textures are only fetched when it first comes on screen). Behind the black cover, before READY: the
+-- cast's rigs are preloaded (8 s at most), then every shot of the segment is shown for 3 rendered frames at its
+-- first frame, so every rig, prop and set has been on screen once (textures fetched, lighting round each place
+-- warmed through Camera.Focus) before the capture starts. No log lines, no sound; the segment then starts clean.
+do
+	local w0 = os.clock()
+	local rigs: { Instance } = {}
+	for _, c in pairs(CAST) do
+		table.insert(rigs, c.rig)
+	end
+	local done = false
+	task.spawn(function()
+		pcall(function()
+			game:GetService("ContentProvider"):PreloadAsync(rigs)
+		end)
+		done = true
+	end)
+	while not done and os.clock() - w0 < 8 do
+		task.wait(0.1)
+	end
+	WARMING = true
+	for i = a, b do
+		pcall(frame, SHOTS[i].t0)
+		for _ = 1, 3 do
+			RunService.RenderStepped:Wait()
+		end
+	end
+	WARMING = false
+	log("warm-up", string.format("%d shots, %.1f s", b - a + 1, os.clock() - w0))
+end
 curShot = 0
 frame(t0)
 task.wait(1)

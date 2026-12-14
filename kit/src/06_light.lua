@@ -155,10 +155,10 @@ end
 function LIGHT.opts(s: any): any
 	local o = s and s.light
 	if not LIGHT.on or o == false then
-		return { rim = false, key = true, dof = false, shade = false }
+		return { rim = false, key = true, dof = false, shade = false, pool = false }
 	end
 	o = type(o) == "table" and o or {}
-	return { rim = o.rim ~= false, key = o.key ~= false, dof = o.dof ~= false, shade = o.shade ~= false, fill = o.fill ~= false, focus = o.focus, blur = o.blur }
+	return { rim = o.rim ~= false, key = o.key ~= false, dof = o.dof ~= false, shade = o.shade ~= false, fill = o.fill ~= false, pool = o.pool ~= false, focus = o.focus, blur = o.blur }
 end
 
 -- SKIN GUARD (engine pass 2; F27 s12b s28b s32 s54: skin went orange-brown under warm light). Measured on the stills:
@@ -375,12 +375,51 @@ function LIGHT.rig(list: { any }, camCF: CFrame, L: any, o: any)
 				fillL.Angle = F.ang or 80
 			end
 		end
+		-- GROUND POOL (engine pass 4; F29 s45 night plaza mean luma 50 vs F28 75, measured: faces the same 178 vs 183
+		-- and the roof 37 vs 41, but the floor round their feet 16 vs 109 and the trousers black). The pass-2 body fill
+		-- (a PointLight at the neck) also lit the ground and the legs; pass 3's chest spot (right for the faces) leaves
+		-- the floor black. A look's pool = { c, b, r } puts a dim PointLight 0.6 over the ground 2 studs in front of each
+		-- actor (toward the lens): a lamp-lit patch of floor + legs. Model: the face is ~4.4 studs off it, lit from 63
+		-- deg below its plane -> ~0.04 of the face key's light (no white-lavender); floor at 1-3 studs ~ the F28 level.
+		-- Several actors share: b / sqrt(n). Per shot s.light = { pool = false }.
+		local P = L.pool
+		local poolL = rim.pool
+		if type(P) == "table" and not poolL then
+			local na = Instance.new("Attachment")
+			na.Name = "ReelPoolAt"
+			local nl = Instance.new("PointLight")
+			nl.Name = "ReelPool"
+			nl.Shadows = false
+			nl.Parent = na
+			na.Parent = workspace.Terrain
+			table.insert(LIGHT.made, na)
+			poolL = nl
+			rim.pool = nl
+			rim.poolAt = na
+		end
+		if poolL then
+			local on = type(P) == "table" and o.pool and (P.b or 0) > 0 and not e.away
+			poolL.Enabled = on
+			if on then
+				local root = rig:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local gy = root and (root.Position.Y - 3) or (hp.Y - 4.5)
+				local flat = Vector3.new(toCam.X, 0, toCam.Z)
+				flat = flat.Magnitude > 0.01 and flat.Unit or head.CFrame.LookVector
+				rim.poolAt.WorldPosition = Vector3.new(hp.X, gy + 0.6, hp.Z) + flat * 2.0
+				poolL.Color = P.c or Color3.fromRGB(255, 226, 196)
+				poolL.Brightness = P.b * nk / math.sqrt(math.max(#list, 1))
+				poolL.Range = P.r or 7
+			end
+		end
 	end
 	for rig, rim in pairs(LIGHT.rims) do -- actors parked out of this shot: their rim stays where it was, so off
 		if not seen[rig] then
 			rim.sl.Enabled = false
 			if rim.fill then
 				rim.fill.Enabled = false
+			end
+			if rim.pool then
+				rim.pool.Enabled = false
 			end
 		end
 	end
@@ -446,16 +485,24 @@ end
 -- SKY CARD (engine pass 3; F27 s62 "blue midday", F28 s62 "evening blue, not sunset"). The place has no Sky object, so
 -- Roblox draws its default painted blue skybox at any ClockTime (parking a Sky, pass 2, had nothing to park) and the
 -- Atmosphere's orange only tints the band at the horizon. A look with skyCard = { { pos 0..1 top->bottom, Color3 }, ... }
--- gets a painted gradient behind everything: one unlit card (SurfaceGui, LightInfluence 0) 800 studs out along the
+-- gets a painted gradient behind everything: one unlit card (SurfaceGui, LightInfluence 0) D studs out along the
 -- lens's flat heading, its bottom edge 2% under eye level (the lake surface in front covers that strip, so the card
--- meets the water at the horizon, and land farther than 800 studs reads as warm haze), wide and tall enough for this
+-- meets the water at the horizon, and land farther than D studs reads as warm haze), wide and tall enough for this
 -- frame's field of view and tilt. CanQuery/CanTouch/CastShadow off: lens gates, rays and shadows never see it.
 -- Client-only, built on first use, destroyed by LIGHT.restore (CUT). Every other look: hidden.
+-- Engine pass 4 (F29 s62: no card in any frame, sky still the default teal): the card was parented to workspace
+-- straight, outside the ReelSet folder and not in `ours`, so 01_head's hideWorld (workspace.DescendantAdded: every
+-- SurfaceGui that is not the reel's gets Enabled = false) switched its gui off the moment it was added. Now every
+-- piece is registered in `ours` before it is parented, and the gui is switched on again every frame. Also nearer
+-- (800 -> 420 studs, D below): Atmosphere haze blends far geometry, guis included, into the default sky's colour, and
+-- at the sunset look's density most of an 800-stud card would have been haze; a far shore beyond 420 studs is
+-- covered by the card's warm bottom band (reads as sunset haze), the water in front still meets it at the horizon.
 do
 	local card: Part? = nil
+	local gui: SurfaceGui? = nil
 	local grad: UIGradient? = nil
 	local gradFor: any = nil
-	local D = 800
+	local D = 420
 	function LIGHT.skyCard(L: any, camCF: CFrame, fov: number?)
 		local G = L and L.skyCard
 		if not G then
@@ -473,7 +520,7 @@ do
 			local sg = Instance.new("SurfaceGui")
 			sg.Face = Enum.NormalId.Front
 			sg.LightInfluence = 0
-			sg.MaxDistance = 100000 -- the card is 800 studs out (the default limit would hide it)
+			sg.MaxDistance = 100000 -- the card is D studs out (the default limit would hide it)
 			sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 			sg.CanvasSize = Vector2.new(64, 512)
 			local f = Instance.new("Frame")
@@ -482,10 +529,13 @@ do
 			f.BackgroundColor3 = Color3.new(1, 1, 1)
 			local g = Instance.new("UIGradient")
 			g.Rotation = 90 -- colour keypoints run top (0) -> bottom (1)
+			for _, x in ipairs({ p, sg, f, g } :: { Instance }) do
+				ours[x] = true -- hideWorld leaves the reel's own things alone (pass 4: it disabled this gui)
+			end
 			g.Parent = f
 			f.Parent = sg
 			sg.Parent = p
-			card, grad = p, g
+			card, gui, grad = p, sg, g
 			table.insert(LIGHT.made, p)
 		end
 		local c = card :: Part
@@ -516,6 +566,13 @@ do
 		c.CFrame = CFrame.lookAt(mid, mid - flat)
 		if c.Parent ~= workspace then
 			c.Parent = workspace
+		end
+		local sg = gui :: SurfaceGui
+		if not sg.Enabled then
+			sg.Enabled = true
+		end
+		if c.LocalTransparencyModifier ~= 0 then
+			c.LocalTransparencyModifier = 0
 		end
 	end
 end
