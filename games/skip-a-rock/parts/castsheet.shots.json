@@ -132,9 +132,15 @@
     "s": 21
   },
   {
-    "e": 24.8,
+    "e": 23,
     "id": "c23_crouch",
     "note": "crouch / determined + oops",
     "s": 22
+  },
+  {
+    "e": 25.8,
+    "id": "c24_lantern",
+    "note": "lantern / embarrassed + love",
+    "s": 23
   }
 ]

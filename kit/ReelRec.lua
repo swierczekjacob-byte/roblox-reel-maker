@@ -85,12 +85,16 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 	end
 	local function newActor(s: any, key: string, o: any): any
 		local A = {
-			key = key, pos = o.pos or { 0, 0 }, yaw = o.yaw, away = o.away == true,
+			key = key, pos = o.pos or { 0, 0 }, yaw = o.yaw, away = o.away == true, motionMode = o.motion,
 			faces = { { t = -1, v = o.face or "neutral" } }, poses = { { t = -1, v = o.pose or "rest" } },
-			moves = {}, turns = {}, looks = {}, talks = {}, jumps = {}, nods = {}, shakes = {}, holds = {},
+			moves = {}, turns = {}, looks = {}, talks = {}, jumps = {}, nods = {}, shakes = {}, holds = {}, anims = {}, clips = {},
 		}
 		function A.face(t: number, name: string)
 			table.insert(A.faces, { t = t, v = name })
+		end
+		-- "linear" = the old pose-to-pose tweens for this actor (default: weighted motion, kit 06_motion)
+		function A.motion(mode: string?)
+			A.motionMode = mode
 		end
 		function A.pose(t: number, name: string)
 			table.insert(A.poses, { t = t, v = name })
@@ -98,9 +102,28 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 		function A.act(t: number, name: string, hold: number?)
 			table.insert(A.poses, { t = t, v = name, act = hold or 0.8 })
 		end
-		function A.emote(t: number, name: string) -- stock emotes come later; until then the nearest pose
-			local map = { wave = "wave", cheer = "cheer", point = "point", shrug = "shrug", dance = "cheer" }
-			A.act(t, map[name] or "wave", 1.0)
+		-- a real Roblox R6 animation (kit ANIMS: wave, point, cheer, laugh, dance, dance2, dance3, sit, jump, fall,
+		-- climb, slash, tool) layered on the pose and scrubbed from the shot clock. o.speed (1), o.dur (nil = until
+		-- the next anim key), o.at (start this many seconds into the clip), o.drop (studs the body sinks while it runs:
+		-- sit on a 2-stud seat = 0, on the floor = 2). anim(t, nil) = back to idle.
+		function A.anim(t: number, name: string?, o: any?)
+			o = o or {}
+			table.insert(A.anims, { t = t, v = name, speed = o.speed or 1, dur = o.dur, at = o.at or 0, drop = o.drop or 0 })
+		end
+		-- one of our keyframed acting clips (kit CLIPS: talk, throw, pickup, examine, cry, scratch, beckon, lookaround,
+		-- jab, pump, clap, tsk, slap_l, creep, ponder, listen, peer) from t; o.dur (nil = until the next clip key; a one-shot clip holds its
+		-- last frame), o.speed. clip(t, nil) = stop.
+		function A.clip(t: number, name: string?, o: any?)
+			o = o or {}
+			table.insert(A.clips, { t = t, v = name, speed = o.speed or 1, dur = o.dur })
+		end
+		function A.emote(t: number, name: string, dur: number?) -- the stock R6 emote when there is one, else a pose
+			local real = { wave = true, point = true, cheer = true, laugh = true, dance = true, dance2 = true, dance3 = true }
+			if real[name] then
+				A.anim(t, name, { dur = dur })
+			else
+				A.act(t, name == "shrug" and "shrug" or "wave", dur or 1.0)
+			end
 		end
 		local function addMove(t0: number, t1: number, to: { number }, kind: string)
 			table.insert(A.moves, { t = t0, t1 = math.max(t1, t0 + 0.01), to = to, kind = kind })
@@ -221,6 +244,11 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 		function s.track(a: any, b: any, dist: number?, o: any?)
 			s.camMove = { kind = "track", a = a, b = b, dist = dist, o = o or {} }
 		end
+		-- over the near actor b's shoulder onto actor a (b is filmed from behind: marked away automatically)
+		function s.ots(a: any, b: any, o: any?)
+			b.away = true
+			s.camMove = { kind = "ots", a = a, b = b, o = o or {} }
+		end
 		function s.glide(p0: { number }, p1: { number }, aim0: { number }, aim1: { number }?, o: any?)
 			s.camMove = { kind = "glide", p0 = p0, p1 = p1, aim0 = aim0, aim1 = aim1 or aim0, o = o or {} }
 		end
@@ -247,17 +275,21 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 			s.fxName = name
 			s.fxParams = params or {}
 		end
+		-- "linear" = the old pose-to-pose tweens for every actor in this shot (default: weighted motion, kit 06_motion)
+		function s.motion(mode: string?)
+			s.motionMode = mode
+		end
 		function s.card(t0: number, t1: number, text: string)
 			table.insert(s.cards, { t = t0, t1 = t1, text = text })
 		end
 		s.fn(s)
 		for _, A in ipairs(s.actors) do
-			for _, l in ipairs({ A.faces, A.poses, A.moves, A.turns, A.looks, A.talks, A.jumps, A.nods, A.shakes, A.holds }) do
+			for _, l in ipairs({ A.faces, A.poses, A.moves, A.turns, A.looks, A.talks, A.jumps, A.nods, A.shakes, A.holds, A.anims, A.clips }) do
 				sortKeys(l)
 			end
 		end
 		if not s.camMove and s.actors[1] then
-			s.camMove = { kind = "push", target = s.actors[1], d0 = "MED", d1 = "MED", o = {} }
+			s.camMove = { kind = "push", target = s.actors[1], d0 = "MED", d1 = "MED", o = {}, auto = true } -- auto: the runner picks the size
 		end
 	end
 	-- shot grammar checks (code only, before anything is built)

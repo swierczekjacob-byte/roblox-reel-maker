@@ -1,374 +1,392 @@
 [
   {
-    "e": 0.871,
+    "e": 1.067,
     "id": "s01",
-    "note": "the dock at night, the narrator looking out at the lake",
+    "note": "HOOK: the forbidden rule: the mayor at night slaps the NO SKIPPING sign, yelling over his shoulder at us (crash zoom)",
     "s": 0
   },
   {
-    "e": 1.845,
-    "id": "s02",
-    "note": "the narrator turns, pointing out at the stone",
-    "s": 0.871
+    "e": 1.783,
+    "id": "s01b",
+    "note": "the narrator's shocked face at night, the glowing stone skipping across the lake right behind him",
+    "s": 1.067
   },
   {
-    "e": 3.075,
+    "e": 2.601,
     "id": "s03",
-    "note": "the stone skipping far out on the dark lake",
-    "s": 1.845
+    "note": "the narrator and a kid at the dock end at night, the glowing stone skipping out between them: he points after it, she grabs his arm",
+    "s": 1.783
   },
   {
-    "e": 4.13,
-    "id": "s04",
-    "note": "close on the narrator, curious",
-    "s": 3.075
+    "e": 3.617,
+    "id": "s03b",
+    "note": "for forty years: old Gus sitting alone on the dock edge at night, the glowing stone skimming past him",
+    "s": 2.601
   },
   {
-    "e": 4.958,
+    "e": 4.878,
     "id": "s05",
-    "note": "a kid in the plaza at night, hands on head",
-    "s": 4.13
+    "note": "every night: the narrator jolted awake in his room by the tick, looking round in the dark",
+    "s": 3.617
   },
   {
-    "e": 6,
-    "id": "s06",
-    "note": "Bea and Finn look up into the night",
-    "s": 4.958
+    "e": 5.4,
+    "id": "s06b",
+    "note": "Tick: a kid on the dock at night flinches, the glowing stone skipping behind her",
+    "s": 4.878
   },
   {
-    "e": 6.933,
+    "e": 5.933,
+    "id": "s06c",
+    "note": "Tick: a townsperson in the plaza at night jumps and spins round, another behind her looks up",
+    "s": 5.4
+  },
+  {
+    "e": 6.567,
+    "id": "s06d",
+    "note": "Tick: the whole plaza at night glares out at the lake: fists, folded arms, a head shake (V group, not a line)",
+    "s": 5.933
+  },
+  {
+    "e": 8.106,
     "id": "s07",
-    "note": "kids on the beach, not throwing",
-    "s": 6
+    "note": "the beach by day: kids doing anything but throwing, at three depths: one sits in the sand, one scrolls a phone, one walks past kicking pebbles",
+    "s": 6.567
   },
   {
-    "e": 8.1,
-    "id": "s08",
-    "note": "a kid holds a flat stone, sad",
-    "s": 6.933
-  },
-  {
-    "e": 8.77,
+    "e": 8.933,
     "id": "s09",
-    "note": "the mayor: Nobody.",
-    "s": 8.1
+    "note": "PUNCH: the mayor: Nobody. (low hero angle, the sign behind, his jab across the frame, not at the lens)",
+    "s": 8.106
   },
   {
-    "e": 9.861,
-    "id": "s10",
-    "note": "the mayor points at the pebbles, smug",
-    "s": 8.77
-  },
-  {
-    "e": 10.734,
+    "e": 10.209,
     "id": "s11",
-    "note": "the pile of round pebbles",
-    "s": 9.861
+    "note": "the mayor tips a box of round pebbles onto the beach, a kid gasping over his shoulder, the heap in front",
+    "s": 8.933
   },
   {
-    "e": 11.73,
+    "e": 11.533,
     "id": "s12",
-    "note": "two kids at the pebbles, shrugging",
-    "s": 10.734
+    "note": "MID two-shot on the sand: two kids at the mayor's pebble heap, one digging through it, the other scratching his head",
+    "s": 10.209
   },
   {
-    "e": 12.861,
-    "id": "s13",
-    "note": "a kid grins, holding a flat stone",
-    "s": 11.73
+    "e": 13.178,
+    "id": "s12b",
+    "note": "CLOSE from above: Kid2 alone at the pebble heap looks up at us, shrugs and shakes her head",
+    "s": 11.533
   },
   {
-    "e": 13.615,
+    "e": 14.387,
     "id": "s14",
-    "note": "the mayor catches him",
-    "s": 12.861
+    "note": "grounded: a kid on his bed hiding the stone at his side, his mom jabbing a finger at him across the frame",
+    "s": 13.178
   },
   {
-    "e": 14.57,
+    "e": 15.078,
     "id": "s15",
-    "note": "close on the kid, crying",
-    "s": 13.615
+    "note": "close, a little above: the kid slumped on his bed crying, the stone in his hands in his lap",
+    "s": 14.387
   },
   {
-    "e": 15.57,
+    "e": 16.547,
     "id": "s16",
-    "note": "the chained trophies",
-    "s": 14.57
+    "note": "the basement: old Gus with a lantern beside the chained trophies, looking down",
+    "s": 15.078
   },
   {
-    "e": 16.27,
-    "id": "s17",
-    "note": "old Gus looks at them",
-    "s": 15.57
-  },
-  {
-    "e": 17.23,
+    "e": 17.267,
     "id": "s18",
-    "note": "close on Gus",
-    "s": 16.27
+    "note": "close on Gus in the basement, lantern light on his face, the chained trophy wall behind his head",
+    "s": 16.547
   },
   {
-    "e": 18.793,
+    "e": 18.002,
+    "id": "s18b",
+    "note": "WIDE, low: the rope across the old throwing dock in front, the mayor pacing behind it on guard",
+    "s": 17.267
+  },
+  {
+    "e": 19.044,
+    "id": "s18c",
+    "note": "two-shot across the rope from the side: a kid reaches for it, the mayor jabs at him across the frame and shakes his head",
+    "s": 18.002
+  },
+  {
+    "e": 20.178,
     "id": "s19",
-    "note": "the narrator walks into town",
-    "s": 17.23
+    "note": "the new kid carries a moving box into his new room, looking round it, boxes everywhere",
+    "s": 19.044
   },
   {
-    "e": 19.918,
+    "e": 21.644,
     "id": "s20",
-    "note": "the narrator waves",
-    "s": 18.793
+    "note": "two townsfolk in the plaza stare at him; one leans in whispering behind her hand, the other nods",
+    "s": 20.178
   },
   {
-    "e": 20.7,
-    "id": "s21",
-    "note": "Bea and Finn stare",
-    "s": 19.918
-  },
-  {
-    "e": 21.756,
+    "e": 23.226,
     "id": "s22",
-    "note": "the narrator crouches beside the dock",
-    "s": 20.7
+    "note": "low, from the dark under the dock: dark beams overhead, the narrator crouch-walks in toward us, looking round",
+    "s": 21.644
   },
   {
-    "e": 22.7,
+    "e": 24.511,
     "id": "s23",
-    "note": "a flat stone in the narrator's hand",
-    "s": 21.756
+    "note": "under the dock, 3/4 low: the narrator stoops and picks the flat stone up off the sand, gasping on THIS",
+    "s": 23.226
   },
   {
-    "e": 23.84,
+    "e": 25.689,
     "id": "s24",
-    "note": "close: shocked",
-    "s": 22.7
+    "note": "INSERT: the stone flat in his open palm big and close in the lower third, his shocked face behind",
+    "s": 24.511
   },
   {
-    "e": 24.6,
+    "e": 26.394,
     "id": "s25",
-    "note": "the narrator smiles at the stone",
-    "s": 23.84
+    "note": "And warm: a little above, the narrator cups the stone at his chest, surprised then smiling",
+    "s": 25.689
   },
   {
-    "e": 25.748,
+    "e": 28.1,
+    "id": "s25b",
+    "note": "the narrator backs up clutching the stone, looking all round under the dock (slow orbit)",
+    "s": 26.394
+  },
+  {
+    "e": 29.422,
     "id": "s26",
-    "note": "old Gus fishing on the dock",
-    "s": 24.6
+    "note": "old Gus fishing at the dock end, side-on, rod across the frame, the narrator walking up behind",
+    "s": 28.1
   },
   {
-    "e": 26.552,
+    "e": 30.617,
     "id": "s27",
-    "note": "Gus turns: shock",
-    "s": 25.748
+    "note": "two-shot from the shore end: the narrator holds the stone out between them, Gus snaps round to it: shock",
+    "s": 29.422
   },
   {
-    "e": 27.67,
+    "e": 31.25,
     "id": "s28",
-    "note": "Gus faces the narrator and the stone",
-    "s": 26.552
+    "note": "ACTION, low: Gus throws his arms out and stumbles back a step, the rod clattering down through the foreground",
+    "s": 30.617
   },
   {
-    "e": 28.835,
+    "e": 32.022,
+    "id": "s28b",
+    "note": "He sat me down: in his cabin Gus pats the bench, the narrator sits beside him with the stone",
+    "s": 31.25
+  },
+  {
+    "e": 33.072,
+    "id": "s28c",
+    "note": "Gus telling him everything, waist-close at 3/4, a new hand gesture on every word",
+    "s": 32.022
+  },
+  {
+    "e": 34.028,
     "id": "s29",
-    "note": "young Gus and Wyn cheering",
-    "s": 27.67
+    "note": "young Gus and Wyn cheering and jumping at the festival",
+    "s": 33.072
   },
   {
-    "e": 30.058,
+    "e": 35.291,
     "id": "s30",
-    "note": "young Gus, proud",
-    "s": 28.835
+    "note": "young Gus proud in front, his best friend Wyn waving over his shoulder",
+    "s": 34.028
   },
   {
-    "e": 30.932,
+    "e": 36.178,
     "id": "s31",
-    "note": "Wyn with the stone",
-    "s": 30.058
+    "note": "Wyn tossing the stone up and catching it",
+    "s": 35.291
   },
   {
-    "e": 32.155,
+    "e": 37.689,
+    "id": "s31x",
+    "note": "Wyn holds the stone up high at the water's edge, young Gus amazed behind him, the huge lake behind them (low)",
+    "s": 36.178
+  },
+  {
+    "e": 38.276,
+    "id": "s31b",
+    "note": "young Gus and Wyn grin at each other",
+    "s": 37.689
+  },
+  {
+    "e": 38.856,
+    "id": "s31c",
+    "note": "PUNCH + PROP TO LENS: The Last Skip, Wyn holds the stone out at us",
+    "s": 38.276
+  },
+  {
+    "e": 40.156,
     "id": "s32",
-    "note": "the whole town watching",
-    "s": 30.932
+    "note": "the whole town came to watch: the crowd packed on the dock in staggered rows, cheering, clapping, waving (Wyn's view)",
+    "s": 38.856
   },
   {
-    "e": 32.93,
+    "e": 41.478,
     "id": "s33",
-    "note": "Wyn winds up and throws",
-    "s": 32.155
+    "note": "Wyn winds up and throws from the dock end (wind-up close, the stone leaves his hand), young Gus behind",
+    "s": 40.156
   },
   {
-    "e": 34.23,
+    "e": 42.533,
     "id": "s34",
-    "note": "from behind Wyn: the stone flies",
-    "s": 32.93
+    "note": "behind the boys at the dock end: the glowing stone skipping away between them, rings on the lake",
+    "s": 41.478
   },
   {
-    "e": 34.942,
-    "id": "s35",
-    "note": "the stone keeps skipping",
-    "s": 34.23
-  },
-  {
-    "e": 36.13,
-    "id": "s36",
-    "note": "Gus and Wyn stare after it",
-    "s": 34.942
-  },
-  {
-    "e": 36.857,
+    "e": 43.177,
     "id": "s37",
-    "note": "Wyn runs",
-    "s": 36.13
+    "note": "Wyn bolts down the dock, low and close, Bea frozen in shock far behind",
+    "s": 42.533
   },
   {
-    "e": 37.73,
+    "e": 44.294,
     "id": "s38",
-    "note": "Gus reaches after him",
-    "s": 36.857
+    "note": "Wyn runs down the dock toward us after the stone, young Gus reaching after him behind",
+    "s": 43.177
   },
   {
-    "e": 39.3,
+    "e": 45.283,
     "id": "s39",
-    "note": "young Gus crying",
-    "s": 37.73
+    "note": "young Gus alone at the dock end, the empty lake behind him, crying and sinking to his knees",
+    "s": 44.294
   },
   {
-    "e": 40.567,
+    "e": 46.256,
     "id": "s40",
-    "note": "old Gus alone on the dock",
-    "s": 39.3
+    "note": "old Gus alone on the dock edge, sitting, a stone in his hand he will not throw",
+    "s": 45.283
   },
   {
-    "e": 41.367,
-    "id": "s41",
-    "note": "the kids on the beach",
-    "s": 40.567
-  },
-  {
-    "e": 42.33,
+    "e": 47.178,
     "id": "s42",
-    "note": "the NO SKIPPING sign",
-    "s": 41.367
+    "note": "So nobody did: the mayor smug under his NO SKIPPING sign, arms crossed, a kid sitting bored on the sand behind",
+    "s": 46.256
   },
   {
-    "e": 43.502,
+    "e": 48.022,
     "id": "s43",
-    "note": "the narrator, determined, holding the stone",
-    "s": 42.33
+    "note": "HERO: the narrator in his room at night, smug, stone in hand, low lens",
+    "s": 47.178
   },
   {
-    "e": 44.47,
+    "e": 49.507,
     "id": "s44",
-    "note": "from behind: the throw",
-    "s": 43.502
+    "note": "the narrator winds up and throws at night, the small glowing stone skims low over the water toward the lens",
+    "s": 48.022
   },
   {
-    "e": 45.539,
+    "e": 50.533,
     "id": "s45",
-    "note": "the town staring",
-    "s": 44.47
+    "note": "the town goes quiet in the dark plaza: the mayor big in front from a knee-high lens, Bea a step behind, both staring off toward the lake",
+    "s": 49.507
   },
   {
-    "e": 46.37,
-    "id": "s46",
-    "note": "close on Bea",
-    "s": 45.539
-  },
-  {
-    "e": 47.826,
+    "e": 51.794,
     "id": "s47",
-    "note": "the stone skipping on",
-    "s": 46.37
+    "note": "It skipped ten times: reverse from the lake, the narrator whole in the upper third in his follow-through, the small glowing stone skimming toward us with a ring at every skip",
+    "s": 50.533
   },
   {
-    "e": 48.33,
+    "e": 52.994,
     "id": "s48",
-    "note": "the narrator: Twenty.",
-    "s": 47.826
+    "note": "Twenty. Thirty-eight.: Bea and Finn on the dock glance back, the glowing stone still skipping far out between them; on Thirty-eight both snap to shock, Bea jumps",
+    "s": 51.794
   },
   {
-    "e": 49.13,
-    "id": "s49",
-    "note": "Thirty-eight: the stone far away",
-    "s": 48.33
-  },
-  {
-    "e": 50.33,
+    "e": 53.744,
     "id": "s50",
-    "note": "the narrator, puzzled",
-    "s": 49.13
+    "note": "the narrator, puzzled, hand to chin",
+    "s": 52.994
   },
   {
-    "e": 51.366,
+    "e": 54.978,
     "id": "s51",
-    "note": "behind the narrator: the empty lake",
-    "s": 50.33
+    "note": "the narrator at the dock end looking back at us, the empty lake behind him",
+    "s": 53.744
   },
   {
-    "e": 52.17,
+    "e": 56.594,
+    "id": "s51b",
+    "note": "old Gus runs down the dock toward us at night swinging his lantern, the lens low on the planks, a thin slice of the narrator's shoulder at the right edge",
+    "s": 54.978
+  },
+  {
+    "e": 57.461,
     "id": "s52",
-    "note": "close on old Gus",
-    "s": 51.366
+    "note": "close on old Gus, lantern light on his face",
+    "s": 56.594
   },
   {
-    "e": 53.591,
+    "e": 58.744,
     "id": "s53",
-    "note": "Gus whispers to the narrator",
-    "s": 52.17
+    "note": "Gus stares out at the water with his lantern and whispers, the narrator a step behind watching him",
+    "s": 57.461
   },
   {
-    "e": 54.43,
+    "e": 59.533,
     "id": "s54",
-    "note": "Gus: Wyn.",
-    "s": 53.591
+    "note": "PUNCH: Gus: Wyn. (lantern-lit)",
+    "s": 58.744
   },
   {
-    "e": 55.64,
+    "e": 60.3,
     "id": "s55",
-    "note": "morning on the beach",
-    "s": 54.43
+    "note": "WIDE: morning on the beach, the narrator walking, a jogger passing",
+    "s": 59.533
   },
   {
-    "e": 56.735,
+    "e": 61.861,
     "id": "s56",
-    "note": "a bottle at the narrator's feet",
-    "s": 55.64
+    "note": "INS low: the bottle on the sand in the foreground, the narrator crouching to reach for it behind",
+    "s": 60.3
   },
   {
-    "e": 57.8,
+    "e": 62.944,
     "id": "s57",
-    "note": "the narrator holds up the bottle",
-    "s": 56.735
+    "note": "back in his room, the narrator holds the bottle up against the window, side-on",
+    "s": 61.861
   },
   {
-    "e": 59.893,
+    "e": 64.393,
     "id": "s58",
-    "note": "the letter: Keep throwing",
-    "s": 57.8
+    "note": "PROP TO LENS: the narrator holds the note out at us, Keep throwing. - W.M. big in the lower-left, his face upper-right",
+    "s": 62.944
   },
   {
-    "e": 60.617,
-    "id": "s59",
-    "note": "close: shock",
-    "s": 59.893
-  },
-  {
-    "e": 61.1,
+    "e": 65.217,
     "id": "s60",
-    "note": "W.M.",
-    "s": 60.617
+    "note": "PUNCH: W.M. (crash on the narrator's face)",
+    "s": 64.393
   },
   {
-    "e": 62.67,
+    "e": 66.333,
     "id": "s61",
-    "note": "close: scared",
-    "s": 61.1
+    "note": "the ink was still wet: the note in his hand, he looks down at it then up, scared",
+    "s": 65.217
   },
   {
-    "e": 65.901,
+    "e": 67.483,
+    "id": "s61b",
+    "note": "the whole town in the plaza, staggered rows turned 3/4 toward the narrator off frame: the mayor jabbing in front, Finn tsking, a kid pointing behind",
+    "s": 66.333
+  },
+  {
+    "e": 68.87,
+    "id": "s61c",
+    "note": "the narrator unsure, glancing from face to face, the mayor and Bea staring at him from behind",
+    "s": 67.483
+  },
+  {
+    "e": 71.37899999999999,
     "id": "s62",
-    "note": "the narrator at the dock end, stone in hand",
-    "s": 62.67
+    "note": "END: at sunset on the dock the narrator tosses the stone and catches it, then holds it out to us with a sly look (top third kept clear for the end card)",
+    "s": 68.87
   }
 ]

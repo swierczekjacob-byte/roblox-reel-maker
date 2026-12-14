@@ -32,7 +32,7 @@ local shots, cues = ReelRec.exports(REC)
 -- extra checks: shot lengths, face/pose names, actor counts
 local POSES = { rest = 1, wave = 1, point = 1, point_l = 1, cheer = 1, shock = 1, hands_head = 1, facepalm = 1, shrug = 1,
 	cross = 1, think = 1, fists = 1, reach = 1, recoil = 1, slump = 1, hold = 1, phone = 1, give = 1, sit = 1,
-	wind = 1, release = 1, fish = 1, crouch = 1 }
+	wind = 1, release = 1, fish = 1, crouch = 1, lantern = 1 }
 local FACES = {}
 for _, f in ipairs({ "neutral", "happy", "grin", "laugh", "joy", "shock", "gasp", "scared", "worried", "sad", "cry", "angry",
 	"yell", "smug", "sly", "wink", "determined", "oops", "embarrassed", "love", "sleepy", "bored", "confused", "suspicious",
@@ -51,6 +51,15 @@ for _, s in ipairs(REC.shots) do
 			if not POSES[k.v] then
 				warnings += 1
 				print("WARN", s.id, A.key, "unknown pose", k.v)
+			end
+		end
+		local CLIPN = { talk = 1, throw = 1, pickup = 1, examine = 1, cry = 1, scratch = 1, beckon = 1, lookaround = 1,
+			jab = 1, pump = 1, clap = 1, tsk = 1, slap_l = 1, creep = 1,
+			ponder = 1, listen = 1, peer = 1 }
+		for _, k in ipairs(A.clips or {}) do
+			if k.v and not CLIPN[k.v] then
+				warnings += 1
+				print("WARN", s.id, A.key, "unknown clip", k.v)
 			end
 		end
 		for _, k in ipairs(A.faces) do

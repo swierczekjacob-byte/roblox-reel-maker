@@ -1,0 +1,46 @@
+name: checks
+# One small job: every part file exports with 0 warnings, the committed timelines match, and the Python tools compile.
+on:
+  pull_request:
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lune 0.11.2
+        run: |
+          curl -fsSL --retry 3 -o lune.zip https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip
+          unzip -qo lune.zip lune && chmod +x lune && ./lune --version
+
+      - name: Every part exports with 0 warnings
+        run: |
+          fail=0
+          for f in games/*/parts/*.lua; do
+            case "$f" in *.words.lua) continue ;; esac
+            game=$(basename "$(dirname "$(dirname "$f")")"); part=$(basename "$f" .lua)
+            out=$(./lune run kit/export.luau "$game" "$part" 2>&1) || { echo "::error file=$f::export crashed"; echo "$out"; fail=1; continue; }
+            echo "$out" | tail -1
+            if echo "$out" | grep -qE '^WARN|, [1-9][0-9]* warnings$'; then echo "::error file=$f::export warnings"; echo "$out" | grep '^WARN'; fail=1; fi
+          done
+          exit $fail
+
+      - name: Committed shots/cues match the part files
+        if: ${{ !cancelled() }}
+        run: git diff --exit-code -- 'games/*/parts/*.shots.json' 'games/*/parts/*.cues.json' || { echo "::error::re-run lune run kit/export.luau <game> <part> and commit the json"; exit 1; }
+
+      - name: Python tools compile
+        if: ${{ !cancelled() }}
+        run: python3 -m compileall -q kit maker games

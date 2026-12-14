@@ -16,6 +16,7 @@ contact sheets, range splice) live in `maker` (`maker/`); this folder is the pic
 | `games/<game>/parts/<part>.words.json/.lua` | the voice's word list (ModuleScript `ReelWords`); `words2lua.py` converts |
 | `games/<game>/parts/castsheet.lua` | every pose and face on our cast (film with Mode = stills) |
 | `export.luau` | `lune run kit/export.luau <game> <part>`: code checks + `parts/<part>.shots.json` / `.cues.json` |
+| `motioncheck.luau` | `lune run kit/motioncheck.luau`: weighted motion (`src/06_motion.lua`) on an R6 joint model: no arm path into head/torso, settles on target, no pops. Run after changing a pose, clip or 06_motion. Old tweens per shot: `s.motion("linear")`; per actor: `s.add(key, { motion = "linear" })` |
 
 ## Making a reel
 1. Script -> voice -> `words.json` ({duration, words:[{w,s,e}]}) from `maker/voice.py`. No voice yet:

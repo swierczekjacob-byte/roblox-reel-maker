@@ -9,7 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local SKIN = Color3.fromRGB(234, 196, 164) -- measured from the reference reels
+local SKIN = Color3.fromRGB(238, 190, 152) -- reference reels' warm peach (234,196,164 washed to white under our sun)
 local SKIN_OLD = Color3.fromRGB(226, 186, 156)
 
 -- art ids for the people without a Studio rig (copied from src/ServerScriptService/NpcDress.lua, Dec 12)
@@ -46,8 +46,8 @@ local CAST = {
 	{ "Narrator", shirt = SHIRT.denimHoodie, pants = PANTS.skater, hair = HAIR.spiked }, -- the new kid ("I")
 	{ "Kid1", shirt = SHIRT.pizza, pants = PANTS.shorts, hair = HAIR.pal },
 	{ "Kid2", shirt = SHIRT.starburst, pants = PANTS.youJeans, hair = HAIR.red },
-	{ "Crowd1", shirt = SHIRT.plaid, pants = PANTS.black, hair = HAIR.braidBlack },
-	{ "Crowd2", shirt = SHIRT.jersey, pants = PANTS.youJeans, hair = HAIR.brown },
+	{ "Crowd1", shirt = SHIRT.plaid, pants = PANTS.black, hair = HAIR.updo }, -- braidBlack does not load on R6
+	{ "Crowd2", shirt = SHIRT.jersey, pants = PANTS.youJeans, hair = HAIR.pal }, -- Brown Hair 62234425 texture 81504106 is gone
 	{ "Crowd3", shirt = SHIRT.teal, pants = PANTS.blackSneak, hair = HAIR.pony },
 	{ "Crowd4", shirt = SHIRT.guitar, pants = PANTS.blackWhite, hair = HAIR.charmer },
 	{ "Crowd5", shirt = SHIRT.purpleTeal, pants = PANTS.greenJeans, hair = HAIR.blue },

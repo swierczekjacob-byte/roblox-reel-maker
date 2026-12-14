@@ -34,3 +34,8 @@ blips -24, master -14 LUFS with a -2 dBFS ceiling. The report must show `effects
 ## After filming
 Stitch segments, mux `soundtrack.wav`, then run sheets.py and look at every sheet. Fix shots in the part
 file; when no timing changed, re-film only the range between two shot cuts and splice it in.
+
+## Captions (captions.py)
+`python3 maker/captions.py picture.mp4 words.json out.mp4 --audio soundtrack.wav` burns the reference reels'
+captions: one word at a time, ALL CAPS, Inter Black at 5.2% of the height, white with a dark stroke, centred at 53%,
+names/numbers/one-word lines/!? words in green, pink, yellow, red in turn, a 80 ms pop-in.
