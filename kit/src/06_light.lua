@@ -7,7 +7,7 @@
 -- A game's world.lua owns the LOOK numbers (its LOOKS table) and calls LIGHT.grade(L) every frame; frame() calls
 -- LIGHT.rig() and LIGHT.dof() every frame. Per-shot opt-out, inside the shot function of a part file:
 --   s.light = false                         -> no rim, flat (old) fill, old depth of field; the face key stays
---   s.light = { rim = false, key = false, dof = false, shade = false, focus = 7, blur = 0.2 }   (any subset)
+--   s.light = { rim = false, key = false, dof = false, shade = false, fill = false, focus = 7, blur = 0.2 }   (any subset)
 --     shade = false: the flatter fill of the old looks; focus: studs to focus at; blur: background blur 0..1
 -- Global switch: attribute Light = false on this LocalScript turns the rim, the deeper shade and the new DoF off.
 local LIGHT: any = { on = script:GetAttribute("Light") ~= false, made = {} :: { Instance }, rims = {} :: { [Model]: any }, keys = {} :: { [Light]: boolean } }
@@ -18,11 +18,52 @@ do
 		"ColorShift_Top", "ColorShift_Bottom", "GlobalShadows", "ShadowSoftness", "EnvironmentDiffuseScale",
 		"EnvironmentSpecularScale", "GeographicLatitude",
 	}
+	-- Engine pass 2 (F27: in Play the snapshot was taken at load, before the game's own lighting script ran, so CUT
+	-- put back Ambient .5 instead of the game's .22): in Play the snapshot is taken lazily, at the first reel frame
+	-- (LIGHT.begin() at the top of frame(), after the intro wait), right before our first write. In Edit nothing else
+	-- writes Lighting, so the load-time snapshot is exact and kept. Nothing writes Lighting before LIGHT.live
+	-- (world.lua applyLook only records the look until then: checkShot runs setupShot before the intro wait).
 	local saved: { [string]: any } = {}
-	for _, p in ipairs(PROPS) do
-		pcall(function()
-			saved[p] = (Lighting :: any)[p]
-		end)
+	local snapped = false
+	local function snap()
+		if snapped then
+			return
+		end
+		snapped = true
+		for _, p in ipairs(PROPS) do
+			pcall(function()
+				saved[p] = (Lighting :: any)[p]
+			end)
+		end
+	end
+	if not RunService:IsRunning() then
+		snap()
+	end
+	LIGHT.live = false
+	function LIGHT.begin()
+		if not LIGHT.live then
+			snap()
+			LIGHT.live = true
+			log("light", "snapshot", string.format("Ambient %s Brightness %.2f Clock %.2f", tostring(saved.Ambient), saved.Brightness or -1, saved.ClockTime or -1))
+		end
+	end
+	-- the game's own Sky (a painted skybox stays blue at any ClockTime: F27 s62 "blue midday, not sunset"): a look
+	-- with sky = false parks it in nil-parent so the engine's procedural sky follows the sun; put back at restore
+	local skyHome: { [Instance]: Instance } = {}
+	function LIGHT.sky(show: boolean)
+		if show then
+			for sk, parent in pairs(skyHome) do
+				sk.Parent = parent
+			end
+			table.clear(skyHome)
+			return
+		end
+		for _, sk in ipairs(Lighting:GetChildren()) do
+			if sk:IsA("Sky") and not skyHome[sk] then
+				skyHome[sk] = sk.Parent :: Instance
+				sk.Parent = nil
+			end
+		end
 	end
 	local savedFx: { [Instance]: boolean } = {} -- the game's own post effects we switch off, and how they were
 	local savedAtmo: { [Instance]: { [string]: any } } = {}
@@ -71,6 +112,7 @@ do
 			return
 		end
 		restored = true
+		LIGHT.sky(true)
 		for p, v in pairs(saved) do
 			pcall(function()
 				(Lighting :: any)[p] = v
@@ -116,7 +158,47 @@ function LIGHT.opts(s: any): any
 		return { rim = false, key = true, dof = false, shade = false }
 	end
 	o = type(o) == "table" and o or {}
-	return { rim = o.rim ~= false, key = o.key ~= false, dof = o.dof ~= false, shade = o.shade ~= false, focus = o.focus, blur = o.blur }
+	return { rim = o.rim ~= false, key = o.key ~= false, dof = o.dof ~= false, shade = o.shade ~= false, fill = o.fill ~= false, focus = o.focus, blur = o.blur }
+end
+
+-- SKIN GUARD (engine pass 2; F27 s12b s28b s32 s54: skin went orange-brown under warm light). Measured on the stills:
+-- the refs' faces sit at G/R 0.78-0.87 and R-B 50-85 (pale peach); F27's warm-lit faces at G/R 0.60-0.75 and R-B
+-- 108-123. Three things pushed them: the grade's warm tint (gold 255,222,192 takes 25% off blue on EVERY pixel), a
+-- warm shade fill (amb blue 0.79 of red) and saturation 0.32 that stretches the orange. The guard, once per look:
+--  - tint: blue >= 0.86 x red, green >= 0.91 x red (warmth stays in sun, sky, rim and atmosphere, not in the grade)
+--  - shade fill (amb / inAmb): blue >= 0.85 x red, green >= 0.90 x red
+--  - saturation <= 0.25
+--  - face key colour: 70% of the way to the inverse of what is left of the tint, so the light the key adds to a face
+--    comes out of the grade near-white = skin's own colour (the key is the one light that only lands on faces)
+-- A look can opt out with skinGuard = false.
+local function warmCap(c: Color3, gMin: number, bMin: number): Color3
+	local r = c.R
+	return Color3.new(r, math.max(c.G, r * gMin), math.max(c.B, r * bMin))
+end
+function LIGHT.skinSafe(L: any): any
+	if L.skinGuard == false then
+		return L
+	end
+	if L.tint then
+		L.tint = warmCap(L.tint, 0.91, 0.86)
+	end
+	if L.amb then
+		L.amb = warmCap(L.amb, 0.9, 0.85)
+	end
+	if L.inAmb then
+		L.inAmb = warmCap(L.inAmb, 0.9, 0.85)
+	end
+	L.sat = math.min(L.sat or 0, 0.25)
+	if L.key and L.tint then
+		local tn = L.tint :: Color3
+		local kc = (L.key.c or Color3.fromRGB(255, 236, 220)) :: Color3
+		local cr, cg, cb = 1 / math.max(tn.R, 0.05), 1 / math.max(tn.G, 0.05), 1 / math.max(tn.B, 0.05)
+		local m = math.max(cr, cg, cb)
+		local key = table.clone(L.key)
+		key.c = kc:Lerp(Color3.new(cr / m, cg / m, cb / m), 0.7)
+		L.key = key
+	end
+	return L
 end
 
 -- the grade, every frame (the game's lake-look / weather scripts write Lighting too). L = one look of world.lua's LOOKS
@@ -222,28 +304,70 @@ function LIGHT.rig(list: { any }, camCF: CFrame, L: any, o: any)
 			local keyW = (att :: Attachment).WorldPosition - hp
 			local keyScreen = keyW:Dot(side) >= 0 and 1 or -1 -- which side of the face the key is on, as the lens sees it
 			local pos = hp + back * 2.6 + Vector3.yAxis * 2.2 - side * (1.2 * keyScreen)
-			rimA.WorldCFrame = CFrame.lookAt(pos, hp - Vector3.yAxis * 0.8)
+			-- R.drop: how far under the head it aims (night 1.8: the edge runs down the coat and trousers too, F27
+			-- "dark clothes vanish"); R.ang: cone angle
+			rimA.WorldCFrame = CFrame.lookAt(pos, hp - Vector3.yAxis * (R.drop or 0.8))
 			sl.Enabled = o.rim and (R.b or 0) > 0 and not e.away
 			sl.Color = R.c or Color3.fromRGB(255, 240, 225)
 			sl.Brightness = R.b or 1.6
 			sl.Range = R.r or 6.5
+			sl.Angle = R.ang or 70
+		end
+		-- BODY FILL (engine pass 2, night: F27 s01 s45 s50 s51 "black coat / trousers merge into the dark"): a soft
+		-- PointLight 3.2 studs toward the lens from the chest, 0.4 under the neck, range L.fill.r (7): it lifts the
+		-- clothes off the black without a pool on the ground behind (range ends ~4 studs past the actor). No shadows.
+		-- Only looks with a fill = { c, b, r } use it (night); per shot s.light = { fill = false }.
+		local F = L.fill
+		local fillL = rim.fill
+		if type(F) == "table" and not fillL then
+			local na = Instance.new("Attachment")
+			na.Name = "ReelFillAt"
+			local nl = Instance.new("PointLight")
+			nl.Name = "ReelFill"
+			nl.Shadows = false
+			nl.Parent = na
+			na.Parent = workspace.Terrain
+			table.insert(LIGHT.made, na)
+			fillL = nl
+			rim.fill = nl
+			rim.fillAt = na
+		end
+		if fillL then
+			local on = type(F) == "table" and o.fill and (F.b or 0) > 0 and not e.away
+			fillL.Enabled = on
+			if on then
+				local flat = Vector3.new(toCam.X, 0, toCam.Z)
+				flat = flat.Magnitude > 0.01 and flat.Unit or head.CFrame.LookVector
+				rim.fillAt.WorldPosition = hp - Vector3.yAxis * 0.4 + flat * 3.2
+				fillL.Color = F.c or Color3.fromRGB(200, 212, 255)
+				fillL.Brightness = F.b
+				fillL.Range = F.r or 7
+			end
 		end
 	end
 	for rig, rim in pairs(LIGHT.rims) do -- actors parked out of this shot: their rim stays where it was, so off
 		if not seen[rig] then
 			rim.sl.Enabled = false
+			if rim.fill then
+				rim.fill.Enabled = false
+			end
 		end
 	end
 end
 
--- depth of field, every frame: focus on the subject, in-focus band sized to the people in the shot.
--- heads = world positions of the shot's actors' heads (away / over-the-shoulder actors left out: they are near the
--- lens and NearIntensity is 0, so they stay sharp anyway); focus = the camera's aim distance (camAt).
--- In-focus band = the nearest to the farthest head in front of the lens (heads nearer than 60% of the aim distance are
--- foreground and left out), plus a body margin (1.2 studs + 8% of the distance: arms and held props reach forward).
--- Background blur by shot size: a close face (centre <= 4 studs) 0.6 like the refs' big close-ups, a mid (9) 0.35,
--- a wide (18+) 0.12 so establishing shots keep their place readable.
-function LIGHT.dof(dof: DepthOfFieldEffect, camCF: CFrame, focus: number, heads: { Vector3 }, o: any)
+-- depth of field, every frame (engine pass 2; F27: blur too strong on wides s31c s32 s37-s40 s62, a face blurred
+-- in s24). heads = world positions of the shot's actors' heads (away / over-the-shoulder actors left out: they are
+-- near the lens and NearIntensity is 0, so they stay sharp anyway); focus = the camera's aim distance (camAt);
+-- fov = this frame's vertical field of view.
+-- FOCUS is locked on the NEAREST face on screen (not the aim point, not the middle of the group). The in-focus radius
+-- reaches past the FARTHEST face on screen by a head-and-shoulders margin (1.6 studs + 10% of its distance), so no
+-- face is ever in the blur (NearIntensity 0 keeps everything nearer than the focus sharp too).
+-- BLUR by the subject's size on screen (head height / frame height = 1.2 / (2 d tan(fov/2))), not by distance:
+-- a big close face (>= 0.20 of the frame) 0.45, a mid (0.10) ~0.24, a wide (<= 0.045) 0.02 (near zero: establishing
+-- shots keep their place readable). 0.45 is the top: Roblox's half-resolution blur makes stair-steps on edges right
+-- at the focus band above that (s24's "pixelated" face).
+-- No face on screen: focus at the aim distance with the same size rule on a 1.2-stud subject there.
+function LIGHT.dof(dof: DepthOfFieldEffect, camCF: CFrame, focus: number, heads: { Vector3 }, o: any, fov: number?)
 	dof.Enabled = true
 	dof.NearIntensity = 0
 	if not o.dof then -- opt-out: the Dec 13 setting
@@ -252,30 +376,38 @@ function LIGHT.dof(dof: DepthOfFieldEffect, camCF: CFrame, focus: number, heads:
 		dof.FarIntensity = focus < 5 and 0.35 or 0.18
 		return
 	end
-	local p, f = camCF.Position, camCF.LookVector
+	local vf = math.rad(fov or 70)
+	local tv = math.tan(vf / 2)
+	local vp = (workspace.CurrentCamera :: Camera).ViewportSize
+	local th = tv * ((vp.Y > 1) and (vp.X / vp.Y) or (9 / 16)) -- tan of the half horizontal angle
 	local dmin, dmax = math.huge, -math.huge
 	for _, h in ipairs(heads) do
-		local d = (h - p):Dot(f)
-		if d > math.max(0.8, focus * 0.6) and d < focus * 3 then
+		local v = camCF:PointToObjectSpace(h)
+		local d = -v.Z
+		-- on screen (with half a head of slack at the edges) and in front of the lens
+		if d > 0.5 and math.abs(v.X) <= d * th + 0.6 and math.abs(v.Y) <= d * tv + 0.6 then
 			dmin = math.min(dmin, d)
 			dmax = math.max(dmax, d)
 		end
 	end
 	if o.focus then
-		dmin, dmax = o.focus, o.focus
+		dmax = math.max(o.focus, dmax)
+		dmin = o.focus
 	elseif dmin == math.huge then
 		dmin, dmax = focus, focus
 	end
-	local c = (dmin + dmax) / 2
-	dof.FocusDistance = math.clamp(c, 0, 200) -- the effect's limits: focus 0..200, radius 0..50
-	dof.InFocusRadius = math.clamp((dmax - dmin) / 2 + 1.2 + 0.08 * c, 0, 50)
+	dof.FocusDistance = math.clamp(dmin, 0, 200) -- the effect's limits: focus 0..200, radius 0..50
+	dof.InFocusRadius = math.clamp((dmax - dmin) + 1.6 + 0.1 * dmax, 0, 50)
+	local size = 1.2 / (2 * math.max(dmin, 0.5) * tv) -- the nearest face's height as a share of the frame height
 	local blur
-	if c <= 4 then
-		blur = 0.6
-	elseif c <= 9 then
-		blur = 0.6 - (c - 4) / 5 * 0.25
+	if size >= 0.2 then
+		blur = 0.45
+	elseif size >= 0.1 then
+		blur = 0.24 + (size - 0.1) / 0.1 * 0.21
+	elseif size > 0.045 then
+		blur = 0.02 + (size - 0.045) / 0.055 * 0.22
 	else
-		blur = math.max(0.12, 0.35 - (c - 9) / 9 * 0.23)
+		blur = 0.02
 	end
 	dof.FarIntensity = o.blur or blur
 end

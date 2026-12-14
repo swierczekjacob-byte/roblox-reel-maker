@@ -1332,7 +1332,7 @@ end)()
 -- A game's world.lua owns the LOOK numbers (its LOOKS table) and calls LIGHT.grade(L) every frame; frame() calls
 -- LIGHT.rig() and LIGHT.dof() every frame. Per-shot opt-out, inside the shot function of a part file:
 --   s.light = false                         -> no rim, flat (old) fill, old depth of field; the face key stays
---   s.light = { rim = false, key = false, dof = false, shade = false, focus = 7, blur = 0.2 }   (any subset)
+--   s.light = { rim = false, key = false, dof = false, shade = false, fill = false, focus = 7, blur = 0.2 }   (any subset)
 --     shade = false: the flatter fill of the old looks; focus: studs to focus at; blur: background blur 0..1
 -- Global switch: attribute Light = false on this LocalScript turns the rim, the deeper shade and the new DoF off.
 local LIGHT: any = { on = script:GetAttribute("Light") ~= false, made = {} :: { Instance }, rims = {} :: { [Model]: any }, keys = {} :: { [Light]: boolean } }
@@ -1343,11 +1343,52 @@ do
 		"ColorShift_Top", "ColorShift_Bottom", "GlobalShadows", "ShadowSoftness", "EnvironmentDiffuseScale",
 		"EnvironmentSpecularScale", "GeographicLatitude",
 	}
+	-- Engine pass 2 (F27: in Play the snapshot was taken at load, before the game's own lighting script ran, so CUT
+	-- put back Ambient .5 instead of the game's .22): in Play the snapshot is taken lazily, at the first reel frame
+	-- (LIGHT.begin() at the top of frame(), after the intro wait), right before our first write. In Edit nothing else
+	-- writes Lighting, so the load-time snapshot is exact and kept. Nothing writes Lighting before LIGHT.live
+	-- (world.lua applyLook only records the look until then: checkShot runs setupShot before the intro wait).
 	local saved: { [string]: any } = {}
-	for _, p in ipairs(PROPS) do
-		pcall(function()
-			saved[p] = (Lighting :: any)[p]
-		end)
+	local snapped = false
+	local function snap()
+		if snapped then
+			return
+		end
+		snapped = true
+		for _, p in ipairs(PROPS) do
+			pcall(function()
+				saved[p] = (Lighting :: any)[p]
+			end)
+		end
+	end
+	if not RunService:IsRunning() then
+		snap()
+	end
+	LIGHT.live = false
+	function LIGHT.begin()
+		if not LIGHT.live then
+			snap()
+			LIGHT.live = true
+			log("light", "snapshot", string.format("Ambient %s Brightness %.2f Clock %.2f", tostring(saved.Ambient), saved.Brightness or -1, saved.ClockTime or -1))
+		end
+	end
+	-- the game's own Sky (a painted skybox stays blue at any ClockTime: F27 s62 "blue midday, not sunset"): a look
+	-- with sky = false parks it in nil-parent so the engine's procedural sky follows the sun; put back at restore
+	local skyHome: { [Instance]: Instance } = {}
+	function LIGHT.sky(show: boolean)
+		if show then
+			for sk, parent in pairs(skyHome) do
+				sk.Parent = parent
+			end
+			table.clear(skyHome)
+			return
+		end
+		for _, sk in ipairs(Lighting:GetChildren()) do
+			if sk:IsA("Sky") and not skyHome[sk] then
+				skyHome[sk] = sk.Parent :: Instance
+				sk.Parent = nil
+			end
+		end
 	end
 	local savedFx: { [Instance]: boolean } = {} -- the game's own post effects we switch off, and how they were
 	local savedAtmo: { [Instance]: { [string]: any } } = {}
@@ -1396,6 +1437,7 @@ do
 			return
 		end
 		restored = true
+		LIGHT.sky(true)
 		for p, v in pairs(saved) do
 			pcall(function()
 				(Lighting :: any)[p] = v
@@ -1441,7 +1483,47 @@ function LIGHT.opts(s: any): any
 		return { rim = false, key = true, dof = false, shade = false }
 	end
 	o = type(o) == "table" and o or {}
-	return { rim = o.rim ~= false, key = o.key ~= false, dof = o.dof ~= false, shade = o.shade ~= false, focus = o.focus, blur = o.blur }
+	return { rim = o.rim ~= false, key = o.key ~= false, dof = o.dof ~= false, shade = o.shade ~= false, fill = o.fill ~= false, focus = o.focus, blur = o.blur }
+end
+
+-- SKIN GUARD (engine pass 2; F27 s12b s28b s32 s54: skin went orange-brown under warm light). Measured on the stills:
+-- the refs' faces sit at G/R 0.78-0.87 and R-B 50-85 (pale peach); F27's warm-lit faces at G/R 0.60-0.75 and R-B
+-- 108-123. Three things pushed them: the grade's warm tint (gold 255,222,192 takes 25% off blue on EVERY pixel), a
+-- warm shade fill (amb blue 0.79 of red) and saturation 0.32 that stretches the orange. The guard, once per look:
+--  - tint: blue >= 0.86 x red, green >= 0.91 x red (warmth stays in sun, sky, rim and atmosphere, not in the grade)
+--  - shade fill (amb / inAmb): blue >= 0.85 x red, green >= 0.90 x red
+--  - saturation <= 0.25
+--  - face key colour: 70% of the way to the inverse of what is left of the tint, so the light the key adds to a face
+--    comes out of the grade near-white = skin's own colour (the key is the one light that only lands on faces)
+-- A look can opt out with skinGuard = false.
+local function warmCap(c: Color3, gMin: number, bMin: number): Color3
+	local r = c.R
+	return Color3.new(r, math.max(c.G, r * gMin), math.max(c.B, r * bMin))
+end
+function LIGHT.skinSafe(L: any): any
+	if L.skinGuard == false then
+		return L
+	end
+	if L.tint then
+		L.tint = warmCap(L.tint, 0.91, 0.86)
+	end
+	if L.amb then
+		L.amb = warmCap(L.amb, 0.9, 0.85)
+	end
+	if L.inAmb then
+		L.inAmb = warmCap(L.inAmb, 0.9, 0.85)
+	end
+	L.sat = math.min(L.sat or 0, 0.25)
+	if L.key and L.tint then
+		local tn = L.tint :: Color3
+		local kc = (L.key.c or Color3.fromRGB(255, 236, 220)) :: Color3
+		local cr, cg, cb = 1 / math.max(tn.R, 0.05), 1 / math.max(tn.G, 0.05), 1 / math.max(tn.B, 0.05)
+		local m = math.max(cr, cg, cb)
+		local key = table.clone(L.key)
+		key.c = kc:Lerp(Color3.new(cr / m, cg / m, cb / m), 0.7)
+		L.key = key
+	end
+	return L
 end
 
 -- the grade, every frame (the game's lake-look / weather scripts write Lighting too). L = one look of world.lua's LOOKS
@@ -1547,28 +1629,70 @@ function LIGHT.rig(list: { any }, camCF: CFrame, L: any, o: any)
 			local keyW = (att :: Attachment).WorldPosition - hp
 			local keyScreen = keyW:Dot(side) >= 0 and 1 or -1 -- which side of the face the key is on, as the lens sees it
 			local pos = hp + back * 2.6 + Vector3.yAxis * 2.2 - side * (1.2 * keyScreen)
-			rimA.WorldCFrame = CFrame.lookAt(pos, hp - Vector3.yAxis * 0.8)
+			-- R.drop: how far under the head it aims (night 1.8: the edge runs down the coat and trousers too, F27
+			-- "dark clothes vanish"); R.ang: cone angle
+			rimA.WorldCFrame = CFrame.lookAt(pos, hp - Vector3.yAxis * (R.drop or 0.8))
 			sl.Enabled = o.rim and (R.b or 0) > 0 and not e.away
 			sl.Color = R.c or Color3.fromRGB(255, 240, 225)
 			sl.Brightness = R.b or 1.6
 			sl.Range = R.r or 6.5
+			sl.Angle = R.ang or 70
+		end
+		-- BODY FILL (engine pass 2, night: F27 s01 s45 s50 s51 "black coat / trousers merge into the dark"): a soft
+		-- PointLight 3.2 studs toward the lens from the chest, 0.4 under the neck, range L.fill.r (7): it lifts the
+		-- clothes off the black without a pool on the ground behind (range ends ~4 studs past the actor). No shadows.
+		-- Only looks with a fill = { c, b, r } use it (night); per shot s.light = { fill = false }.
+		local F = L.fill
+		local fillL = rim.fill
+		if type(F) == "table" and not fillL then
+			local na = Instance.new("Attachment")
+			na.Name = "ReelFillAt"
+			local nl = Instance.new("PointLight")
+			nl.Name = "ReelFill"
+			nl.Shadows = false
+			nl.Parent = na
+			na.Parent = workspace.Terrain
+			table.insert(LIGHT.made, na)
+			fillL = nl
+			rim.fill = nl
+			rim.fillAt = na
+		end
+		if fillL then
+			local on = type(F) == "table" and o.fill and (F.b or 0) > 0 and not e.away
+			fillL.Enabled = on
+			if on then
+				local flat = Vector3.new(toCam.X, 0, toCam.Z)
+				flat = flat.Magnitude > 0.01 and flat.Unit or head.CFrame.LookVector
+				rim.fillAt.WorldPosition = hp - Vector3.yAxis * 0.4 + flat * 3.2
+				fillL.Color = F.c or Color3.fromRGB(200, 212, 255)
+				fillL.Brightness = F.b
+				fillL.Range = F.r or 7
+			end
 		end
 	end
 	for rig, rim in pairs(LIGHT.rims) do -- actors parked out of this shot: their rim stays where it was, so off
 		if not seen[rig] then
 			rim.sl.Enabled = false
+			if rim.fill then
+				rim.fill.Enabled = false
+			end
 		end
 	end
 end
 
--- depth of field, every frame: focus on the subject, in-focus band sized to the people in the shot.
--- heads = world positions of the shot's actors' heads (away / over-the-shoulder actors left out: they are near the
--- lens and NearIntensity is 0, so they stay sharp anyway); focus = the camera's aim distance (camAt).
--- In-focus band = the nearest to the farthest head in front of the lens (heads nearer than 60% of the aim distance are
--- foreground and left out), plus a body margin (1.2 studs + 8% of the distance: arms and held props reach forward).
--- Background blur by shot size: a close face (centre <= 4 studs) 0.6 like the refs' big close-ups, a mid (9) 0.35,
--- a wide (18+) 0.12 so establishing shots keep their place readable.
-function LIGHT.dof(dof: DepthOfFieldEffect, camCF: CFrame, focus: number, heads: { Vector3 }, o: any)
+-- depth of field, every frame (engine pass 2; F27: blur too strong on wides s31c s32 s37-s40 s62, a face blurred
+-- in s24). heads = world positions of the shot's actors' heads (away / over-the-shoulder actors left out: they are
+-- near the lens and NearIntensity is 0, so they stay sharp anyway); focus = the camera's aim distance (camAt);
+-- fov = this frame's vertical field of view.
+-- FOCUS is locked on the NEAREST face on screen (not the aim point, not the middle of the group). The in-focus radius
+-- reaches past the FARTHEST face on screen by a head-and-shoulders margin (1.6 studs + 10% of its distance), so no
+-- face is ever in the blur (NearIntensity 0 keeps everything nearer than the focus sharp too).
+-- BLUR by the subject's size on screen (head height / frame height = 1.2 / (2 d tan(fov/2))), not by distance:
+-- a big close face (>= 0.20 of the frame) 0.45, a mid (0.10) ~0.24, a wide (<= 0.045) 0.02 (near zero: establishing
+-- shots keep their place readable). 0.45 is the top: Roblox's half-resolution blur makes stair-steps on edges right
+-- at the focus band above that (s24's "pixelated" face).
+-- No face on screen: focus at the aim distance with the same size rule on a 1.2-stud subject there.
+function LIGHT.dof(dof: DepthOfFieldEffect, camCF: CFrame, focus: number, heads: { Vector3 }, o: any, fov: number?)
 	dof.Enabled = true
 	dof.NearIntensity = 0
 	if not o.dof then -- opt-out: the Dec 13 setting
@@ -1577,30 +1701,38 @@ function LIGHT.dof(dof: DepthOfFieldEffect, camCF: CFrame, focus: number, heads:
 		dof.FarIntensity = focus < 5 and 0.35 or 0.18
 		return
 	end
-	local p, f = camCF.Position, camCF.LookVector
+	local vf = math.rad(fov or 70)
+	local tv = math.tan(vf / 2)
+	local vp = (workspace.CurrentCamera :: Camera).ViewportSize
+	local th = tv * ((vp.Y > 1) and (vp.X / vp.Y) or (9 / 16)) -- tan of the half horizontal angle
 	local dmin, dmax = math.huge, -math.huge
 	for _, h in ipairs(heads) do
-		local d = (h - p):Dot(f)
-		if d > math.max(0.8, focus * 0.6) and d < focus * 3 then
+		local v = camCF:PointToObjectSpace(h)
+		local d = -v.Z
+		-- on screen (with half a head of slack at the edges) and in front of the lens
+		if d > 0.5 and math.abs(v.X) <= d * th + 0.6 and math.abs(v.Y) <= d * tv + 0.6 then
 			dmin = math.min(dmin, d)
 			dmax = math.max(dmax, d)
 		end
 	end
 	if o.focus then
-		dmin, dmax = o.focus, o.focus
+		dmax = math.max(o.focus, dmax)
+		dmin = o.focus
 	elseif dmin == math.huge then
 		dmin, dmax = focus, focus
 	end
-	local c = (dmin + dmax) / 2
-	dof.FocusDistance = math.clamp(c, 0, 200) -- the effect's limits: focus 0..200, radius 0..50
-	dof.InFocusRadius = math.clamp((dmax - dmin) / 2 + 1.2 + 0.08 * c, 0, 50)
+	dof.FocusDistance = math.clamp(dmin, 0, 200) -- the effect's limits: focus 0..200, radius 0..50
+	dof.InFocusRadius = math.clamp((dmax - dmin) + 1.6 + 0.1 * dmax, 0, 50)
+	local size = 1.2 / (2 * math.max(dmin, 0.5) * tv) -- the nearest face's height as a share of the frame height
 	local blur
-	if c <= 4 then
-		blur = 0.6
-	elseif c <= 9 then
-		blur = 0.6 - (c - 4) / 5 * 0.25
+	if size >= 0.2 then
+		blur = 0.45
+	elseif size >= 0.1 then
+		blur = 0.24 + (size - 0.1) / 0.1 * 0.21
+	elseif size > 0.045 then
+		blur = 0.02 + (size - 0.045) / 0.055 * 0.22
 	else
-		blur = math.max(0.12, 0.35 - (c - 9) / 9 * 0.23)
+		blur = 0.02
 	end
 	dof.FarIntensity = o.blur or blur
 end
@@ -2454,6 +2586,7 @@ for k, v in pairs(REC.sets) do -- interior sets: { interior = "<ReelSets name>",
 				a.Size = Vector3.new(0.2, 0.2, 0.2)
 				a.CFrame = SETS[k] * CFrame.new(l[1], l[2], -l[3])
 				local pl = Instance.new("PointLight")
+				pl.Name = "ReelLamp" -- recoloured per look (L.lamp) by applyLook
 				pl.Color = Color3.fromRGB(255, 200, 150)
 				pl.Brightness = l[4] or 1.2
 				pl.Range = l[5] or 16
@@ -2537,35 +2670,50 @@ local W_SKIN = Color3.fromRGB(245, 242, 250) -- near-white key: keeps skin its o
 -- near-white key 1.0 / 7 (run F6) and the old sun brightness (window light) are kept as they were calibrated; the indoor fill is 10% lower for a bit more shape
 -- from the lamps and windows, and a warm rim from behind like a practical lamp
 local IN_KEY = { c = W_SKIN, b = 1.0, r = 7 }
+-- engine pass 2: the rooms' practical lamps (set spec `lamps`) were 255,200,150: F27 s28b cabin skin 253,191,130
+-- (G/R 0.75, R-B 123). Still warm, less orange; a look may set its own `lamp`
+local LAMP_C = Color3.fromRGB(255, 216, 186)
 local IN_RIM = { c = Color3.fromRGB(255, 214, 170), b = 1.2, r = 6 }
 local LOOKS = {
 	-- plain afternoon: the sun is the key; face key only a touch (0.22) so faces in the sun's shade still read
 	day = { clock = 15.8, bright = 3.0, amb = Color3.fromRGB(118, 108, 104), env = 0.3, spec = 0.4, soft = 0.18,
 		sat = 0.3, con = 0.18, tint = Color3.fromRGB(255, 230, 210), expo = -0.45,
 		dens = 0.26, haze = 1.4, atmoC = Color3.fromRGB(230, 220, 215),
-		key = { c = Color3.fromRGB(255, 238, 222), b = 0.22, r = 4.5 }, rim = { c = Color3.fromRGB(255, 245, 230), b = 1.6 },
+		key = { c = Color3.fromRGB(255, 238, 222), b = 0.3, r = 5 }, rim = { c = Color3.fromRGB(255, 245, 230), b = 1.6 },
 		inside = { bright = 2.2, inAmb = Color3.fromRGB(81, 70, 61), expo = -0.6, key = IN_KEY, rim = IN_RIM } },
 	-- golden afternoon (the reel's default look): warm sun key, warm-peach shade, a sun-coloured rim on hair/shoulders
 	gold = { clock = 17.0, bright = 3.1, amb = Color3.fromRGB(122, 104, 96), env = 0.3, spec = 0.4, soft = 0.18,
 		sat = 0.32, con = 0.18, tint = Color3.fromRGB(255, 222, 192), expo = -0.4,
 		dens = 0.3, haze = 1.8, atmoC = Color3.fromRGB(255, 210, 175),
-		key = { c = Color3.fromRGB(255, 230, 208), b = 0.25, r = 4.5 }, rim = { c = Color3.fromRGB(255, 205, 150), b = 2.0 },
+		key = { c = Color3.fromRGB(255, 230, 208), b = 0.32, r = 5 }, rim = { c = Color3.fromRGB(255, 205, 150), b = 2.0 },
 		inside = { bright = 2.2, inAmb = Color3.fromRGB(81, 65, 56), expo = -0.5, key = IN_KEY, rim = IN_RIM } },
 	-- gate 3 (night "dim purple, muddy") and F21 (night read as daylight): darker than Dec 13 but not muddy: a blue
 	-- fill at ~45% of the old level, the moon rim (cool, strong) cuts people off the dark, warm face key 0.42 at expo
 	-- 0.75 = the same light on faces as the old 0.32 at 1.15 (round 3 calibration: no white/pink skin)
-	night = { clock = 0.3, bright = 1.6, amb = Color3.fromRGB(78, 86, 120), env = 0.15, spec = 0.25, soft = 0.3,
-		sat = 0.24, con = 0.2, tint = Color3.fromRGB(226, 230, 255), expo = 0.75, bloomI = 0.5, bloomT = 1.7,
+	-- engine pass 2 (F27: ~20 night shots at mean luma 18-50 on the strips, p90 57-148, "dark clothes vanish"; the
+	-- refs' night/dusk frames measure mean 37-95, p90 59-200 with the people the brightest thing in frame; best4's
+	-- Dec 13 night 58-125 read as daylight). Aim: mean ~55-65, people bright, background dark blue. Fill (amb) up to
+	-- ~140% of F27 (74% of Dec 13), sky fill env 0.15 -> 0.3, expo 0.75 -> 1.1 (= ~2.9x linear on the shade side ->
+	-- luma 32 -> ~52 before the new lights). The moon rim stronger and longer (2.4, range 8, aimed 1.8 under the head,
+	-- cone 80): an edge down the coat and trousers. A cool body fill (kit 06_light, 0.5 / 7) lifts dark clothes off
+	-- the black. Face key 0.42 -> 0.34 at +0.35 expo = the same light on faces (round 3 calibration, no pink), colour
+	-- near-white (F27 night faces G/R 0.70: orange under the 255,214,180 key)
+	night = { clock = 0.3, bright = 1.8, amb = Color3.fromRGB(112, 120, 160), env = 0.3, spec = 0.25, soft = 0.3,
+		sat = 0.22, con = 0.18, tint = Color3.fromRGB(226, 230, 255), expo = 1.1, bloomI = 0.5, bloomT = 1.7,
 		dens = 0.3, haze = 1, atmoC = Color3.fromRGB(50, 60, 95),
-		key = { c = Color3.fromRGB(255, 214, 180), b = 0.42, r = 4.5 }, rim = { c = Color3.fromRGB(150, 175, 255), b = 1.6 },
-		-- night rooms: the Dec 13 final -0.1 (1.15 - 1.25) and the store lamps' warm light; rim a dim lamp glow
-		inside = { bright = 2.2, inAmb = Color3.fromRGB(68, 68, 81), expo = -0.1, key = IN_KEY,
+		key = { c = Color3.fromRGB(250, 238, 230), b = 0.34, r = 4.5 },
+		rim = { c = Color3.fromRGB(150, 180, 255), b = 2.4, r = 8, drop = 1.8, ang = 80 },
+		fill = { c = Color3.fromRGB(190, 205, 255), b = 0.5, r = 7 },
+		-- night rooms: the Dec 13 final -0.1 (1.15 - 1.25) and the store lamps' warm light; rim a dim lamp glow.
+		-- Pass 2 (F27 s16 basement mean 48): expo -0.1 -> 0.05, a weaker body fill
+		inside = { bright = 2.2, inAmb = Color3.fromRGB(68, 68, 81), expo = 0.05, key = IN_KEY,
+			fill = { c = Color3.fromRGB(200, 210, 255), b = 0.3, r = 6 },
 			rim = { c = Color3.fromRGB(255, 200, 150), b = 0.8, r = 6 } } },
 	-- morning outdoors: low cool-white sun, softer shadows (0.25), clean neutral fill
 	morning = { clock = 8.2, bright = 2.7, amb = Color3.fromRGB(112, 110, 118), env = 0.3, spec = 0.4, soft = 0.25,
 		sat = 0.28, con = 0.15, tint = Color3.fromRGB(255, 234, 218), expo = -0.35,
 		dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(230, 228, 240),
-		key = { c = Color3.fromRGB(250, 240, 235), b = 0.22, r = 4.5 }, rim = { c = Color3.fromRGB(255, 235, 210), b = 1.5 },
+		key = { c = Color3.fromRGB(250, 240, 235), b = 0.3, r = 5 }, rim = { c = Color3.fromRGB(255, 235, 210), b = 1.5 },
 		-- interior morning (bedroom wake-ups): sun through the windows does the key; warm tint and a bit more bloom so
 		-- the windows glow; skin keeps the calibrated near-white key
 		inside = { bright = 2.0, inAmb = Color3.fromRGB(74, 72, 74), expo = -0.55, tint = Color3.fromRGB(255, 232, 210), bloomI = 0.45,
@@ -2574,7 +2722,10 @@ local LOOKS = {
 	-- sky stays in the atmosphere (colour, decay, glare), the light ON people stays near-neutral (sun 17.55, grey-peach
 	-- fill, almost no tint, low saturation, near-white face key 0.55 ~ the old 0.5 at +0.1). The orange goes into the
 	-- rim (hair, shoulders) and the long hard shadows (soft 0.12), never the face.
-	sunset = { clock = 17.55, bright = 2.8, amb = Color3.fromRGB(120, 108, 110), env = 0.25, spec = 0.45, soft = 0.12,
+	-- engine pass 2 (F27 s62 on gold: "blue midday, not sunset"; the game's painted skybox is blue at any clock):
+	-- sky = false parks the game's Sky for this look, so the procedural sky goes orange with the sun at 17.7 (low,
+	-- under the old 17.75 that turned skin orange only with the old warm tint/fill; the skin guard holds the face)
+	sunset = { clock = 17.7, sky = false, bright = 2.8, amb = Color3.fromRGB(120, 108, 110), env = 0.25, spec = 0.45, soft = 0.12,
 		sat = 0.2, con = 0.17, tint = Color3.fromRGB(255, 240, 228), expo = -0.1,
 		dens = 0.42, haze = 2.6, atmoC = Color3.fromRGB(255, 172, 120), decay = Color3.fromRGB(235, 120, 86), glare = 1.1, offset = 0.15,
 		key = { c = W_SKIN, b = 0.55, r = 5 }, rim = { c = Color3.fromRGB(255, 170, 110), b = 2.2 },
@@ -2584,7 +2735,7 @@ local LOOKS = {
 	flash = { clock = 15.0, bright = 2.6, amb = Color3.fromRGB(140, 125, 112), env = 0.2, spec = 0.3, soft = 0.4,
 		sat = -0.12, con = 0.1, tint = Color3.fromRGB(255, 226, 192), expo = -0.25, bloomI = 0.55, bloomT = 1.7,
 		dens = 0.34, haze = 2.2, atmoC = Color3.fromRGB(240, 222, 200),
-		key = { c = Color3.fromRGB(255, 235, 215), b = 0.25, r = 4.5 }, rim = { c = Color3.fromRGB(255, 225, 190), b = 1.5 },
+		key = { c = Color3.fromRGB(255, 235, 215), b = 0.3, r = 5 }, rim = { c = Color3.fromRGB(255, 225, 190), b = 1.5 },
 		inside = { bright = 2.1, inAmb = Color3.fromRGB(81, 72, 63), expo = -0.55, key = IN_KEY, rim = IN_RIM } },
 }
 local curLook = ""
@@ -2602,6 +2753,7 @@ local function lookFor(name: string, indoor: boolean): any
 				L[k] = v
 			end
 		end
+		L = LIGHT.skinSafe(L) -- kit 06_light: caps warm tint / fill / saturation, near-white face key on the skin
 		lookCache[id] = L
 	end
 	return L
@@ -2611,13 +2763,27 @@ local curOpts: any = { rim = true, key = true, dof = true, shade = true }
 -- called every frame: the game's own lake-look / weather scripts write Lighting too (lane 5 run 3: plaza shots of
 -- the throw night came out in daylight), so the look is re-asserted each frame; the post-effect sweep runs on change.
 -- indoor = the shot's set is an interior room; s = the shot (for its s.light opt-outs)
+local sweptL: any = nil
 local function applyLook(name: string, indoor: boolean?, s: any?)
-	local changed = name ~= curLook
 	curLook = name
 	local L = lookFor(name, indoor == true)
 	curL = L
 	curOpts = LIGHT.opts(s)
+	-- engine pass 2: nothing is written before the first reel frame (checkShot sets every shot up before the intro
+	-- wait; the Lighting snapshot for CUT is taken at the first frame, after the game's lighting script ran)
+	if not LIGHT.live then
+		return
+	end
+	local changed = L ~= sweptL
+	sweptL = L
 	if changed then
+		LIGHT.sky(L.sky ~= false) -- sunset: the painted skybox stays blue, the procedural sky follows the sun
+		-- the rooms' practical lamps (F27 s28b cabin: skin 253,191,130 under 255,200,150 lamps): per-look colour
+		for _, d in ipairs(interiors:GetDescendants()) do
+			if d:IsA("PointLight") and d.Name == "ReelLamp" then
+				d.Color = L.lamp or LAMP_C
+			end
+		end
 		for _, root in ipairs({ Lighting, cam } :: { Instance }) do
 			for _, e in ipairs(root:GetDescendants()) do
 				if e:IsA("PostEffect") and not ours[e] then
@@ -4554,6 +4720,7 @@ RunService:BindToRenderStep("ReelCam", Enum.RenderPriority.Last.Value + 50, func
 	end
 end)
 local function frame(t: number)
+	LIGHT.begin() -- first reel frame: Lighting snapshot (Play: after the game's lighting script ran), looks go live
 	local idx = shotAt(t)
 	local s = SHOTS[idx]
 	if idx ~= curShot then
@@ -4612,7 +4779,7 @@ local function frame(t: number)
 			end
 		end
 		LIGHT.rig(list, cf, curL, curOpts)
-		LIGHT.dof(dof, cf, focus, heads, curOpts)
+		LIGHT.dof(dof, cf, focus, heads, curOpts, fov)
 	end
 end
 

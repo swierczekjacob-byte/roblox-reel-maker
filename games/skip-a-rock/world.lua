@@ -493,6 +493,7 @@ for k, v in pairs(REC.sets) do -- interior sets: { interior = "<ReelSets name>",
 				a.Size = Vector3.new(0.2, 0.2, 0.2)
 				a.CFrame = SETS[k] * CFrame.new(l[1], l[2], -l[3])
 				local pl = Instance.new("PointLight")
+				pl.Name = "ReelLamp" -- recoloured per look (L.lamp) by applyLook
 				pl.Color = Color3.fromRGB(255, 200, 150)
 				pl.Brightness = l[4] or 1.2
 				pl.Range = l[5] or 16
@@ -576,35 +577,50 @@ local W_SKIN = Color3.fromRGB(245, 242, 250) -- near-white key: keeps skin its o
 -- near-white key 1.0 / 7 (run F6) and the old sun brightness (window light) are kept as they were calibrated; the indoor fill is 10% lower for a bit more shape
 -- from the lamps and windows, and a warm rim from behind like a practical lamp
 local IN_KEY = { c = W_SKIN, b = 1.0, r = 7 }
+-- engine pass 2: the rooms' practical lamps (set spec `lamps`) were 255,200,150: F27 s28b cabin skin 253,191,130
+-- (G/R 0.75, R-B 123). Still warm, less orange; a look may set its own `lamp`
+local LAMP_C = Color3.fromRGB(255, 216, 186)
 local IN_RIM = { c = Color3.fromRGB(255, 214, 170), b = 1.2, r = 6 }
 local LOOKS = {
 	-- plain afternoon: the sun is the key; face key only a touch (0.22) so faces in the sun's shade still read
 	day = { clock = 15.8, bright = 3.0, amb = Color3.fromRGB(118, 108, 104), env = 0.3, spec = 0.4, soft = 0.18,
 		sat = 0.3, con = 0.18, tint = Color3.fromRGB(255, 230, 210), expo = -0.45,
 		dens = 0.26, haze = 1.4, atmoC = Color3.fromRGB(230, 220, 215),
-		key = { c = Color3.fromRGB(255, 238, 222), b = 0.22, r = 4.5 }, rim = { c = Color3.fromRGB(255, 245, 230), b = 1.6 },
+		key = { c = Color3.fromRGB(255, 238, 222), b = 0.3, r = 5 }, rim = { c = Color3.fromRGB(255, 245, 230), b = 1.6 },
 		inside = { bright = 2.2, inAmb = Color3.fromRGB(81, 70, 61), expo = -0.6, key = IN_KEY, rim = IN_RIM } },
 	-- golden afternoon (the reel's default look): warm sun key, warm-peach shade, a sun-coloured rim on hair/shoulders
 	gold = { clock = 17.0, bright = 3.1, amb = Color3.fromRGB(122, 104, 96), env = 0.3, spec = 0.4, soft = 0.18,
 		sat = 0.32, con = 0.18, tint = Color3.fromRGB(255, 222, 192), expo = -0.4,
 		dens = 0.3, haze = 1.8, atmoC = Color3.fromRGB(255, 210, 175),
-		key = { c = Color3.fromRGB(255, 230, 208), b = 0.25, r = 4.5 }, rim = { c = Color3.fromRGB(255, 205, 150), b = 2.0 },
+		key = { c = Color3.fromRGB(255, 230, 208), b = 0.32, r = 5 }, rim = { c = Color3.fromRGB(255, 205, 150), b = 2.0 },
 		inside = { bright = 2.2, inAmb = Color3.fromRGB(81, 65, 56), expo = -0.5, key = IN_KEY, rim = IN_RIM } },
 	-- gate 3 (night "dim purple, muddy") and F21 (night read as daylight): darker than Dec 13 but not muddy: a blue
 	-- fill at ~45% of the old level, the moon rim (cool, strong) cuts people off the dark, warm face key 0.42 at expo
 	-- 0.75 = the same light on faces as the old 0.32 at 1.15 (round 3 calibration: no white/pink skin)
-	night = { clock = 0.3, bright = 1.6, amb = Color3.fromRGB(78, 86, 120), env = 0.15, spec = 0.25, soft = 0.3,
-		sat = 0.24, con = 0.2, tint = Color3.fromRGB(226, 230, 255), expo = 0.75, bloomI = 0.5, bloomT = 1.7,
+	-- engine pass 2 (F27: ~20 night shots at mean luma 18-50 on the strips, p90 57-148, "dark clothes vanish"; the
+	-- refs' night/dusk frames measure mean 37-95, p90 59-200 with the people the brightest thing in frame; best4's
+	-- Dec 13 night 58-125 read as daylight). Aim: mean ~55-65, people bright, background dark blue. Fill (amb) up to
+	-- ~140% of F27 (74% of Dec 13), sky fill env 0.15 -> 0.3, expo 0.75 -> 1.1 (= ~2.9x linear on the shade side ->
+	-- luma 32 -> ~52 before the new lights). The moon rim stronger and longer (2.4, range 8, aimed 1.8 under the head,
+	-- cone 80): an edge down the coat and trousers. A cool body fill (kit 06_light, 0.5 / 7) lifts dark clothes off
+	-- the black. Face key 0.42 -> 0.34 at +0.35 expo = the same light on faces (round 3 calibration, no pink), colour
+	-- near-white (F27 night faces G/R 0.70: orange under the 255,214,180 key)
+	night = { clock = 0.3, bright = 1.8, amb = Color3.fromRGB(112, 120, 160), env = 0.3, spec = 0.25, soft = 0.3,
+		sat = 0.22, con = 0.18, tint = Color3.fromRGB(226, 230, 255), expo = 1.1, bloomI = 0.5, bloomT = 1.7,
 		dens = 0.3, haze = 1, atmoC = Color3.fromRGB(50, 60, 95),
-		key = { c = Color3.fromRGB(255, 214, 180), b = 0.42, r = 4.5 }, rim = { c = Color3.fromRGB(150, 175, 255), b = 1.6 },
-		-- night rooms: the Dec 13 final -0.1 (1.15 - 1.25) and the store lamps' warm light; rim a dim lamp glow
-		inside = { bright = 2.2, inAmb = Color3.fromRGB(68, 68, 81), expo = -0.1, key = IN_KEY,
+		key = { c = Color3.fromRGB(250, 238, 230), b = 0.34, r = 4.5 },
+		rim = { c = Color3.fromRGB(150, 180, 255), b = 2.4, r = 8, drop = 1.8, ang = 80 },
+		fill = { c = Color3.fromRGB(190, 205, 255), b = 0.5, r = 7 },
+		-- night rooms: the Dec 13 final -0.1 (1.15 - 1.25) and the store lamps' warm light; rim a dim lamp glow.
+		-- Pass 2 (F27 s16 basement mean 48): expo -0.1 -> 0.05, a weaker body fill
+		inside = { bright = 2.2, inAmb = Color3.fromRGB(68, 68, 81), expo = 0.05, key = IN_KEY,
+			fill = { c = Color3.fromRGB(200, 210, 255), b = 0.3, r = 6 },
 			rim = { c = Color3.fromRGB(255, 200, 150), b = 0.8, r = 6 } } },
 	-- morning outdoors: low cool-white sun, softer shadows (0.25), clean neutral fill
 	morning = { clock = 8.2, bright = 2.7, amb = Color3.fromRGB(112, 110, 118), env = 0.3, spec = 0.4, soft = 0.25,
 		sat = 0.28, con = 0.15, tint = Color3.fromRGB(255, 234, 218), expo = -0.35,
 		dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(230, 228, 240),
-		key = { c = Color3.fromRGB(250, 240, 235), b = 0.22, r = 4.5 }, rim = { c = Color3.fromRGB(255, 235, 210), b = 1.5 },
+		key = { c = Color3.fromRGB(250, 240, 235), b = 0.3, r = 5 }, rim = { c = Color3.fromRGB(255, 235, 210), b = 1.5 },
 		-- interior morning (bedroom wake-ups): sun through the windows does the key; warm tint and a bit more bloom so
 		-- the windows glow; skin keeps the calibrated near-white key
 		inside = { bright = 2.0, inAmb = Color3.fromRGB(74, 72, 74), expo = -0.55, tint = Color3.fromRGB(255, 232, 210), bloomI = 0.45,
@@ -613,7 +629,10 @@ local LOOKS = {
 	-- sky stays in the atmosphere (colour, decay, glare), the light ON people stays near-neutral (sun 17.55, grey-peach
 	-- fill, almost no tint, low saturation, near-white face key 0.55 ~ the old 0.5 at +0.1). The orange goes into the
 	-- rim (hair, shoulders) and the long hard shadows (soft 0.12), never the face.
-	sunset = { clock = 17.55, bright = 2.8, amb = Color3.fromRGB(120, 108, 110), env = 0.25, spec = 0.45, soft = 0.12,
+	-- engine pass 2 (F27 s62 on gold: "blue midday, not sunset"; the game's painted skybox is blue at any clock):
+	-- sky = false parks the game's Sky for this look, so the procedural sky goes orange with the sun at 17.7 (low,
+	-- under the old 17.75 that turned skin orange only with the old warm tint/fill; the skin guard holds the face)
+	sunset = { clock = 17.7, sky = false, bright = 2.8, amb = Color3.fromRGB(120, 108, 110), env = 0.25, spec = 0.45, soft = 0.12,
 		sat = 0.2, con = 0.17, tint = Color3.fromRGB(255, 240, 228), expo = -0.1,
 		dens = 0.42, haze = 2.6, atmoC = Color3.fromRGB(255, 172, 120), decay = Color3.fromRGB(235, 120, 86), glare = 1.1, offset = 0.15,
 		key = { c = W_SKIN, b = 0.55, r = 5 }, rim = { c = Color3.fromRGB(255, 170, 110), b = 2.2 },
@@ -623,7 +642,7 @@ local LOOKS = {
 	flash = { clock = 15.0, bright = 2.6, amb = Color3.fromRGB(140, 125, 112), env = 0.2, spec = 0.3, soft = 0.4,
 		sat = -0.12, con = 0.1, tint = Color3.fromRGB(255, 226, 192), expo = -0.25, bloomI = 0.55, bloomT = 1.7,
 		dens = 0.34, haze = 2.2, atmoC = Color3.fromRGB(240, 222, 200),
-		key = { c = Color3.fromRGB(255, 235, 215), b = 0.25, r = 4.5 }, rim = { c = Color3.fromRGB(255, 225, 190), b = 1.5 },
+		key = { c = Color3.fromRGB(255, 235, 215), b = 0.3, r = 5 }, rim = { c = Color3.fromRGB(255, 225, 190), b = 1.5 },
 		inside = { bright = 2.1, inAmb = Color3.fromRGB(81, 72, 63), expo = -0.55, key = IN_KEY, rim = IN_RIM } },
 }
 local curLook = ""
@@ -641,6 +660,7 @@ local function lookFor(name: string, indoor: boolean): any
 				L[k] = v
 			end
 		end
+		L = LIGHT.skinSafe(L) -- kit 06_light: caps warm tint / fill / saturation, near-white face key on the skin
 		lookCache[id] = L
 	end
 	return L
@@ -650,13 +670,27 @@ local curOpts: any = { rim = true, key = true, dof = true, shade = true }
 -- called every frame: the game's own lake-look / weather scripts write Lighting too (lane 5 run 3: plaza shots of
 -- the throw night came out in daylight), so the look is re-asserted each frame; the post-effect sweep runs on change.
 -- indoor = the shot's set is an interior room; s = the shot (for its s.light opt-outs)
+local sweptL: any = nil
 local function applyLook(name: string, indoor: boolean?, s: any?)
-	local changed = name ~= curLook
 	curLook = name
 	local L = lookFor(name, indoor == true)
 	curL = L
 	curOpts = LIGHT.opts(s)
+	-- engine pass 2: nothing is written before the first reel frame (checkShot sets every shot up before the intro
+	-- wait; the Lighting snapshot for CUT is taken at the first frame, after the game's lighting script ran)
+	if not LIGHT.live then
+		return
+	end
+	local changed = L ~= sweptL
+	sweptL = L
 	if changed then
+		LIGHT.sky(L.sky ~= false) -- sunset: the painted skybox stays blue, the procedural sky follows the sun
+		-- the rooms' practical lamps (F27 s28b cabin: skin 253,191,130 under 255,200,150 lamps): per-look colour
+		for _, d in ipairs(interiors:GetDescendants()) do
+			if d:IsA("PointLight") and d.Name == "ReelLamp" then
+				d.Color = L.lamp or LAMP_C
+			end
+		end
 		for _, root in ipairs({ Lighting, cam } :: { Instance }) do
 			for _, e in ipairs(root:GetDescendants()) do
 				if e:IsA("PostEffect") and not ours[e] then

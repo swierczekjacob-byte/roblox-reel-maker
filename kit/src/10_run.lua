@@ -1172,6 +1172,7 @@ RunService:BindToRenderStep("ReelCam", Enum.RenderPriority.Last.Value + 50, func
 	end
 end)
 local function frame(t: number)
+	LIGHT.begin() -- first reel frame: Lighting snapshot (Play: after the game's lighting script ran), looks go live
 	local idx = shotAt(t)
 	local s = SHOTS[idx]
 	if idx ~= curShot then
@@ -1230,7 +1231,7 @@ local function frame(t: number)
 			end
 		end
 		LIGHT.rig(list, cf, curL, curOpts)
-		LIGHT.dof(dof, cf, focus, heads, curOpts)
+		LIGHT.dof(dof, cf, focus, heads, curOpts, fov)
 	end
 end
 

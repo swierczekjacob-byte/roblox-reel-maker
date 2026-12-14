@@ -1792,7 +1792,9 @@ return function(K: any)
 	-- tosses the stone up and catches it twice, then holds it out to us with a sly look. Nothing above ~5.4 studs
 	-- (his hair) sits in the top third: the lens aims below his head and the toss peaks under it
 	shot("s62", 261, nil, "END: at sunset on the dock the narrator tosses the stone and catches it, then holds it out to us with a sly look (top third kept clear for the end card)", function(s)
-		s.set("dock", "gold") -- round 3: back to F21's "gold" (Fable picked its exposure; F22's sunset turned his skin orange)
+		-- engine pass 2 (F27 on "gold": "blue midday, not sunset"): the brief says sunset; the sunset look now parks the
+		-- painted skybox and the kit's skin guard keeps his face peach (round 3's orange came from the old warm grade)
+		s.set("dock", "sunset")
 		local n = s.add("Narr", { pose = "give", face = "determined" })
 		-- round 2 (F21: the stone floated beside his arm): the give pose's right hand is at about (1.5, 2.86, 1.42),
 		-- so the stone rests on it (centre 3.0 = y 2.7 + the prop's 0.3) and every toss starts and lands there
