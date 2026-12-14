@@ -1816,9 +1816,15 @@ local LOOKS = { -- warm, soft, high-key like the reference reels; skin must stay
 	-- gate 3: night read "dim purple, muddy": brighter, less blue, a touch more contrast
 	night = { clock = 0.3, bright = 2.2, amb = Color3.fromRGB(150, 150, 180), sat = 0.26, con = 0.17, tint = Color3.fromRGB(228, 230, 255), expo = 1.15, dens = 0.3, haze = 1, atmoC = Color3.fromRGB(50, 60, 95) },
 	morning = { clock = 8.2, bright = 2.0, amb = Color3.fromRGB(165, 160, 165), sat = 0.32, con = 0.12, tint = Color3.fromRGB(255, 232, 215), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(230, 228, 240) },
+	-- fix round (F21 s62 "reads as daylight, not sunset"): gold's 17.0 sun is still high, and the game's painted skybox
+	-- stays blue. Sunset = the sun just over the horizon (17.75: orange light, long shadows), a dense warm atmosphere
+	-- with orange decay and glare so the horizon and far shore glow over the skybox; the tint is kept mild and the
+	-- exposure nudged up so skin stays peach, not orange or blown
+	sunset = { clock = 17.75, bright = 2.4, amb = Color3.fromRGB(195, 145, 120), sat = 0.4, con = 0.16, tint = Color3.fromRGB(255, 212, 180), expo = 0.05, dens = 0.42, haze = 2.8, atmoC = Color3.fromRGB(255, 168, 112), decay = Color3.fromRGB(235, 115, 80), glare = 1.2, offset = 0.15 },
 	flash = { clock = 15.0, bright = 2.1, amb = Color3.fromRGB(180, 160, 140), sat = 0.08, con = 0.14, tint = Color3.fromRGB(255, 222, 182), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(240, 222, 200) },
 }
 local curLook = ""
+local atmoBase: any = nil
 -- called every frame: the game's own lake-look / weather scripts write Lighting too (lane 5 run 3: plaza shots of
 -- the throw night came out in daylight), so the look is re-asserted each frame; the post-effect sweep runs on change
 local function applyLook(name: string)
@@ -1857,9 +1863,16 @@ local function applyLook(name: string)
 	end
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 	if atmo then
+		if not atmoBase then -- the game's own decay/glare/offset, put back for looks that don't set them
+			atmoBase = { decay = atmo.Decay, glare = atmo.Glare, offset = atmo.Offset }
+		end
+		local base = atmoBase :: any
 		atmo.Density = L.dens
 		atmo.Haze = L.haze
 		atmo.Color = L.atmoC
+		atmo.Decay = L.decay or base.decay
+		atmo.Glare = L.glare or base.glare
+		atmo.Offset = L.offset or base.offset
 	end
 end
 
@@ -2113,6 +2126,72 @@ do
 		chain(F(at, rings[2][1], rings[2][2], 0.8).Position, F(at, rings[3][1], rings[3][2], 0.8).Position, 0.15, 1.1)
 		padlock(F(at, 0, 6.05, 0.95), 1.4)
 		return main :: BasePart
+	end
+	-- a framed painting hung on the first wall straight behind the actors (fix round: covers the blank white panel in the
+	-- Cabin store model, F21 s28b/s28c): a ray from the set spot at `height` goes back (away from the camera) up to
+	-- `reach` studs and the picture is hung flat on what it hits, facing out; no hit = nothing hung.
+	-- { height (centre over the floor), width, tall, reach, fish = a fish plaque beside it }
+	DRESSFN.wallart = function(at: CFrame, d: any): BasePart
+		local h = d.height or 5
+		local w, tall = d.width or 5, d.tall or 3.5
+		local reach = d.reach or 14
+		local from = (at * CFrame.new(0, h, 0)).Position
+		local back = at:VectorToWorldSpace(Vector3.new(0, 0, 1)) -- behind the actors (the camera is on -Z)
+		local skip = ignoreList()
+		rayP.FilterDescendantsInstances = skip
+		local r = workspace:Raycast(from, back * reach, rayP)
+		for _ = 1, 6 do -- see through the store model's invisible boxes
+			if not r or (r.Instance :: BasePart).Transparency < 0.95 then
+				break
+			end
+			table.insert(skip, r.Instance)
+			rayP.FilterDescendantsInstances = skip
+			r = workspace:Raycast(from, back * reach, rayP)
+		end
+		if not r then -- no wall behind (a room that fell back to an outdoor set): hang nothing
+			return part({ Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(from), Transparency = 1, CanQuery = false })
+		end
+		local c: CFrame
+		if math.abs(r.Normal.Y) < 0.4 then
+			local n = Vector3.new(r.Normal.X, 0, r.Normal.Z).Unit
+			c = CFrame.lookAt(r.Position + n * 0.06, r.Position + n * 2) -- -Z (Front) points out of the wall
+		else
+			c = CFrame.lookAt(from + back * (r.Distance - 0.1), from)
+		end
+		local function bit(sx: number, sy: number, x: number, y: number, out: number, color: Color3, mat: Enum.Material?): BasePart
+			return part({ Size = Vector3.new(sx, sy, 0.08), CFrame = c * CFrame.new(x, y, -out), Color = color, Material = mat or Enum.Material.SmoothPlastic, CastShadow = false })
+		end
+		local frameC = Color3.fromRGB(92, 60, 36)
+		bit(w + 0.3, tall + 0.3, 0, 0, 0.04, Color3.fromRGB(60, 40, 26), Enum.Material.Wood) -- backing
+		-- the painting: sunset sky in bands, the sun on the horizon, a dark far shore, the lake with a stone's rings
+		local sky = { Color3.fromRGB(255, 196, 120), Color3.fromRGB(250, 150, 95), Color3.fromRGB(225, 110, 105) }
+		local skyH = tall * 0.55
+		for i, col in ipairs(sky) do
+			bit(w, skyH / 3, 0, tall / 2 - skyH / 6 - (i - 1) * skyH / 3, 0.1, col)
+		end
+		part({ Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.06, tall * 0.28, tall * 0.28), CFrame = c * CFrame.new(w * 0.18, tall / 2 - skyH + 0.12, -0.15) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(255, 236, 140), Material = Enum.Material.SmoothPlastic, CastShadow = false })
+		local shoreY = tall / 2 - skyH - tall * 0.05
+		bit(w, tall * 0.1, 0, shoreY, 0.17, Color3.fromRGB(52, 78, 56))
+		local lakeH = tall / 2 + shoreY - tall * 0.05
+		local canvas = bit(w, lakeH, 0, -tall / 2 + lakeH / 2, 0.12, Color3.fromRGB(70, 130, 175))
+		for i, k in ipairs({ 0.55, 0.38, 0.24 }) do -- three skip rings getting smaller into the distance
+			local rx = -w * 0.3 + (i - 1) * w * 0.16
+			local ry = -tall / 2 + lakeH * (0.3 + (i - 1) * 0.2)
+			for _, sgn in ipairs({ -1, 1 }) do
+				bit(k, 0.06, rx, ry + sgn * k * 0.18, 0.15, Color3.fromRGB(230, 242, 250))
+			end
+		end
+		-- the frame: four chunky bars standing out from the wall
+		for _, b in ipairs({ { w + 0.6, 0.3, 0, tall / 2 + 0.15 }, { w + 0.6, 0.3, 0, -tall / 2 - 0.15 }, { 0.3, tall, -w / 2 - 0.15, 0 }, { 0.3, tall, w / 2 + 0.15, 0 } }) do
+			part({ Size = Vector3.new(b[1], b[2], 0.3), CFrame = c * CFrame.new(b[3], b[4], -0.15), Color = frameC, Material = Enum.Material.Wood })
+		end
+		if d.fish then -- a mounted fish on a little plank, right of the painting (screen side away from the lamp)
+			local fx = -(w / 2 + 1.4)
+			part({ Size = Vector3.new(1.9, 0.9, 0.12), CFrame = c * CFrame.new(fx, 0.2, -0.08), Color = Color3.fromRGB(120, 86, 56), Material = Enum.Material.Wood })
+			blob(Vector3.new(1.4, 0.55, 0.25), c * CFrame.new(fx + 0.1, 0.2, -0.25), Color3.fromRGB(110, 150, 120))
+			part({ Class = "WedgePart", Size = Vector3.new(0.1, 0.5, 0.35), CFrame = c * CFrame.new(fx - 0.75, 0.2, -0.25) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(95, 130, 100), CastShadow = false })
+		end
+		return canvas
 	end
 	-- a street lamp: dark post, a glass lantern head, warm light (lights the plaza at night)
 	DRESSFN.lamp = function(at: CFrame, d: any): BasePart

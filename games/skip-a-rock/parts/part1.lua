@@ -21,21 +21,27 @@ return function(K: any)
 		trophies = { kind = "trophies", set = "basement", x = 1.7, z = -1.2, width = 3.0, bulb = true },
 		trophywall = { kind = "trophyshelf", set = "basement", x = 0, z = -4.0, width = 5.6 },
 		-- free store dressing (ReplicatedStorage.ReelSets, inserted by the lane): busy backgrounds like the reference
-		barrel = { kind = "model", model = "Market", child = "Barrel", set = "dock", x = -1.5, z = -2.6 },
-		dockbox = { kind = "model", model = "Market", child = "BoxA", set = "dock", x = -1.4, z = -3.6, yaw = 15 },
-		docklamp = { kind = "model", model = "Lantern", set = "dock", x = 1.5, z = -2.8 },
+		-- fix round (F21 CLIP s34 YGus inside the Barrel, 2 studs off): the barrel and box went to the dock's +x corner
+		-- (clear of every dock/dockout actor by ~3 studs centre to centre), the thin lamp post to the -x corner. In dockout
+		-- terms (x and z flip) they sit at the end either side of the stone's lane, never in it.
+		barrel = { kind = "model", model = "Market", child = "Barrel", set = "dock", x = 2.6, z = -3.4 },
+		dockbox = { kind = "model", model = "Market", child = "BoxA", set = "dock", x = 1.3, z = -3.4, yaw = 15 },
+		docklamp = { kind = "model", model = "Lantern", set = "dock", x = -2.4, z = -3.2 },
 		boat = { kind = "model", model = "Boat", set = "underdock", x = 4.5, z = 1.5, yaw = 20 },
 		stallA = { kind = "model", model = "Market", child = "StallA", set = "plaza", x = -9, z = -5, yaw = 20 },
 		stallB = { kind = "model", model = "Market", child = "StallB", set = "plaza", x = 9, z = -5.5, yaw = -20 },
 		lights = { kind = "model", model = "LightString", set = "plaza", x = 0, z = -4.5 },
-		chair = { kind = "model", model = "BeachChair", set = "beach", x = -8.6, z = -3.2, yaw = 30 },
+		chair = { kind = "model", model = "BeachChair", set = "beach", x = -9.2, z = -3.0, yaw = 30 }, -- 2.4+ off the Mayor (s01/s42)
 		lamppost = { kind = "model", model = "CityProps", child = "StreetLamp_Small_Var01", set = "street", x = -3.4, z = -3 },
 		mailbox = { kind = "model", model = "CityProps", child = "Mailbox_01_A", set = "street", x = 3.6, z = -3.4 },
 		-- gate 3 (Dec 13): "sets sparse, avatar showroom": every set gets layers behind the actors
-		beachstall = { kind = "model", model = "Market", child = "StallC", set = "beach", x = -4.5, z = -7.5, yaw = 10 },
-		beachlights = { kind = "model", model = "LightString", set = "beach", x = 2, z = -6.5 },
-		beachbarrel = { kind = "model", model = "Market", child = "Barrel", set = "beach", x = 6, z = -4.2 },
-		beachbox = { kind = "model", model = "Market", child = "BoxB", set = "beach", x = 6.8, z = -5.4, yaw = 25 },
+		-- fix round (F21): the beach StallC is gone. Its footprint spread from x -7 to +3 at the waterline (its pivot is not
+		-- its middle), so it clipped the Mayor/Kid1 in s01, Finn in s07, the Mayor/Kid2 in s11, the Mayor in s42 (+ YGus
+		-- s31b, YWyn s38 in earlier takes) and its awning post stood in the water in front of s42. The LightString's
+		-- poles stood in the lake behind s56 ("a post at his feet"): gone too. The shore runs on a slant (water at z -1.8
+		-- by x 5, about -4 by x -4), so the barrel and box moved up onto dry sand at the far +x side.
+		beachbarrel = { kind = "model", model = "Market", child = "Barrel", set = "beach", x = 7.6, z = 2.4 },
+		beachbox = { kind = "model", model = "Market", child = "BoxB", set = "beach", x = 8.0, z = 0.6, yaw = 25 },
 		plazastall = { kind = "model", model = "Market", child = "StallC", set = "plaza", x = 0, z = -9, yaw = 0 },
 		plazabarrel = { kind = "model", model = "Market", child = "Barrel", set = "plaza", x = -5.5, z = -3.6 },
 		plazabench = { kind = "model", model = "CityProps", child = "MetalBench_01_A", set = "plaza", x = 5.5, z = -3.8, yaw = 0 },
@@ -59,13 +65,16 @@ return function(K: any)
 		plazanews = { kind = "model", model = "CityProps", child = "Newspaper_Stand_01_A", set = "plaza", x = -6.2, z = -1.0, yaw = 20 },
 		-- the beach (backs to the lake; the waterline is ~2 studs behind z 0): a sandcastle, towel, umbrella and shells on
 		-- the sand in front, reeds at the waterline, ducks out on the water behind. Seen reversed from beachland too.
-		sandcastle = { kind = "sandcastle", set = "beach", x = -2.2, z = 3.4, yaw = 15 },
+		-- the sandcastle sat 3 studs from the s01 lens (F21: lower-left foreground block): now out at +x past the s07/s55
+		-- lens lines, 3+ studs from every beach actor
+		sandcastle = { kind = "sandcastle", set = "beach", x = 4.0, z = 4.4, yaw = 15 },
 		towel = { kind = "towel", set = "beach", x = 1.4, z = 5.6, yaw = 20 },
-		umbrella = { kind = "umbrella", set = "beach", x = 5.2, z = -1.2 },
-		driftlog = { kind = "log", set = "beach", x = 7.4, z = -0.6, length = 3.0 },
+		umbrella = { kind = "umbrella", set = "beach", x = 5.8, z = 0.8 }, -- was at the water's edge (F21 s07/s12)
+		driftlog = { kind = "log", set = "beach", x = 6.4, z = 5.8, length = 3.0 },
 		shells = { kind = "shells", set = "beach", x = 0.8, z = 3.0, radius = 4.2 },
-		reedsL = { kind = "reeds", set = "beach", x = -4.0, z = -3.4 },
-		reedsR = { kind = "reeds", set = "beach", x = 3.6, z = -3.6 },
+		-- reeds: reedsR stood in the lake behind s56 (F21 "reeds at his feet") and reedsL in the s42 walker's path: one clump
+		-- left, at the shore by the sign and chair, 3+ studs from the Mayor's s01/s09/s42 spots
+		reedsL = { kind = "reeds", set = "beach", x = -10.4, z = -2.0 },
 		beachducks = { kind = "ducks", set = "beach", x = -1.6, z = -9.5, n = 4, heading = 70 },
 		-- the dock: a rowboat tied alongside near the shore end, gear on the planks, life on the water round the end
 		-- (kept off the stone's lane, x = 0 straight out)
@@ -75,6 +84,10 @@ return function(K: any)
 		lilyL = { kind = "lilypads", set = "dock", x = -3.8, z = -5.2 },
 		lilyR = { kind = "lilypads", set = "dock", x = 3.6, z = -7.5 },
 		buoy = { kind = "buoy", set = "dock", x = -2.8, z = -16 },
+		-- Gus's cabin (fix round, F21 s28b/s28c "a blank white panel on the wall right behind the heads"): a big framed
+		-- painting of the lake at sunset (a skipping stone's rings on it) hung on the first wall straight behind the
+		-- bench, covering that panel, and a fish plaque beside it
+		cabinart = { kind = "wallart", set = "cabin", x = -0.6, z = 0, height = 5.2, width = 5.4, tall = 3.8, fish = true },
 	})
 	-- interiors from free store models (the lane inserts them into ReplicatedStorage.ReelSets). The kit finds an open
 	-- floor spot with furniture behind on its own (spot = "auto"); floor = studs from the model's bottom to its floor.
@@ -426,16 +439,23 @@ return function(K: any)
 		-- chained trophy wall behind both (framed on a point between them, not the table: F19 cut it at the edge)
 		s.set("basement", "night")
 		local g = s.add("Gus", { pos = { -1.6, 0.3 }, yaw = 0, pose = "lantern", face = "sad", hold = "lantern" })
-		g.look(0, 0, -14)
+		g.look(0, 0, -9) -- head down but the face still reads under the hat brim
 		g.clip(0.5, "lookaround", { speed = 0.8 }) -- glances over at the cups and back (arms stay on the lantern)
-		s.push({ 0.15, 3.4, -0.5 }, 7.2, 6.6, { h = 0.9, yaw = -8 })
+		-- fix round (F21 review: "lantern nearly out of frame bottom-left"): aim 0.4 lower so the lantern and the
+		-- warm light on him sit inside the frame; the trophy wall stays behind his head
+		s.push({ 0.05, 3.0, -0.5 }, 7.2, 6.6, { h = 0.9, yaw = -8 })
 		s.sfx(0.15, "ding", nil, -3)
 	end)
 	shot("s18", 57, 59, "close on Gus in the basement, lantern light on his face, the chained trophy wall behind his head", function(s)
 		s.set("basement", "night")
-		local g = s.add("Gus", { pos = { -0.4, 0.6 }, yaw = 10, pose = "lantern", face = "worried", hold = "lantern" })
-		g.look(0.5, 0, -8)
-		g.shakeHead(0.6)
+		-- fix round (F21 review: "face neutral and still for the whole shot"): sad, a slow head drop in steps (each look
+		-- eases over 0.2 s), one small shake near the bottom (the shot is 0.65 s); the chained trophy wall stays right behind the head
+		local g = s.add("Gus", { pos = { -0.4, 0.6 }, yaw = 10, pose = "lantern", face = "sad", hold = "lantern" })
+		g.look(0.02, 0, -3)
+		g.look(0.18, 0, -7)
+		g.look(0.34, 0, -11)
+		g.shakeHead(0.4)
+		g.look(0.48, 0, -15)
 		s.push(g, "CU", 3.1, { h = 0.15 })
 	end)
 	shot("s18b", 60, 63, "WIDE, low: the rope across the old throwing dock in front, the mayor pacing behind it on guard", function(s)
@@ -767,9 +787,12 @@ return function(K: any)
 	end)
 	shot("s43", 180, 183, "HERO: the narrator in his room at night, smug, stone in hand, low lens", function(s)
 		s.set("bedroom", "night")
-		local n = s.add("Narr", { yaw = 180, pose = "hold", face = "smug", hold = "stone" })
+		-- fix round (F21: "a shelf unit blocks the lower half"): at yaw 180 the lens stood among the furniture behind the
+		-- auto spot. Facing the set's way (0) the lens sits in the spot's cleared 4.5 x 8 corridor, furniture behind him;
+		-- yaw -15 keeps the lens inside the corridor (-30 put it 2.8 studs off axis, past its 2.25 half-width)
+		local n = s.add("Narr", { yaw = 0, pose = "hold", face = "smug", hold = "stone" })
 		n.clip(0.1, "examine")
-		s.push(n, "MED", 5.6, { h = 0.2, yaw = -30 }) -- run F16: the low lens at yaw 30 sat inside a white bed
+		s.push(n, "MED", 5.6, { h = 0.2, yaw = -15 }) -- run F16: the low lens at yaw 30 sat inside a white bed
 	end)
 	-- ACTION (F19: the yaw 55 lens stood out over the water, so the stone flew behind it and was never seen): the
 	-- lens starts in front for the wind-up (face) and swings round behind him through the release, ending on the
@@ -883,10 +906,12 @@ return function(K: any)
 	end)
 	shot("s56", 230, 236, "INS low: the bottle on the sand in the foreground, the narrator crouching to it behind", function(s)
 		s.set("beach", "morning")
-		local n = s.add("Narr", { pos = { 0, -0.6 }, face = "gasp" })
+		-- fix round (F21: "bottle, reeds and a post in the water at his feet"): the reeds and light-string posts are gone
+		-- from the beach, and the whole shot moved 0.8 to -x and 1.2 inland (the shore is nearer on the +x side)
+		local n = s.add("Narr", { pos = { -0.8, 0.6 }, face = "gasp" })
 		n.clip(0.15, "pickup", { speed = 0.8 })
-		s.prop("bottle", { pos = { 0.6, 1.6 }, y = 0, yaw = 20 })
-		s.glide({ 1.2, 3.2, 5.6 }, { 1.1, 3.0, 5.0 }, { 0.3, 2.6, 0.4 }, nil, { fov = 60 })
+		s.prop("bottle", { pos = { -0.2, 2.8 }, y = 0, yaw = 20 })
+		s.glide({ 0.4, 3.2, 6.8 }, { 0.3, 3.0, 6.2 }, { -0.5, 2.6, 1.6 }, nil, { fov = 60 })
 		s.sfx(0.1, "sparkle")
 	end)
 	shot("s57", 237, 240, "back in his room, the narrator holds the bottle up against the window, side-on", function(s)
@@ -941,7 +966,9 @@ return function(K: any)
 		local n = s.add("Narr", { yaw = -15, face = "worried" })
 		n.clip(0.15, "lookaround", { speed = 1.1 })
 		s.add("Mayor", { pos = { 1.5, -2.6 }, yaw = "Narr", pose = "cross", face = "angry" })
-		local b = s.add("Bea", { pos = { -1.6, -3.6 }, yaw = "Narr", face = "suspicious" })
+		-- fix round (F21 CLIP Bea in the town Well's stone at {-1.6, -3.6}; the well is ~8 behind the plaza origin): she
+		-- stands 6.6 from the well's middle, 3 from the narrator and 4 from the Mayor (was 3.4: his arm clipped her)
+		local b = s.add("Bea", { pos = { -2.4, -1.8 }, yaw = "Narr", face = "suspicious" })
 		b.clip(0.3, "tsk")
 		s.push(n, "MED", 5.6, { yaw = 20, h = 0.3 })
 	end)
@@ -949,7 +976,7 @@ return function(K: any)
 	-- tosses the stone up and catches it twice, then holds it out to us with a sly look. Nothing above ~5.4 studs
 	-- (his hair) sits in the top third: the lens aims below his head and the toss peaks under it
 	shot("s62", 261, nil, "END: at sunset on the dock the narrator tosses the stone and catches it, then holds it out to us with a sly look (top third kept clear for the end card)", function(s)
-		s.set("dock", "gold")
+		s.set("dock", "sunset") -- fix round: "gold" (clock 17.0) read as daylight in F21; world.lua LOOKS.sunset
 		local n = s.add("Narr", { pose = "give", face = "determined" })
 		local st = s.prop("stone", { pos = { 1.5, 1.75 }, y = 3.05, yaw = 90, scale = 1.25 })
 		st.move(0.15, { 1.5, 1.75 }, 0.3, 4.3)
