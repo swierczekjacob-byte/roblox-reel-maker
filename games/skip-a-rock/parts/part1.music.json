@@ -1,5 +1,6 @@
 [
-  {"t": 0.0, "style": "tick", "key": "A", "bpm": 100},
+  {"t": 0.0, "style": "hit", "key": "A", "bpm": 100},
+  {"t": 0.96, "style": "tick"},
   {"t": 5.91, "style": "town"},
   {"t": 7.22, "style": "silence"},
   {"t": 7.85, "style": "town"},

@@ -183,28 +183,27 @@ return function(K: any)
 	-- skipping on the night lake right behind him, then the stone itself
 	-- gate 6: "nothing strange is shown in the first 3 s": open on the impossible thing itself (the glowing stone
 	-- skipping on the night lake by itself, close, a hit on frame 1), THEN the narrator's shocked face
-	-- HOOK (blind gate 7: opening on empty water read as nothing; the refs open on a face with stakes inside 0.5 s):
-	-- frame 1 is the narrator's shocked face at night with the glowing stone hopping away over the lake behind him
-	shot("s01", 0, 3, "HOOK: the narrator's shocked face at night, the glowing stone skipping across the lake right behind him", function(s)
-		s.set("dockout", "night")
-		s.fx("skip", { t = 0.35, glow = true, speed = 8, size = 3 })
-		-- off the stone's line and the lens a little above him, so the water and the stone show over his shoulder
-		-- (run F15: centred and low, the stone passed hidden behind his legs)
-		local n = s.add("Narr", { pos = { -1.8, -1 }, yaw = 180, face = "shock" })
-		n.look(0.45, 40, 0) -- glances round to look at it
-		s.push(n, "MED", 4.6, { yaw = 0, h = 1.0, roll = -5 })
-		s.crash(0.02, 0.55)
-		s.shake(0.02, 0.03, 0.25)
+	-- HOOK (gate 9: the empty-water shot inside the first 1.5 s read as nothing; the refs open on the forbidden rule
+	-- or a face): frame 1 is the mayor at night jabbing at the NO SKIPPING sign, then the narrator's shocked face with
+	-- the glowing stone hopping away behind him
+	shot("s01", 0, 3, "HOOK: the mayor at night by the NO SKIPPING sign, furious, jabbing at it (crash zoom)", function(s)
+		s.set("beach", "night")
+		local m = s.add("Mayor", { pos = { -6.4, -2.6 }, face = "yell" })
+		m.clip(0, "jab")
+		s.push(m, "MED", 6.4, { yaw = -25, h = -0.3, roll = 6 })
+		s.crash(0.02, 0.6)
 		s.sfx(0, "boom", nil, -2)
 		s.sfx(0.3, "tick")
 		s.sfx(0.75, "tick")
 	end)
-	shot("s01b", 4, 6, "the glowing stone skipping across the night lake by itself, close and low, rings on every hop", function(s)
+	shot("s01b", 4, 6, "the narrator's shocked face at night, the glowing stone skipping across the lake right behind him", function(s)
 		s.set("dockout", "night")
-		s.fx("skip", { t = 0.8, glow = true, speed = 9, size = 1.6 })
-		-- side-on, a little above the water: the stone crosses the frame hop by hop and the rings read (run F13: from
-		-- behind, low, it only shrank toward the horizon)
-		s.glide({ 7.5, 2.8, 7 }, { 7.5, 2.7, 9.5 }, { 0, 0.6, 12 }, { 0, 0.6, 19 }, { fixed = true, fov = 55 })
+		s.fx("skip", { t = 0.6, glow = true, speed = 8, size = 3 })
+		local n = s.add("Narr", { pos = { -1.8, -1 }, yaw = 180, face = "shock" })
+		n.look(0.3, 40, 0) -- glances round to look at it
+		s.push(n, "MED", 4.6, { yaw = 0, h = 1.0, roll = -5 })
+		s.crash(0.02, 0.55)
+		s.shake(0.02, 0.03, 0.25)
 		s.sfx(0.02, "whoosh")
 		s.sfx(0.3, "tick")
 	end)
@@ -319,9 +318,9 @@ return function(K: any)
 	end)
 	shot("s16", 51, 56, "the basement: old Gus with a lantern beside the chained trophies, looking down", function(s)
 		s.set("basement", "night")
-		local g = s.add("Gus", { pos = { -1.0, -1.0 }, yaw = 0, pose = "lantern", face = "sad", hold = "lantern" })
+		local g = s.add("Gus", { pos = { -0.6, -1.2 }, yaw = 0, pose = "lantern", face = "sad", hold = "lantern" })
 		g.look(0, 0, -12)
-		s.push(g, "FULL", 7.0, { yaw = 25, h = 0.9 }) -- Gus right beside the chained trophy table
+		s.push("trophies", 6.2, 5.8, { h = 1.2, yaw = -15 }) -- framed on the chained trophy table, Gus beside it (F19: cut at the edge)
 		s.sfx(0.15, "ding", nil, -3)
 	end)
 	shot("s18", 57, 59, "close on Gus in the basement, lantern light on his face", function(s)
@@ -556,7 +555,7 @@ return function(K: any)
 	-- ACTION: MED actor mid-pose (side-on, the stone flying behind) instead of a second back shot
 	shot("s44", 184, 189, "side-on low: the narrator winds up and throws at night, the stone skimming away", function(s)
 		s.set("dockout", "night")
-		s.fx("skip", { t = -0.45, glow = true, size = 1.6 }) -- night: a grey stone never showed (F17)
+		s.fx("skip", { t = -0.45, glow = true, speed = 9, size = 2.2 }) -- slow + big: at speed 22 it left the frame in 0.3 s (F19)
 		local n = s.add("Narr", { face = "determined", hold = "stone" })
 		local sp = 1.0 / math.max(s.dur * 0.9, 0.7)
 		n.clip(0, "throw", { speed = sp })
