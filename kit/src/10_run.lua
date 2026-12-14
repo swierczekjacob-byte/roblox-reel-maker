@@ -597,6 +597,8 @@ local function applyActor(s: any, A: any, lt: number)
 	end
 	local pa, pb = P[prev] or P.rest, P[pose] or P.rest
 	local k = smooth((lt - since) / 0.18)
+	-- weighted motion (06_motion) unless this shot or actor opted out with motion "linear"
+	local weighted = s.motionMode ~= "linear" and A.motionMode ~= "linear"
 	local holdingNow = false
 	do
 		local hk0 = lastKey(A.holds, lt)
@@ -625,23 +627,70 @@ local function applyActor(s: any, A: any, lt: number)
 	local lookYaw, lookPitch = 0, 0
 	if lk then
 		local kk = smooth((lt - lk.t) / 0.2)
-		lookYaw = lerpN(lp and lp.yaw or 0, lk.yaw, kk)
-		lookPitch = lerpN(lp and lp.pitch or 0, lk.pitch, kk)
+		local y0, p0 = lp and lp.yaw or 0, lp and lp.pitch or 0
+		if weighted then -- the head turns with weight: a dip back on a big turn, a little past, then settles
+			kk = moveFrac(lt - lk.t, math.rad(math.sqrt((lk.yaw - y0) ^ 2 + ((lk.pitch or 0) - p0) ^ 2)), true, true)
+		end
+		lookYaw = lerpN(y0, lk.yaw, kk)
+		lookPitch = lerpN(p0, lk.pitch or 0, kk)
 	end
 	-- acting clip this frame (eased in/out over 0.15 s)
 	local clipV: { [string]: { number } }? = nil
 	local clipW = 0
+	local clipIn, clipOut, clipFrom = 0, nil :: number?, nil :: { [string]: { number } }?
+	local clipRef: any = nil -- fixed ends of this clip's blends: { inA, inB, outA, outB } per joint (see jointMove ra/rb)
 	do
-		local ck = lastKey(A.clips, lt)
+		local ck, cp = lastKey(A.clips, lt)
 		if ck and ck.v and CLIPS[ck.v] then
 			local u = (lt - ck.t) * ck.speed
 			clipW = smooth((lt - ck.t) / 0.15)
 			if ck.dur then
 				clipW *= 1 - smooth((lt - ck.t - ck.dur) / 0.15)
 			end
-			if clipW > 0.001 then
-				clipV = clipAt(CLIPS[ck.v], u)
+			if weighted then
+				clipIn = lt - ck.t
+				clipOut = ck.dur and (lt - ck.t - ck.dur) or nil
+				-- weighted blends run longer than 0.15 s: keep the clip on until its blend-out has settled
+				if clipOut == nil or clipOut < 1.0 then
+					clipW = math.max(clipW, 0.002)
+				end
+				-- straight from one clip into the next: start from where the last one was, still playing
+				local chain = cp and cp.v and CLIPS[cp.v] and (not cp.dur or cp.t + cp.dur > ck.t)
+				if chain and clipIn < 1.0 then
+					clipFrom = clipAtW(CLIPS[cp.v], (lt - cp.t) * cp.speed)
+				end
+				if not ck._ref then
+					local c0 = chain and clipAtW(CLIPS[cp.v], (ck.t - cp.t) * cp.speed) or nil
+					local cIn = clipAtW(CLIPS[ck.v], 0)
+					local cOut = ck.dur and clipAtW(CLIPS[ck.v], ck.dur * ck.speed) or nil
+					local ref = {}
+					for jn in pairs(cIn) do
+						local px, py, pz = poseJoint(A, curPose, P, jn, ck.t)
+						local qx, qy, qz = poseJoint(A, curPose, P, jn, ck.t + (ck.dur or 0))
+						ref[jn] = { (c0 and c0[jn]) or { px, py, pz }, cIn[jn], cOut and cOut[jn] or cIn[jn], { qx, qy, qz } }
+					end
+					ck._ref = ref
+				end
+				clipRef = ck._ref
 			end
+			if clipW > 0.001 then
+				clipV = weighted and clipAtW(CLIPS[ck.v], u) or clipAt(CLIPS[ck.v], u)
+			end
+		elseif weighted and ck and not ck.v and cp and cp.v and CLIPS[cp.v] and lt - ck.t < 1.0 then
+			-- clip(t, nil): ease out of the last clip (it plays on under the blend) instead of snapping
+			clipIn, clipOut = math.huge, lt - ck.t
+			clipW = 1 - smooth((lt - ck.t) / 0.15)
+			clipV = clipAtW(CLIPS[cp.v], (lt - cp.t) * cp.speed)
+			if not ck._ref then
+				local cOut = clipAtW(CLIPS[cp.v], (ck.t - cp.t) * cp.speed)
+				local ref = {}
+				for jn, v in pairs(cOut) do
+					local qx, qy, qz = poseJoint(A, curPose, P, jn, ck.t)
+					ref[jn] = { v, v, v, { qx, qy, qz } }
+				end
+				ck._ref = ref
+			end
+			clipRef = ck._ref
 		end
 	end
 	A.talkNow = 0
@@ -676,6 +725,13 @@ local function applyActor(s: any, A: any, lt: number)
 		local x = lerpN(va[1], vb[1], k)
 		local y = lerpN(va[2], vb[2], k)
 		local z = lerpN(va[3], vb[3], k)
+		if weighted then
+			x, y, z = poseJoint(A, curPose, P, name, lt)
+			if action > 0 and (isArm(name) or name == "Neck" or name == "Waist" or name == "RightHip" or name == "LeftHip") then
+				local r = P.rest[name] or { 0, 0, 0 }
+				x, y, z = lerpN(x, r[1], action), lerpN(y, r[2], action), lerpN(z, r[3], action)
+			end
+		end
 		if amp > 0 then
 			if name == "RightHip" then
 				x += math.sin(ph) * amp
@@ -688,8 +744,8 @@ local function applyActor(s: any, A: any, lt: number)
 			elseif name == "Waist" and kind == "run" then
 				x -= 0.25
 			end
-		elseif name == "Waist" then
-			x += math.sin(lt * 2.1 + #A.key) * 0.02 -- breathing
+		elseif name == "Waist" and not weighted then
+			x += math.sin(lt * 2.1 + #A.key) * 0.02 -- breathing (weighted motion breathes after the clips, below)
 		end
 		if amp == 0 and not moving then -- life: people shift their weight and glance about (lane run R: idle alone read frozen)
 			local life = (1 - action) * (A.still and 0 or 1)
@@ -698,7 +754,7 @@ local function applyActor(s: any, A: any, lt: number)
 				y += math.sin((lt + ph0) * 0.9) * 0.08 * life
 				z += math.sin((lt + ph0) * 0.7) * 0.04 * life
 			elseif name == "Neck" then
-				y += math.sin((lt + ph0) * 1.1) * 0.16 * life
+				y += math.sin((lt + ph0) * 1.1) * (weighted and 0.1 or 0.16) * life -- weighted: the held micro-turns add the rest
 				x += math.sin((lt + ph0) * 1.6 + 0.7) * 0.06 * life
 			elseif name == "RightShoulder" then
 				x += math.sin((lt + ph0) * 1.4) * 0.12 * life
@@ -712,8 +768,21 @@ local function applyActor(s: any, A: any, lt: number)
 		-- never an A-pose (blind gate F1: arms hanging still read as a T/A-pose on R6): a resting actor always has
 		-- a hand up and moving, like the reference's people mid-sentence; talking makes it bigger
 		local gest = 0
-		if action < 0.5 and not moving and pose == "rest" and not holdingNow and not A.still and (clipW < 0.5 or not (clipV and (clipV.RightShoulder or clipV.LeftShoulder))) then -- head-only clips (lookaround) keep the arms acting
-			gest = math.max(0.75, A.talkNow or 0) * (1 - action * 2)
+		if not weighted then
+			if action < 0.5 and not moving and pose == "rest" and not holdingNow and not A.still and (clipW < 0.5 or not (clipV and (clipV.RightShoulder or clipV.LeftShoulder))) then -- head-only clips (lookaround) keep the arms acting
+				gest = math.max(0.75, A.talkNow or 0) * (1 - action * 2)
+			end
+		elseif action < 0.5 and not moving and not holdingNow and not A.still then
+			-- weighted: the gesture fades with the rest pose and with an arm clip instead of switching (no pop under the
+			-- clip's blend, which starts from here)
+			local restK = pose == "rest" and smooth((lt - since) / 0.3) or (prev == "rest" and 1 - smooth((lt - since) / 0.2) or 0)
+			if clipV and (clipV.RightShoulder or clipV.LeftShoulder) then
+				restK *= 1 - smooth(clipIn / 0.2)
+				if clipOut then
+					restK = math.max(restK, (pose == "rest" and 1 or 0) * smooth(clipOut / 0.3))
+				end
+			end
+			gest = math.max(0.75, A.talkNow or 0) * (1 - action * 2) * restK
 		end
 		if gest > 0 then
 			-- gate 8: hanging arms on a whole-body frame still read as an A-pose. Resting people either fold their arms
@@ -752,11 +821,25 @@ local function applyActor(s: any, A: any, lt: number)
 				end
 			end
 		end
-		if clipV and clipV[name] then
+		if clipV and clipV[name] and not weighted then
 			local cv = clipV[name]
 			x = lerpN(x, cv[1], clipW)
 			y = lerpN(y, cv[2], clipW)
 			z = lerpN(z, cv[3], clipW)
+		elseif clipV and clipV[name] then
+			-- into the clip and back out with weight (anticipation, stagger, overshoot, arcs), not a 0.15 s crossfade
+			local cv = clipV[name]
+			local under = { x, y, z }
+			local from = (clipFrom and clipFrom[name]) or under
+			local rf = clipRef and clipRef[name]
+			x, y, z = jointMove(name, from, cv, clipIn, rf and rf[1], rf and rf[2])
+			if clipOut and clipOut > 0 then
+				x, y, z = jointMove(name, { x, y, z }, under, clipOut, rf and rf[3], rf and rf[4])
+			end
+		end
+		if weighted and not moving and not A.still then -- breathing, head micro-turns, weight shift: never frozen
+			local sx, sy, sz = secondary(name, lt, s.t0 + #A.key * 1.37, 1 - 0.6 * action)
+			x, y, z = x + sx, y + sy, z + sz
 		end
 		if fold > 0 and (name == "RightShoulder" or name == "LeftShoulder") and x > 0.3 then
 			local taper = 1 - smooth((x - 1.8) / 0.5) -- overhead (wave, cheer, hands on head) stays

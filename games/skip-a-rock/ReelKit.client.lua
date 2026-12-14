@@ -923,6 +923,7 @@ local CLIPS: { [string]: any } = {
 		{ 0.8, { RightShoulder = { 1.25, 0, -0.65 }, LeftShoulder = { 1.15, 0, 0.65 }, Neck = { 0, 0, 0 } } },
 	} },
 }
+-- clipAt = the old key-to-key smoothstep (motion "linear"); the default runner plays clips with 06_motion's clipAtW
 local function clipAt(c: any, u: number): { [string]: { number } }
 	local keys = c.keys
 	if c.loop then
@@ -1057,12 +1058,16 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 	end
 	local function newActor(s: any, key: string, o: any): any
 		local A = {
-			key = key, pos = o.pos or { 0, 0 }, yaw = o.yaw, away = o.away == true,
+			key = key, pos = o.pos or { 0, 0 }, yaw = o.yaw, away = o.away == true, motionMode = o.motion,
 			faces = { { t = -1, v = o.face or "neutral" } }, poses = { { t = -1, v = o.pose or "rest" } },
 			moves = {}, turns = {}, looks = {}, talks = {}, jumps = {}, nods = {}, shakes = {}, holds = {}, anims = {}, clips = {},
 		}
 		function A.face(t: number, name: string)
 			table.insert(A.faces, { t = t, v = name })
+		end
+		-- "linear" = the old pose-to-pose tweens for this actor (default: weighted motion, kit 06_motion)
+		function A.motion(mode: string?)
+			A.motionMode = mode
 		end
 		function A.pose(t: number, name: string)
 			table.insert(A.poses, { t = t, v = name })
@@ -1243,6 +1248,10 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 			s.fxName = name
 			s.fxParams = params or {}
 		end
+		-- "linear" = the old pose-to-pose tweens for every actor in this shot (default: weighted motion, kit 06_motion)
+		function s.motion(mode: string?)
+			s.motionMode = mode
+		end
 		function s.card(t0: number, t1: number, text: string)
 			table.insert(s.cards, { t = t0, t1 = t1, text = text })
 		end
@@ -1314,6 +1323,355 @@ end
 return ReelRec
 
 end)()
+
+-- ============================================================ weighted motion (engine upgrade Dec 14, ACTING lane)
+-- Fable (best4): pose-to-pose tweens with no weight or arcs score 0-1 on acting. Pose changes, clip blends and look turns
+-- were one 0.18 s smoothstep between two angle sets. Now, by default, every joint move
+--  1. starts on a stagger: the head leads, the torso follows, the hips, then the arms trail (STAGGER, 0-0.065 s);
+--  2. on a big move (>= BIG rad) first dips the other way: anticipation, <= ANT_MAX rad over ANT_T s;
+--  3. eases in-out cubic to a point a little past the target: overshoot <= OVER_MAX rad;
+--  4. settles back onto the target over SETTLE s (ease in-out), then holds exactly on it.
+-- Arms (R6 maths: CFrame.Angles = Rx*Ry*Rz; on a forward-horizontal arm z only twists it; crossing needs y): only the
+-- raise (x) gets anticipation/overshoot. A y or z overshoot on folded or raised arms pushes the hand into the body, and
+-- a y/z anticipation on an uncrossing arm would swing it in, so y and z only ease. The arm moves on an arc: turning IN
+-- across the body (y in, or z in) waits ARC_LAG for the arm to come forward first; turning OUT leads and the raise
+-- trails (uncross, then drop), and a big raise bows out to the side on the way (ARC_OUT). kit/motioncheck.luau runs
+-- every pose pair and every clip through the R6 joint model: no new path goes into the head or torso.
+-- Opt out (old linear tweens and breathing, exactly): s.motion("linear") for a shot, s.add(key, { motion = "linear" })
+-- or A.motion("linear") for one actor.
+local MOTION = {
+	STAGGER = { Neck = 0, Waist = 0.025, RightHip = 0.035, LeftHip = 0.035, RightShoulder = 0.05, LeftShoulder = 0.065 },
+	BIG = 0.5, -- rad: moves at least this big anticipate
+	ANT_T = 0.08, -- s
+	ANT_MAX = 0.1, -- rad
+	ANT_FRAC = 0.12, -- of the move
+	SMALL = 0.15, -- rad: moves under this neither anticipate nor overshoot
+	OVER_MAX = 0.12, -- rad
+	OVER_FRAC = 0.1, -- of the move
+	SETTLE = 0.15, -- s
+	ARC_LAG = 0.07, -- s
+	ARC_OUT = 0.14, -- rad of sideways bow at the middle of a full raise
+	X_MAX = 3.08, -- an overshoot never takes a raise past straight up
+	-- clips: per-joint time offsets (s) inside a clip (head ahead of the keys, arms behind) and the overshoot at a
+	-- one-shot clip's last key
+	CLIP_LEAD = { Neck = 0.035, Waist = 0.01, RightHip = 0, LeftHip = 0, RightShoulder = -0.03, LeftShoulder = -0.04 },
+	CLIP_OVER = 0.08, -- of the last segment's move, <= OVER_MAX
+}
+local ZERO3 = { 0, 0, 0 }
+local function easeIO3(u: number): number
+	u = math.clamp(u, 0, 1)
+	if u < 0.5 then
+		return 4 * u * u * u
+	end
+	local v = -2 * u + 2
+	return 1 - v * v * v / 2
+end
+local function moveMain(mag: number): number
+	return math.clamp(0.1 + 0.06 * mag, 0.12, 0.28) -- shots run ~1 s (Part 1 median 0.98): a full raise lands by ~0.35 s
+end
+-- the share of a move of size mag (rad) done el s after it started; dips below 0 (anticipation) and passes 1
+-- (overshoot) when allowed, then sits on exactly 1
+local function moveFrac(el: number, mag: number, ant: boolean, over: boolean): number
+	if el <= 0 then
+		return 0
+	end
+	local a = (ant and mag >= MOTION.BIG) and math.min(MOTION.ANT_FRAC, MOTION.ANT_MAX / mag) or 0
+	local antT = a > 0 and MOTION.ANT_T or 0
+	local o = (over and mag >= MOTION.SMALL) and math.min(MOTION.OVER_FRAC, MOTION.OVER_MAX / mag) or 0
+	local main = moveMain(mag)
+	if el < antT then
+		return -a * math.sin(el / antT * math.pi / 2)
+	end
+	el -= antT
+	if el < main then
+		return -a + (1 + o + a) * easeIO3(el / main)
+	end
+	el -= main
+	if el < MOTION.SETTLE then
+		return 1 + o * (1 - easeIO3(el / MOTION.SETTLE))
+	end
+	return 1
+end
+local function isArm(name: string): boolean
+	return name == "RightShoulder" or name == "LeftShoulder"
+end
+-- one joint from a to b ({x, y, z} radians, the pose list's values) el s after the move began. ra/rb (default a/b):
+-- fixed ends the move's shape is chosen from (timing, which channel leads, anticipation/overshoot on or off), for a
+-- blend whose ends keep moving (a clip playing under it), so the shape never flips mid-move
+local function jointMove(name: string, a: { number }, b: { number }, el: number, ra: { number }?, rb: { number }?): (number, number, number)
+	el -= MOTION.STAGGER[name] or 0.04
+	local dx, dy, dz = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+	if dx * dx + dy * dy + dz * dz < 1e-8 then
+		return b[1], b[2], b[3]
+	end
+	local fa, fb = ra or a, rb or b
+	local mag = math.max(0.02, math.sqrt((fb[1] - fa[1]) ^ 2 + (fb[2] - fa[2]) ^ 2 + (fb[3] - fa[3]) ^ 2))
+	if not isArm(name) then
+		local p = moveFrac(el, mag, true, true)
+		return a[1] + dx * p, a[2] + dy * p, a[3] + dz * p
+	end
+	-- which way is "in": +y turns the right arm in across the body (-y the left) at any raise; z swings the arm about
+	-- the torso's forward axis, so it carries a hanging arm OUT for +z (right) but a raised one (x past 90 deg) IN, over
+	-- the head (04_poses: wave's z +0.4 puts the hand in front of the face). zOut(x) = the out direction of z at raise x,
+	-- smooth through 0 at horizontal (where z only twists the arm).
+	local inS = name == "RightShoulder" and 1 or -1
+	local function zOut(xx: number): number
+		return inS * math.cos(xx)
+	end
+	local ry, rz = fb[2] - fa[2], fb[3] - fa[3]
+	local yIn = ry * inS > 0.05
+	-- uncrossing leads only for a real cross (a forward arm turned in by y), else a tilt of y on a raised arm would
+	-- hold the raise back while z swings it over the head
+	local yOut = ry * inS < -0.3 and fa[1] > 0.5 and fa[1] < 2.4
+	-- z moving in keeps pace with the raise (lagging it leaves a big z on a near-horizontal arm, which swings the block
+	-- about its off-axis R6 pivot into the torso), and then y keeps pace too (folding by both at once, as authored)
+	local zIn = rz * zOut(fb[1]) < -0.05
+	-- z moving out leads only where z really swings the arm (hanging or overhead, not near horizontal)
+	local zLead = rz * zOut(fa[1]) > 0.05 and math.abs(math.cos(fa[1])) > 0.5
+	if zIn then
+		yIn = false
+	end
+	local lag = MOTION.ARC_LAG
+	local elX = (yOut or zLead) and not (yIn or zIn) and el - lag or el
+	-- a folded start (turned in by y, or by z for where the arm is) is already against the body: no dip back into it;
+	-- a folded end gets no overshoot past it
+	local function folded(v: { number }): boolean
+		return v[2] * inS > 0.3 or v[3] * zOut(v[1]) < -0.2
+	end
+	local antOn = not folded(fa)
+	local px = moveFrac(elX, mag, antOn, not folded(fb))
+	local x = a[1] + dx * px
+	-- y and z wait out the raise's anticipation (else they lead it by ANT_T and the arm twists about its off-axis R6
+	-- pivot into the torso before it moves); z keeps time with the raise unless it leads
+	local antT = (antOn and mag >= MOTION.BIG) and MOTION.ANT_T or 0
+	local py = moveFrac((yIn and el - lag or el) - antT, mag, false, false)
+	local pz = moveFrac((zLead and el or elX) - antT, mag, false, false)
+	local z = a[3] + dz * pz
+	-- overhead (x > 2.2) the head is right there: an anticipation or overshoot never lifts the arm past the higher of its
+	-- two poses; the extra goes into a swing outward instead (same size, then settles)
+	local top = math.max(a[1], b[1])
+	if top > 2.2 and x > top then
+		z += math.sign(zOut(top)) * (x - top)
+		x = top
+	end
+	if x > MOTION.X_MAX and b[1] <= MOTION.X_MAX and a[1] <= MOTION.X_MAX then
+		x = MOTION.X_MAX
+	end
+	-- a big raise bows out to the side on the way (an arc, not a straight lerp between two angle sets)
+	local bow = MOTION.ARC_OUT * math.clamp(math.abs(fb[1] - fa[1]) / 1.5, 0, 1)
+	if bow > 0 then
+		z += zOut(x) * bow * math.sin(math.pi * math.clamp(px, 0, 1))
+	end
+	return x, a[2] + dy * py, z
+end
+-- held-pose segments (each time the held pose changes: pose keys, act() returns), worked out once per actor from
+-- curPose so they match it exactly
+local function poseSegs(A: any, curPose: any): { any }
+	if A._segs then
+		return A._segs
+	end
+	local times = {}
+	for _, k in ipairs(A.poses) do
+		if k.t >= 0 then
+			table.insert(times, k.t)
+		end
+		if k.act then
+			table.insert(times, k.t + k.act)
+		end
+	end
+	table.sort(times)
+	local segs = { { t = -math.huge, v = (curPose(A, -0.5)) } }
+	for _, t in ipairs(times) do
+		local v = (curPose(A, t))
+		if t > segs[#segs].t and v ~= segs[#segs].v then
+			table.insert(segs, { t = t, v = v })
+		end
+	end
+	A._segs = segs
+	return segs
+end
+-- where joint `name` stands when segment i starts: the previous move evaluated at that moment, worked out in order from
+-- the first segment and kept (a new pose starts from wherever the last move had got to: no pop when keys come fast)
+local function segFrom(segs: { any }, i: number, P: any, name: string): { number }
+	local seg = segs[i]
+	seg.from = seg.from or {}
+	local f = seg.from[name]
+	if f then
+		return f
+	end
+	local prevSeg = segs[i - 1]
+	local tgt = (P[prevSeg.v] or P.rest)[name] or ZERO3
+	if i == 2 then
+		f = tgt
+	else
+		local x, y, z = jointMove(name, segFrom(segs, i - 1, P, name), tgt, seg.t - prevSeg.t)
+		f = { x, y, z }
+	end
+	seg.from[name] = f
+	return f
+end
+-- this joint's pose value at lt with weight (anticipation, stagger, overshoot, settle, arcs)
+local function poseJoint(A: any, curPose: any, P: any, name: string, lt: number): (number, number, number)
+	local segs = poseSegs(A, curPose)
+	local i = 1
+	for n = 2, #segs do
+		if segs[n].t <= lt then
+			i = n
+		else
+			break
+		end
+	end
+	local tgt = (P[segs[i].v] or P.rest)[name] or ZERO3
+	if i == 1 then
+		return tgt[1], tgt[2], tgt[3]
+	end
+	return jointMove(name, segFrom(segs, i, P, name), tgt, lt - segs[i].t)
+end
+-- secondary motion on a standing actor (added after clips, so nobody is frozen under a held clip or pose): breathing
+-- in the chest and shoulders, small held head turns that change every ~1.5-2.3 s, a slow weight shift at the hips
+-- with the waist leaning against it. ph = the actor's own phase. Returns dx, dy, dz for the joint.
+local function hash01(n: number): number
+	local v = math.sin(n * 12.9898 + 78.233) * 43758.5453
+	return v - math.floor(v)
+end
+local function secondary(name: string, t: number, ph: number, w: number): (number, number, number)
+	if w <= 0 then
+		return 0, 0, 0
+	end
+	local breath = math.sin((t + ph) * 2 * math.pi / 3.6) -- one breath every 3.6 s
+	local sway = math.sin((t + ph) * 2 * math.pi / 6.5) -- weight from foot to foot every 6.5 s
+	if name == "Waist" then
+		return 0.022 * breath * w, 0, -0.03 * sway * w
+	elseif name == "RightShoulder" or name == "LeftShoulder" then
+		return 0.02 * breath * w, 0, 0
+	elseif name == "RightHip" or name == "LeftHip" then
+		return 0, 0, 0.03 * sway * w -- both legs lean one way: the hips slide over the standing foot
+	elseif name == "Neck" then
+		-- micro-turns: a new small aim each beat, reached in 0.18 s and held (eyes-led, like a person listening)
+		local beat = 1.5 + 0.8 * hash01(math.floor(ph * 7))
+		local u = (t + ph) / beat
+		local n = math.floor(u)
+		local k = easeIO3((u - n) * beat / 0.18)
+		local y0, y1 = (hash01(n) - 0.5) * 0.14, (hash01(n + 1) - 0.5) * 0.14
+		local x0, x1 = (hash01(n + 0.5) - 0.5) * 0.06, (hash01(n + 1.5) - 0.5) * 0.06
+		return (x0 + (x1 - x0) * k - 0.012 * breath) * w, (y0 + (y1 - y0) * k) * w, 0
+	end
+	return 0, 0, 0
+end
+-- clip keys as a smooth curve (monotone cubic per channel: the joint flows through the keys without stopping at each
+-- one, and never goes past the values on either side, so no new reach); u per joint is shifted by CLIP_LEAD
+local function hermite(p0: number, p1: number, m0: number, m1: number, h: number, s: number): number
+	local s2, s3 = s * s, s * s * s
+	return (2 * s3 - 3 * s2 + 1) * p0 + (s3 - 2 * s2 + s) * h * m0 + (-2 * s3 + 3 * s2) * p1 + (s3 - s2) * h * m1
+end
+local function slope(keys: { any }, i: number, jn: string, ch: number, loop: boolean, dur: number): number
+	-- Fritsch-Carlson style: zero at a turning point, else the harmonic mean of the two side slopes
+	local n = #keys
+	local function val(j: number): number
+		local v = keys[j][2][jn]
+		return v and v[ch] or 0
+	end
+	local ip, inn = i - 1, i + 1
+	local tp, tn
+	if loop then
+		-- the last key repeats the first on a loop
+		if i == 1 or i == n then
+			ip, inn = n - 1, 2
+			tp, tn = keys[n - 1][1] - dur, keys[2][1]
+		end
+	elseif i == 1 or i == n then
+		return 0
+	end
+	tp = tp or keys[ip][1]
+	tn = tn or keys[inn][1]
+	local t0 = keys[i][1]
+	if i == n and loop then
+		t0 = 0
+	end
+	local hp, hn = t0 - tp, tn - t0
+	if hp <= 0 or hn <= 0 then
+		return 0
+	end
+	local dp, dn = (val(i) - val(ip)) / hp, (val(inn) - val(i)) / hn
+	if dp * dn <= 0 then
+		return 0
+	end
+	return 2 / (1 / dp + 1 / dn) * 0.5 * (hp + hn) / math.max(hp, hn) -- harmonic mean, eased on uneven spacing
+end
+local function clipCurve(c: any, jn: string, u: number): { number }?
+	local keys = c.keys
+	local n = #keys
+	if c.loop then
+		u = u % c.dur
+	end
+	-- one-shot: past the end the last key holds, after a small overshoot along the last move
+	local over = 0
+	if not c.loop and u > c.dur then
+		over = u - c.dur
+		u = c.dur
+	end
+	u = math.max(u, 0)
+	local i = n - 1
+	for j = 1, n - 1 do
+		if u <= keys[j + 1][1] then
+			i = j
+			break
+		end
+	end
+	local a, b = keys[i], keys[i + 1]
+	local va, vb = a[2][jn], b[2][jn]
+	if not va and not vb then
+		return nil
+	end
+	va = va or ZERO3 -- as clipAt: a joint new in b comes from 0, one missing from b holds a's value
+	vb = vb or va
+	local h = b[1] - a[1]
+	local s = h > 0 and math.clamp((u - a[1]) / h, 0, 1) or 1
+	local out = {}
+	for ch = 1, 3 do
+		if a[2][jn] == nil or b[2][jn] == nil then
+			out[ch] = va[ch] + (vb[ch] - va[ch]) * easeIO3(s)
+		else
+			out[ch] = hermite(va[ch], vb[ch], slope(keys, i, jn, ch, c.loop, c.dur), slope(keys, i + 1, jn, ch, c.loop, c.dur), h, s)
+		end
+	end
+	if over > 0 and not c.loop and n >= 2 then
+		local lp = keys[n - 1][2][jn] or ZERO3
+		local d = { vb[1] - lp[1], vb[2] - lp[2], vb[3] - lp[3] }
+		if isArm(jn) then
+			d[2], d[3] = 0, 0 -- arms overshoot on the raise only (see jointMove)
+		end
+		local mag = math.sqrt(d[1] * d[1] + d[2] * d[2] + d[3] * d[3])
+		if mag >= MOTION.SMALL then
+			local amt = math.min(MOTION.CLIP_OVER, MOTION.OVER_MAX / mag)
+			local e = over / (MOTION.SETTLE + 0.1)
+			local bump = e < 1 and math.sin(math.pi * e) * (1 - e) * 1.54 or 0 -- peaks at 1 near e = 0.35
+			for ch = 1, 3 do
+				out[ch] += d[ch] * amt * bump
+			end
+			if isArm(jn) and out[1] > MOTION.X_MAX and vb[1] <= MOTION.X_MAX then
+				out[1] = MOTION.X_MAX
+			end
+		end
+	end
+	return out
+end
+local function clipAtW(c: any, u: number): { [string]: { number } }
+	local out = {}
+	local names = {}
+	for _, k in ipairs(c.keys) do
+		for jn in pairs(k[2]) do
+			names[jn] = true
+		end
+	end
+	for jn in pairs(names) do
+		local v = clipCurve(c, jn, u + (MOTION.CLIP_LEAD[jn] or 0))
+		if v then
+			out[jn] = v
+		end
+	end
+	return out
+end
 
 -- ============================================================ load the part file + words
 local partFn = require(ReplicatedStorage:WaitForChild("ReelShots")) :: any
@@ -3276,6 +3634,8 @@ local function applyActor(s: any, A: any, lt: number)
 	end
 	local pa, pb = P[prev] or P.rest, P[pose] or P.rest
 	local k = smooth((lt - since) / 0.18)
+	-- weighted motion (06_motion) unless this shot or actor opted out with motion "linear"
+	local weighted = s.motionMode ~= "linear" and A.motionMode ~= "linear"
 	local holdingNow = false
 	do
 		local hk0 = lastKey(A.holds, lt)
@@ -3304,23 +3664,70 @@ local function applyActor(s: any, A: any, lt: number)
 	local lookYaw, lookPitch = 0, 0
 	if lk then
 		local kk = smooth((lt - lk.t) / 0.2)
-		lookYaw = lerpN(lp and lp.yaw or 0, lk.yaw, kk)
-		lookPitch = lerpN(lp and lp.pitch or 0, lk.pitch, kk)
+		local y0, p0 = lp and lp.yaw or 0, lp and lp.pitch or 0
+		if weighted then -- the head turns with weight: a dip back on a big turn, a little past, then settles
+			kk = moveFrac(lt - lk.t, math.rad(math.sqrt((lk.yaw - y0) ^ 2 + ((lk.pitch or 0) - p0) ^ 2)), true, true)
+		end
+		lookYaw = lerpN(y0, lk.yaw, kk)
+		lookPitch = lerpN(p0, lk.pitch or 0, kk)
 	end
 	-- acting clip this frame (eased in/out over 0.15 s)
 	local clipV: { [string]: { number } }? = nil
 	local clipW = 0
+	local clipIn, clipOut, clipFrom = 0, nil :: number?, nil :: { [string]: { number } }?
+	local clipRef: any = nil -- fixed ends of this clip's blends: { inA, inB, outA, outB } per joint (see jointMove ra/rb)
 	do
-		local ck = lastKey(A.clips, lt)
+		local ck, cp = lastKey(A.clips, lt)
 		if ck and ck.v and CLIPS[ck.v] then
 			local u = (lt - ck.t) * ck.speed
 			clipW = smooth((lt - ck.t) / 0.15)
 			if ck.dur then
 				clipW *= 1 - smooth((lt - ck.t - ck.dur) / 0.15)
 			end
-			if clipW > 0.001 then
-				clipV = clipAt(CLIPS[ck.v], u)
+			if weighted then
+				clipIn = lt - ck.t
+				clipOut = ck.dur and (lt - ck.t - ck.dur) or nil
+				-- weighted blends run longer than 0.15 s: keep the clip on until its blend-out has settled
+				if clipOut == nil or clipOut < 1.0 then
+					clipW = math.max(clipW, 0.002)
+				end
+				-- straight from one clip into the next: start from where the last one was, still playing
+				local chain = cp and cp.v and CLIPS[cp.v] and (not cp.dur or cp.t + cp.dur > ck.t)
+				if chain and clipIn < 1.0 then
+					clipFrom = clipAtW(CLIPS[cp.v], (lt - cp.t) * cp.speed)
+				end
+				if not ck._ref then
+					local c0 = chain and clipAtW(CLIPS[cp.v], (ck.t - cp.t) * cp.speed) or nil
+					local cIn = clipAtW(CLIPS[ck.v], 0)
+					local cOut = ck.dur and clipAtW(CLIPS[ck.v], ck.dur * ck.speed) or nil
+					local ref = {}
+					for jn in pairs(cIn) do
+						local px, py, pz = poseJoint(A, curPose, P, jn, ck.t)
+						local qx, qy, qz = poseJoint(A, curPose, P, jn, ck.t + (ck.dur or 0))
+						ref[jn] = { (c0 and c0[jn]) or { px, py, pz }, cIn[jn], cOut and cOut[jn] or cIn[jn], { qx, qy, qz } }
+					end
+					ck._ref = ref
+				end
+				clipRef = ck._ref
 			end
+			if clipW > 0.001 then
+				clipV = weighted and clipAtW(CLIPS[ck.v], u) or clipAt(CLIPS[ck.v], u)
+			end
+		elseif weighted and ck and not ck.v and cp and cp.v and CLIPS[cp.v] and lt - ck.t < 1.0 then
+			-- clip(t, nil): ease out of the last clip (it plays on under the blend) instead of snapping
+			clipIn, clipOut = math.huge, lt - ck.t
+			clipW = 1 - smooth((lt - ck.t) / 0.15)
+			clipV = clipAtW(CLIPS[cp.v], (lt - cp.t) * cp.speed)
+			if not ck._ref then
+				local cOut = clipAtW(CLIPS[cp.v], (ck.t - cp.t) * cp.speed)
+				local ref = {}
+				for jn, v in pairs(cOut) do
+					local qx, qy, qz = poseJoint(A, curPose, P, jn, ck.t)
+					ref[jn] = { v, v, v, { qx, qy, qz } }
+				end
+				ck._ref = ref
+			end
+			clipRef = ck._ref
 		end
 	end
 	A.talkNow = 0
@@ -3355,6 +3762,13 @@ local function applyActor(s: any, A: any, lt: number)
 		local x = lerpN(va[1], vb[1], k)
 		local y = lerpN(va[2], vb[2], k)
 		local z = lerpN(va[3], vb[3], k)
+		if weighted then
+			x, y, z = poseJoint(A, curPose, P, name, lt)
+			if action > 0 and (isArm(name) or name == "Neck" or name == "Waist" or name == "RightHip" or name == "LeftHip") then
+				local r = P.rest[name] or { 0, 0, 0 }
+				x, y, z = lerpN(x, r[1], action), lerpN(y, r[2], action), lerpN(z, r[3], action)
+			end
+		end
 		if amp > 0 then
 			if name == "RightHip" then
 				x += math.sin(ph) * amp
@@ -3367,8 +3781,8 @@ local function applyActor(s: any, A: any, lt: number)
 			elseif name == "Waist" and kind == "run" then
 				x -= 0.25
 			end
-		elseif name == "Waist" then
-			x += math.sin(lt * 2.1 + #A.key) * 0.02 -- breathing
+		elseif name == "Waist" and not weighted then
+			x += math.sin(lt * 2.1 + #A.key) * 0.02 -- breathing (weighted motion breathes after the clips, below)
 		end
 		if amp == 0 and not moving then -- life: people shift their weight and glance about (lane run R: idle alone read frozen)
 			local life = (1 - action) * (A.still and 0 or 1)
@@ -3377,7 +3791,7 @@ local function applyActor(s: any, A: any, lt: number)
 				y += math.sin((lt + ph0) * 0.9) * 0.08 * life
 				z += math.sin((lt + ph0) * 0.7) * 0.04 * life
 			elseif name == "Neck" then
-				y += math.sin((lt + ph0) * 1.1) * 0.16 * life
+				y += math.sin((lt + ph0) * 1.1) * (weighted and 0.1 or 0.16) * life -- weighted: the held micro-turns add the rest
 				x += math.sin((lt + ph0) * 1.6 + 0.7) * 0.06 * life
 			elseif name == "RightShoulder" then
 				x += math.sin((lt + ph0) * 1.4) * 0.12 * life
@@ -3391,8 +3805,21 @@ local function applyActor(s: any, A: any, lt: number)
 		-- never an A-pose (blind gate F1: arms hanging still read as a T/A-pose on R6): a resting actor always has
 		-- a hand up and moving, like the reference's people mid-sentence; talking makes it bigger
 		local gest = 0
-		if action < 0.5 and not moving and pose == "rest" and not holdingNow and not A.still and (clipW < 0.5 or not (clipV and (clipV.RightShoulder or clipV.LeftShoulder))) then -- head-only clips (lookaround) keep the arms acting
-			gest = math.max(0.75, A.talkNow or 0) * (1 - action * 2)
+		if not weighted then
+			if action < 0.5 and not moving and pose == "rest" and not holdingNow and not A.still and (clipW < 0.5 or not (clipV and (clipV.RightShoulder or clipV.LeftShoulder))) then -- head-only clips (lookaround) keep the arms acting
+				gest = math.max(0.75, A.talkNow or 0) * (1 - action * 2)
+			end
+		elseif action < 0.5 and not moving and not holdingNow and not A.still then
+			-- weighted: the gesture fades with the rest pose and with an arm clip instead of switching (no pop under the
+			-- clip's blend, which starts from here)
+			local restK = pose == "rest" and smooth((lt - since) / 0.3) or (prev == "rest" and 1 - smooth((lt - since) / 0.2) or 0)
+			if clipV and (clipV.RightShoulder or clipV.LeftShoulder) then
+				restK *= 1 - smooth(clipIn / 0.2)
+				if clipOut then
+					restK = math.max(restK, (pose == "rest" and 1 or 0) * smooth(clipOut / 0.3))
+				end
+			end
+			gest = math.max(0.75, A.talkNow or 0) * (1 - action * 2) * restK
 		end
 		if gest > 0 then
 			-- gate 8: hanging arms on a whole-body frame still read as an A-pose. Resting people either fold their arms
@@ -3431,11 +3858,25 @@ local function applyActor(s: any, A: any, lt: number)
 				end
 			end
 		end
-		if clipV and clipV[name] then
+		if clipV and clipV[name] and not weighted then
 			local cv = clipV[name]
 			x = lerpN(x, cv[1], clipW)
 			y = lerpN(y, cv[2], clipW)
 			z = lerpN(z, cv[3], clipW)
+		elseif clipV and clipV[name] then
+			-- into the clip and back out with weight (anticipation, stagger, overshoot, arcs), not a 0.15 s crossfade
+			local cv = clipV[name]
+			local under = { x, y, z }
+			local from = (clipFrom and clipFrom[name]) or under
+			local rf = clipRef and clipRef[name]
+			x, y, z = jointMove(name, from, cv, clipIn, rf and rf[1], rf and rf[2])
+			if clipOut and clipOut > 0 then
+				x, y, z = jointMove(name, { x, y, z }, under, clipOut, rf and rf[3], rf and rf[4])
+			end
+		end
+		if weighted and not moving and not A.still then -- breathing, head micro-turns, weight shift: never frozen
+			local sx, sy, sz = secondary(name, lt, s.t0 + #A.key * 1.37, 1 - 0.6 * action)
+			x, y, z = x + sx, y + sy, z + sz
 		end
 		if fold > 0 and (name == "RightShoulder" or name == "LeftShoulder") and x > 0.3 then
 			local taper = 1 - smooth((x - 1.8) / 0.5) -- overhead (wave, cheer, hands on head) stays

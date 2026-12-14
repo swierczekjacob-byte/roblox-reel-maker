@@ -166,6 +166,7 @@ local CLIPS: { [string]: any } = {
 		{ 0.8, { RightShoulder = { 1.25, 0, -0.65 }, LeftShoulder = { 1.15, 0, 0.65 }, Neck = { 0, 0, 0 } } },
 	} },
 }
+-- clipAt = the old key-to-key smoothstep (motion "linear"); the default runner plays clips with 06_motion's clipAtW
 local function clipAt(c: any, u: number): { [string]: { number } }
 	local keys = c.keys
 	if c.loop then

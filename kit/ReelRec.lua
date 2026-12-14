@@ -85,12 +85,16 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 	end
 	local function newActor(s: any, key: string, o: any): any
 		local A = {
-			key = key, pos = o.pos or { 0, 0 }, yaw = o.yaw, away = o.away == true,
+			key = key, pos = o.pos or { 0, 0 }, yaw = o.yaw, away = o.away == true, motionMode = o.motion,
 			faces = { { t = -1, v = o.face or "neutral" } }, poses = { { t = -1, v = o.pose or "rest" } },
 			moves = {}, turns = {}, looks = {}, talks = {}, jumps = {}, nods = {}, shakes = {}, holds = {}, anims = {}, clips = {},
 		}
 		function A.face(t: number, name: string)
 			table.insert(A.faces, { t = t, v = name })
+		end
+		-- "linear" = the old pose-to-pose tweens for this actor (default: weighted motion, kit 06_motion)
+		function A.motion(mode: string?)
+			A.motionMode = mode
 		end
 		function A.pose(t: number, name: string)
 			table.insert(A.poses, { t = t, v = name })
@@ -270,6 +274,10 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 		function s.fx(name: string, params: any?)
 			s.fxName = name
 			s.fxParams = params or {}
+		end
+		-- "linear" = the old pose-to-pose tweens for every actor in this shot (default: weighted motion, kit 06_motion)
+		function s.motion(mode: string?)
+			s.motionMode = mode
 		end
 		function s.card(t0: number, t1: number, text: string)
 			table.insert(s.cards, { t = t0, t1 = t1, text = text })
