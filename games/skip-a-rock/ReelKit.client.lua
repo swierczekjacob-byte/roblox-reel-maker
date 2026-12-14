@@ -890,6 +890,31 @@ local CLIPS: { [string]: any } = {
 		{ 0.8, { Waist = { -0.85, -0.12, 0 }, Neck = { 0.45, -0.5, 0 }, RightShoulder = { 0.5, 0, 0.12 }, LeftShoulder = { 0.6, 0, -0.12 } } },
 		{ 1.6, { Waist = { -0.85, 0.12, 0 }, Neck = { 0.45, 0.5, 0 }, RightShoulder = { 0.6, 0, 0.12 }, LeftShoulder = { 0.5, 0, -0.12 } } },
 	} },
+	-- round 6 (F25 s50: "arms out stiff, no hand to chin" on every take; the think POSE's arm, x 2.15 with z -0.45,
+	-- points forward-up and OUT, the hand 1.8 off the body at head height). Hand to chin, worked out on the R6 joints
+	-- (shoulder pivot at the arm's inner top edge): the right arm turned in across the chest (y 0.85) and raised (x ~2),
+	-- its end under the chin ~0.7 in front of the face; the left arm folded across the belly under it; a small forward
+	-- lean, the hand rubbing. No Neck key (a clip's joints replace look(), so the head stays free for look()).
+	ponder = { dur = 0.6, loop = true, keys = {
+		{ 0, { RightShoulder = { 2.05, 0.85, 0.3 }, LeftShoulder = { 0.55, -0.75, 0.8 }, Waist = { -0.1, 0, 0 } } },
+		{ 0.3, { RightShoulder = { 1.9, 0.9, 0.22 }, LeftShoulder = { 0.6, -0.75, 0.8 }, Waist = { -0.13, 0, 0 } } },
+		{ 0.6, { RightShoulder = { 2.05, 0.85, 0.3 }, LeftShoulder = { 0.55, -0.75, 0.8 }, Waist = { -0.1, 0, 0 } } },
+	} },
+	-- round 6 (s51 "the ticking got louder"): the right hand up beside the ear (arm straight up at the side of the head,
+	-- its end at ear height just clear of the head's side), the other arm hanging loose; a small pulse. No Neck key.
+	listen = { dur = 0.5, loop = true, keys = {
+		{ 0, { RightShoulder = { 2.65, -0.6, 0.3 }, LeftShoulder = { 0.15, 0, -0.08 }, Waist = { -0.06, 0, 0 } } },
+		{ 0.25, { RightShoulder = { 2.75, -0.6, 0.34 }, LeftShoulder = { 0.2, 0, -0.1 }, Waist = { -0.08, 0, 0 } } },
+		{ 0.5, { RightShoulder = { 2.65, -0.6, 0.3 }, LeftShoulder = { 0.15, 0, -0.08 }, Waist = { -0.06, 0, 0 } } },
+	} },
+	-- round 6 (s57 "holds the bottle up to the window"; F24 wave pose put the hand IN FRONT of the face, z +0.4 turns
+	-- the right arm in): the held prop raised up and a little OUT at the right of the head (hand ~1.75 right, at the
+	-- top of the head, 0.8 forward), turned to and fro as if looked through. No Neck key.
+	peer = { dur = 0.7, loop = true, keys = {
+		{ 0, { RightShoulder = { 2.6, 0, -0.2 }, LeftShoulder = { 0.3, 0, -0.05 } } },
+		{ 0.35, { RightShoulder = { 2.7, 0.3, -0.25 }, LeftShoulder = { 0.35, 0, -0.08 } } },
+		{ 0.7, { RightShoulder = { 2.6, 0, -0.2 }, LeftShoulder = { 0.3, 0, -0.05 } } },
+	} },
 	-- arms folded, foot tapping impatience is not on R6: a head shake with arms crossed
 	tsk = { dur = 0.8, keys = {
 		{ 0, { RightShoulder = { 1.25, 0, -0.65 }, LeftShoulder = { 1.15, 0, 0.65 }, Neck = { 0, 0, 0 } } },
@@ -1054,7 +1079,7 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 			table.insert(A.anims, { t = t, v = name, speed = o.speed or 1, dur = o.dur, at = o.at or 0, drop = o.drop or 0 })
 		end
 		-- one of our keyframed acting clips (kit CLIPS: talk, throw, pickup, examine, cry, scratch, beckon, lookaround,
-		-- jab, pump, clap, tsk, slap_l, creep) from t; o.dur (nil = until the next clip key; a one-shot clip holds its
+		-- jab, pump, clap, tsk, slap_l, creep, ponder, listen, peer) from t; o.dur (nil = until the next clip key; a one-shot clip holds its
 		-- last frame), o.speed. clip(t, nil) = stop.
 		function A.clip(t: number, name: string?, o: any?)
 			o = o or {}
