@@ -107,8 +107,8 @@ function ReelRec.build(partFn: (any) -> (), wordsIn: { any }?, opt: any): any
 			table.insert(A.anims, { t = t, v = name, speed = o.speed or 1, dur = o.dur, at = o.at or 0, drop = o.drop or 0 })
 		end
 		-- one of our keyframed acting clips (kit CLIPS: talk, throw, pickup, examine, cry, scratch, beckon, lookaround,
-		-- jab, pump, clap, tsk) from t; o.dur (nil = until the next clip key; a one-shot clip holds its last frame),
-		-- o.speed. clip(t, nil) = stop.
+		-- jab, pump, clap, tsk, slap_l, creep) from t; o.dur (nil = until the next clip key; a one-shot clip holds its
+		-- last frame), o.speed. clip(t, nil) = stop.
 		function A.clip(t: number, name: string?, o: any?)
 			o = o or {}
 			table.insert(A.clips, { t = t, v = name, speed = o.speed or 1, dur = o.dur })

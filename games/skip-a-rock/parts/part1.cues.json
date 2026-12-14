@@ -4,21 +4,21 @@
     "kind": "impact",
     "params": {},
     "seed": 1,
-    "t": 0
+    "t": 0.12
   },
   {
     "gain_db": 0,
     "kind": "tick",
     "params": {},
     "seed": 2,
-    "t": 0.3
+    "t": 0.27
   },
   {
-    "gain_db": 0,
-    "kind": "tick",
+    "gain_db": -3,
+    "kind": "impact",
     "params": {},
     "seed": 3,
-    "t": 0.75
+    "t": 0.69
   },
   {
     "auto": true,

@@ -115,6 +115,24 @@ local CLIPS: { [string]: any } = {
 		{ 0.18, { RightShoulder = { 1.35, 0, -0.08 }, LeftShoulder = { 1.35, 0, 0.08 } } },
 		{ 0.36, { RightShoulder = { 1.35, 0, 0.35 }, LeftShoulder = { 1.35, 0, -0.35 } } },
 	} },
+	-- a one-arm slap down onto something in front (round 4 hook, Fable: "arm from raised to the sign in 0.15 s"): the
+	-- LEFT arm (the far arm on a side-on actor) up high, then struck down to level in 0.12 s with a small
+	-- bounce; ends on point_l's arm, so start it over a point_l pose. Arm only: the head keeps its look().
+	slap_l = { dur = 0.5, keys = {
+		{ 0, { LeftShoulder = { 2.8, 0, -0.25 } } }, -- near straight up (beside the head, not over what it hits)
+		{ 0.15, { LeftShoulder = { 2.95, 0, -0.3 } } },
+		{ 0.27, { LeftShoulder = { 1.42, 0, -0.1 } } },
+		{ 0.35, { LeftShoulder = { 1.68, 0, -0.1 } } },
+		{ 0.5, { LeftShoulder = { 1.55, 0, -0.1 } } },
+	} },
+	-- creeping in, bent over (round 4, Fable s22: "crouch-walk, torso tilted 30 degrees"): the body leans in from the
+	-- root, chin up to see ahead, hands a little forward, the head looking left then right. Legs stay with the walk
+	-- (R6 has no knees: pair it with anim(t, "walk", { drop = ... }) and frame waist-up so the sunk feet are unseen).
+	creep = { dur = 1.6, loop = true, keys = {
+		{ 0, { Waist = { -0.85, 0.12, 0 }, Neck = { 0.45, 0.5, 0 }, RightShoulder = { 0.6, 0, 0.12 }, LeftShoulder = { 0.5, 0, -0.12 } } },
+		{ 0.8, { Waist = { -0.85, -0.12, 0 }, Neck = { 0.45, -0.5, 0 }, RightShoulder = { 0.5, 0, 0.12 }, LeftShoulder = { 0.6, 0, -0.12 } } },
+		{ 1.6, { Waist = { -0.85, 0.12, 0 }, Neck = { 0.45, 0.5, 0 }, RightShoulder = { 0.6, 0, 0.12 }, LeftShoulder = { 0.5, 0, -0.12 } } },
+	} },
 	-- arms folded, foot tapping impatience is not on R6: a head shake with arms crossed
 	tsk = { dur = 0.8, keys = {
 		{ 0, { RightShoulder = { 1.25, 0, -0.65 }, LeftShoulder = { 1.15, 0, 0.65 }, Neck = { 0, 0, 0 } } },

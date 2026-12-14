@@ -310,28 +310,30 @@ return function(K: any)
 	-- second shot widens to the place/people. Every frame has 2 depth layers; nobody stands still or in a row.
 	shot("s01", 0, 3, "HOOK: the forbidden rule: the mayor at night slaps the NO SKIPPING sign, yelling over his shoulder at us (crash zoom)", function(s)
 		s.set("beach", "night")
-		-- Round 3 (F22 review: "mayor cut in half by the left edge, static, a black torso block in the centre"): the block
-		-- was his NEAR arm laid across the lens 4 studs away. Planned with a projection of the 9:16 frame against the
-		-- beach dressing (board x -10.6..-6.4 at z -3.75, 3.3..5.5 up): the Mayor stands inland at 3/4 (body 68 deg off
-		-- the lens, head turned back 55 so the face is ~13 deg off), his FAR (left) arm out onto the board's left edge,
-		-- under "NO SKIPPING"; the near arm hangs at his side. Start: whole body in frame (head at 0.35 of the
-		-- half-height, knees at -0.35), the whole board right of his face (x 0.10..0.83, y 0.08..0.33). The arm drops and
-		-- slaps back up onto the board twice (on the ticks); the lens pushes in and crash-zooms on the first slap, ending
-		-- chest-up with his face at -0.65 and NO SKIPPING still in frame (0.23..0.97).
-		local m = s.add("Mayor", { pos = { -3.0, 1.0 }, yaw = 60, pose = "point_l", face = "yell" })
+		-- Round 4 (Fable on the best-of cut: "mayor cut at left edge, frozen"; F23: his round-3 spot (-3, 1) was in the
+		-- water, FEET moved him): planned with a 9:16 projection against the sign (board x -10.6..-6.4 at z -3.65,
+		-- 3.3..5.5 up). The Mayor stands right beside the board on s09's dry spot, side-on facing it (yaw 90), so his
+		-- FAR (left) arm really lands on the board's left end (hand at -7.3, 3.5, -3.5: under "NO SKIPPING"); his head
+		-- turned back 55 to us (face ~30 deg off the lens). slap_l: the arm high, struck down onto the board in 0.12 s,
+		-- twice. Lens from his sign side, chest height: frame 0 = whole Mayor centre-left (face 0.33 up) + the whole
+		-- board right; on the first slap three stacked crashes zoom 70 -> 43 in 0.3 s while the lens dollies in, ending
+		-- head-and-chest (face at x -0.2, 0.45 up, head ~1/4 of the frame) with the board's left half and his slapping
+		-- hand still in frame on the right for the second slap.
+		local m = s.add("Mayor", { pos = { -5.8, -2.0 }, yaw = 90, pose = "point_l", face = "yell" })
 		m.look(0, -55, 4) -- over his shoulder at us
 		m.talk(0, s.dur)
-		m.act(0.1, "rest", 0.1) -- arm swings down ...
-		m.act(0.52, "rest", 0.1) -- ... and slaps back up onto the board (lands ~0.38 and ~0.8)
-		-- (F23: a hidden "warm-up" narrator behind the lens filled the whole frame with his back: never park actors
-		-- near a fixed lens)
-		s.glide({ -2.0, 3.0, 8.2 }, { -2.1, 3.05, 7.7 }, { -5.0, 2.7, -1.0 }, { -5.0, 3.2, -1.0 }, { fixed = true, fov = 70 })
-		s.crash(0.36, 0.8)
-		s.shake(0.05, 0.02, 0.18)
-		s.shake(0.05, 0.37, 0.5)
-		s.sfx(0, "impact")
-		s.sfx(0.3, "tick")
-		s.sfx(0.75, "tick")
+		m.clip(-0.15, "slap_l") -- already raised on frame 0, lands at 0.12
+		m.clip(0.42, "slap_l") -- and again (lands at 0.69)
+		m.face(0.55, "angry")
+		s.glide({ -6.54, 3.0, 6.47 }, { -7.61, 3.2, 4.76 }, { -6.6, 2.6, -2.8 }, { -6.2, 3.4, -2.6 }, { fixed = true, fov = 70 })
+		s.crash(0.12, 0.85)
+		s.crash(0.22, 0.85)
+		s.crash(0.32, 0.85)
+		s.shake(0.06, 0.12, 0.26)
+		s.shake(0.04, 0.69, 0.8)
+		s.sfx(0.12, "impact")
+		s.sfx(0.27, "tick") -- covers the 0.22 / 0.32 crashes (no auto zips; the cue count and seeds stay as before)
+		s.sfx(0.69, "impact", nil, -3)
 	end)
 	shot("s01b", 4, 6, "the narrator's shocked face at night, the glowing stone skipping across the lake right behind him", function(s)
 		s.set("dockout", "night")
@@ -348,36 +350,40 @@ return function(K: any)
 	end)
 	shot("s03", 7, 10, "the narrator and a kid at the dock end at night, the glowing stone skipping out behind them: he points after it, she grabs his arm", function(s)
 		s.set("dockout", "night")
-		s.fx("skip", { t = 1.2, glow = true, speed = 14, size = 2 })
-		-- Round 3 (F22: "folded arms hide the acting, top 40% black sky"): planned with a 9:16 projection. Lens low (2.5)
-		-- on the planks looking out, waist-up. The narrator turned side-on to screen-left, head back to us (~40 deg off
-		-- the lens), his FAR arm pointing straight out over the water (hand at x -0.84, in frame); the kid in front of
-		-- him to the right grabs his near arm with both fists (her hands ON his arm in 3D, not just on screen). The
-		-- stone skims out in the gap between their waists, under her arms (x 0.05, y -0.35); the dock-end barrel, box
-		-- and lamp fill the background between them. Heads at y 0.36 / 0.51: the sky is only the top ~15%.
-		local n = s.add("Narr", { pos = { -0.5, 0.3 }, yaw = 92, pose = "point", face = "shock" })
-		n.look(0, 55, 5)
-		n.face(s.dur * 0.5, "grin")
-		local k = s.add("Kid2", { pos = { 0.85, -1.08 }, yaw = 95, pose = "fists", face = "gasp" })
-		k.look(0, 55, 0)
+		-- Round 4 (Fable: "pair small, top third empty sky"; F23: Kid2's fists filled the lens from 4.8 studs, 4 CLIPs):
+		-- planned with a 9:16 projection. Lens 5.5 up, 8.5 back on the planks, tilted down so the lake (not sky) is
+		-- behind both heads (horizon at 0.63 up, heads 0.36 / 0.38 up = upper third, knees-up). The narrator left,
+		-- side-on to screen right (yaw -100), head back to us (face ~8 deg off), pointing arm level across the frame;
+		-- Kid2 right, 1 stud deeper and 2.6 apart (no arm reaches the other), turned to him and to us, hands up at her
+		-- chest, hopping. The stone is drawn from z 4 (dist 2) and skims straight out between their waists and up the
+		-- frame's middle (x 0..0.1, y -0.3..0), one ring at z 9.
+		s.fx("skip", { t = 0.2, glow = true, speed = 10, size = 2 })
+		local n = s.add("Narr", { pos = { -0.8, 1.0 }, yaw = -100, pose = "point", face = "shock" })
+		n.look(0, -55, 4)
+		n.face(s.dur * 0.55, "grin")
+		local k = s.add("Kid2", { pos = { 1.6, 2.0 }, yaw = 125, pose = "recoil", face = "gasp" })
+		k.look(0, 55, 2)
 		k.jump(0.1, 0.3)
 		k.face(s.dur * 0.55, "scared")
-		s.glide({ 0.5, 2.5, -5.9 }, { 0.45, 2.5, -5.5 }, { 0.1, 3.4, 4.5 }, nil, { fixed = true, fov = 64 })
+		s.glide({ 1.5, 5.5, -6.5 }, { 1.35, 5.35, -6.0 }, { 0.3, 2.4, 2.0 }, nil, { fixed = true, fov = 58 })
 		s.sfx(0.3, "tick")
 	end)
 	shot("s03b", 11, 13, "for forty years: old Gus sitting alone on the dock edge at night, the glowing stone skimming right past him", function(s)
 		s.set("dockout", "night")
-		-- the stone leaves from the dock middle, so Gus sits off to the side and turns his head to follow it out
-		-- round 2 (F21: Gus blown to white as the stone's light passed him): the stone is already 12 studs out at the
-		-- cut and only drawn at size 1 (light range 10), so its glow never reaches him; the head turn stays
-		s.fx("skip", { t = 2.0, glow = true, speed = 6, size = 1 })
-		local g = s.add("Gus", { pos = { -1.7, 0 }, face = "sad" })
+		-- Round 4 (Fable: "Gus in the bottom half under black sky, stone unseen, static"): turned round. Gus sits on the
+		-- planks at the dock end with his back to the lake, facing the lens (yaw 195), 2+ studs off the barrel; the lens
+		-- 3.5 up on the dock, tilted down onto him, so the lake fills the frame behind him (horizon 0.72 up). Face at
+		-- (-0.2, 0.3) = upper third, waist-up, a slow push in. The stone skims out behind his left shoulder at head
+		-- height on screen (x 0.35..0.45, y -0.2..0.2), 3+ studs from him (its small light never blows him out), one
+		-- ring at 0.58; he glances round toward it. His lantern on the planks beside him keys his face.
+		s.fx("skip", { t = 0.2, glow = true, speed = 9, size = 1.5 })
+		local g = s.add("Gus", { pos = { -1.2, 1.2 }, yaw = 195, face = "sad" })
 		g.anim(-1, "sit", { drop = 2 })
-		g.look(0, -35, 6)
-		g.look(0.55, 10, 12) -- follows it out over the water
+		g.look(0, 0, -12) -- eyes down
+		g.look(0.5, 35, 4) -- glances round over his left shoulder toward the tick
 		g.face(0.5, "lookup")
-		s.prop("lantern", { pos = { -2.9, -0.8 }, y = 0.2 })
-		s.push(g, 4.6, 4.3, { yaw = 30, h = -0.5 }) -- round 3 (F22: "small and low, upper half black sky"): chest-up
+		s.prop("lantern", { pos = { -2.2, 1.3 }, y = 0.2 }) -- beside him, in frame at the lower left
+		s.glide({ -0.5, 3.5, -4.0 }, { -0.55, 3.45, -3.7 }, { -0.95, 1.1, 3.0 }, nil, { fixed = true, fov = 50 })
 	end)
 	shot("s05", 14, 19, "every night: the narrator jolted awake in his room by the tick, looking round in the dark", function(s)
 		s.set("bedroom", "night")
@@ -828,16 +834,72 @@ return function(K: any)
 		m.shakeHead(s.dur * 0.8)
 		s.glide({ 0.3, 3.9, 5.6 }, { 0.2, 3.8, 5.1 }, { -0.3, 3.0, -1.4 }, nil, { fov = 62 })
 	end)
+	-- HOOK team per-shot dressing (round 4): built once like the "mid" pieces (midModel: shown while its shot runs,
+	-- hidden 0.25 s after), so nothing here stands in any other shot's frame.
+	-- dock: Fable s18c "add dock posts, a crate and a warning sign behind": a DOCK CLOSED sign on a post turned to the
+	-- s18c lens (between the two heads on screen, above the barrel), a crate and a bollard on the camera-side edge
+	-- (clear of the barrel, the lamp, the corner bollards and both actors by 2+ studs)
+	local function buildHookDock(m: any, env: any): any
+		local function P(props: any): any
+			props.Parent = m
+			return env.part(props)
+		end
+		local WOOD, DARK = Color3.fromRGB(110, 80, 52), Color3.fromRGB(64, 48, 36)
+		local sx, sz = 3.6, -0.3
+		local gy = midGround(env, sx, sz)
+		P({ Size = Vector3.new(0.3, 4.6, 0.3), CFrame = midAt(env, sx, gy + 2.3, sz), Color = DARK, Material = Enum.Material.Wood })
+		local board = P({ Size = Vector3.new(2.0, 1.1, 0.15), CFrame = midAt(env, sx, gy + 4.0, sz) * CFrame.Angles(0, math.rad(42), 0) * CFrame.new(0, 0, -0.2), Color = Color3.fromRGB(240, 232, 210), Material = Enum.Material.Wood })
+		local g = Instance.new("SurfaceGui")
+		g.Face = Enum.NormalId.Front
+		g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		g.PixelsPerStud = 80
+		g.LightInfluence = 1
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Size = UDim2.fromScale(1, 1)
+		l.Text = "DOCK\nCLOSED"
+		l.TextScaled = true
+		l.Font = Enum.Font.FredokaOne
+		l.TextColor3 = Color3.fromRGB(190, 30, 30)
+		l.Parent = g
+		g.Parent = board
+		local cx, cz = 4.1, 0.6
+		P({ Size = Vector3.new(1.3, 1.3, 1.3), CFrame = midAt(env, cx, midGround(env, cx, cz) + 0.65, cz) * CFrame.Angles(0, math.rad(15), 0), Color = WOOD, Material = Enum.Material.WoodPlanks })
+		P({ Size = Vector3.new(1.34, 0.16, 1.34), CFrame = midAt(env, cx, midGround(env, cx, cz) + 1.0, cz) * CFrame.Angles(0, math.rad(15), 0), Color = DARK, Material = Enum.Material.Wood })
+		local bx, bz = 4.6, 2.2
+		P({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.6, 0.65, 0.65), CFrame = midAt(env, bx, midGround(env, bx, bz) + 0.8, bz) * uprightCF(), Color = DARK, Material = Enum.Material.Wood })
+		return {}
+	end
+	K.fx("hook", function(_s: any, _lt: number, p: any, env: any)
+		if p.kind == "dock" then
+			midModel("hookdock", env, function(m: any): any
+				return buildHookDock(m, env)
+			end)
+		elseif p.kind == "under" then
+			-- s22: the same deck as s23-s25b, darker under it (Fable: "drop exposure there"); applyLook resets the
+			-- exposure every frame before the fx runs, so this only holds while the shot is on
+			midModel("under", env, function(m: any): any
+				return buildUnder(m, env)
+			end)
+			game:GetService("Lighting").ExposureCompensation -= p.shade or 0.5
+		end
+	end)
 	shot("s18c", 64, 67, "two-shot across the rope from the side: a kid reaches for it, the mayor jabs at him across the frame and shakes his head", function(s)
-		-- round 3 (F21/F22: the kid's back to the lens, the mayor's face behind his own arm): side-on now, the lens out
-		-- over the water level with the rope, the two facing each other across it, each cheated ~50 deg to the lens;
-		-- the rope turned 60 deg so it runs diagonally across the lower middle between them (9:16 projection: heads
-		-- x 0.16 mayor / 0.82 kid at y 0.37, waists 0.70, rope 0.12 -> 1.0 at y 0.56-0.63)
+		-- round 4 (Fable: "small, kid's back to the lens, 40% sky, dark empty dock"; F23: the solver pulled out x1.9 on a
+		-- head cut and the kid's reach went into the Mayor's head): planned with a 9:16 projection. The lens on the
+		-- kid's far side (inland, 6.8 up) at 3/4, tilted down so the lake and planks are behind them (horizon 0.87
+		-- up): Kid2 left, nearer, Mayor right, 3.5 apart across the low rope (no arm reaches the other); both faces
+		-- <25 deg off the lens (heads 0.33 / 0.38 up). The kid reaches with her FAR (left) arm, the Mayor jabs with his
+		-- far (right) arm, so neither arm comes at the lens. Fixed (no solver pull-out). Dressing: a DOCK CLOSED sign
+		-- between the heads, a crate and a bollard (fx "hook"), the barrel behind the Mayor.
 		s.set("dock")
-		s.prop("rope", { pos = { 0, 2.6 }, y = 0, yaw = 60 })
-		local k = s.add("Kid2", { pos = { -0.2, 4.0 }, yaw = -150, face = "happy" })
-		local m = s.add("Mayor", { pos = { 0.2, 1.2 }, yaw = -30, face = "angry" })
-		k.act(0, "reach", 0.45)
+		s.fx("hook", { kind = "dock" })
+		s.prop("rope", { pos = { 0, 2.6 }, y = -0.7 }) -- sunk 0.7: the rope runs low across the lower middle
+		local k = s.add("Kid2", { pos = { 1.8, 4.4 }, yaw = 120, face = "happy" })
+		local m = s.add("Mayor", { pos = { 0.0, 1.4 }, yaw = -20, face = "angry" })
+		k.look(0, -45, 0)
+		m.look(0, 45, 4)
+		k.act(0, "point_l", 0.45)
 		m.clip(0, "jab", { dur = 0.5 })
 		m.face(0.1, "yell")
 		m.talk(0.1, 0.5)
@@ -845,7 +907,7 @@ return function(K: any)
 		k.pose(0.5, "slump")
 		m.pose(0.5, "cross")
 		m.shakeHead(0.55)
-		s.glide({ 7.4, 4.5, 2.6 }, { 7.0, 4.45, 2.6 }, { 0, 3.6, 2.6 }, nil, { fov = 54 })
+		s.glide({ -4.6, 6.8, 9.4 }, { -4.5, 6.75, 9.15 }, { 1.0, 2.6, 3.0 }, nil, { fixed = true, fov = 62 })
 		s.sfx(0.1, "thud", nil, -3)
 	end)
 	-- INTRO (the narrator): FULL with townsfolk, then him doing his thing
@@ -878,17 +940,21 @@ return function(K: any)
 		s.glide({ -1.8, 4.6, 6.6 }, { -1.5, 4.55, 6.1 }, { 0.4, 3.5, 0 }, nil, { fov = 50 })
 	end)
 	shot("s22", 78, 84, "low, from the dark under the dock: dark beams overhead, the narrator crouch-walks in toward us, looking round", function(s)
-		-- round 3 (F22: the crouch pose's legs came straight at the lens as a cyan block): no crouch; he creeps in at a
-		-- slow walk, head low, framed waist-up from a low fixed lens under the deck, the joists across the top
-		-- (9:16 projection: head y 0.40 -> 0.29, the hips at the bottom edge the whole way)
+		-- round 4 (Fable: "stands upright in daylight, arms-out A-pose; fix: crouch-walk, hips down 1 stud, torso tilted
+		-- 30 deg, camera low inside the shade with a beam across the top, drop exposure"): the creep clip leans him in
+		-- ~25 deg from the root with his chin up and hands forward, looking left and right; a walk anim key sinks the
+		-- body 0.9 (R6 has no knees: the sunk feet stay below the frame, which holds him waist-up). Lens 2 up under
+		-- the deck, tilted up a little (9:16 projection: the far joist across the top at 0.82, head 0.14 -> 0.36 up,
+		-- hips at the bottom edge, the bright lake opening behind him); exposure -0.5 under the deck (fx "hook"), the
+		-- deck's own warm fill on his face.
 		s.set("beach")
-		s.fx("mid", { kind = "under" })
+		s.fx("hook", { kind = "under", shade = 0.5 })
 		local n = s.add("Narr", { pos = { -0.2, -0.2 }, face = "worried" })
 		n.walk(0, s.dur * 0.9, { -0.1, 2.2 })
-		n.look(0, 0, -10) -- head low under the beams
-		n.clip(0.15, "lookaround", { speed = 1.2 })
+		n.anim(0, "walk", { drop = 0.9 })
+		n.clip(0, "creep")
 		n.face(s.w(83), "confused") -- "crawled"
-		s.glide({ 0.7, 2.9, 7.0 }, { 0.6, 2.85, 6.7 }, { -0.2, 3.7, 0.6 }, { -0.2, 3.8, 1.4 }, { fov = 50 })
+		s.glide({ 0.6, 2.0, 6.6 }, { 0.5, 2.0, 6.2 }, { -0.2, 2.8, 1.0 }, { -0.2, 2.9, 1.4 }, { fov = 56 })
 	end)
 	shot("s23", 85, 89, "under the dock, 3/4 low: the narrator stoops and picks the flat stone up off the sand, gasping on THIS", function(s)
 		-- Fable: mirrored (lens on his right, the side the hand comes up), face kept to the lens
