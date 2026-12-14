@@ -399,7 +399,11 @@ return function(K: any)
 		-- the line from the lens to her face for the first 0.2 s; not recoil: its hands at her chest met his fingertip)
 		k.pose(0.2, "point_l")
 		k.face(0.3, "scared")
-		s.glide({ 0.1, 6.5, -7.0 }, { 0.1, 6.4, -6.6 }, { 0.1, 2.6, 1.5 }, nil, { fixed = true, fov = 50 })
+		-- camera pass 3 (F28: "no stone"): from 6.5 up the stone's path ran exactly behind the two arms (rays to the arms
+		-- and to the stone 20 studs out had the same slope). Lens 2.3 higher, a touch nearer and narrower: the stone climbs
+		-- between the heads above the arms (v 0.41 -> 0.20 for water at -3, 0.45 -> 0.24 at -4; arms v 0.55; heads
+		-- u 0.21 / 0.80, v 0.41 / 0.48)
+		s.glide({ 0.1, 8.8, -6.2 }, { 0.1, 8.7, -5.8 }, { 0.1, 2.4, 3.0 }, nil, { fixed = true, fov = 46 })
 		s.sfx(0.25, "tick")
 	end)
 	shot("s03b", 11, 13, "for forty years: old Gus sitting alone on the dock edge at night, the glowing stone skimming past him", function(s)
@@ -1386,7 +1390,11 @@ return function(K: any)
 		g.look(0.55, -25, 4) -- glances out after the stone, face still 3/4 to us
 		g.face(0.6, "shock")
 		-- glide fixed: the solver would swing the lens round to Wyn's face and lose the stone
-		s.glide({ -1.0, 7.5, -7.0 }, { -1.2, 7.0, -6.4 }, { 0.5, -2.0, 6.0 }, nil, { fov = 50, fixed = true })
+		-- camera pass 3 (F28: "no glowing stone or rings"): at y 7 the stone's path ran behind Wyn's release arm and Gus's
+		-- body (R6 arms make the pair one silhouette at chest height). Searched (9:16, both bodies as boxes, water at
+		-- -2.5..-4): a high lens behind Wyn's left shoulder looking down past them puts the stone above both shoulder
+		-- lines: stone 0.37,0.32 -> 0.21,0.08; Gus face 0.82,0.29 (46 deg off his facing); Wyn's back 0.41,0.56
+		s.glide({ -2.0, 10.0, -5.0 }, { -2.05, 9.9, -4.8 }, { 0.5, -3.0, 4.0 }, nil, { fov = 54, fixed = true })
 		s.sfx(0.05, "boom")
 	end)
 	shot("s37", 162, 164, "Wyn bolts down the dock, low and close, Bea frozen in shock far behind", function(s)
@@ -1807,7 +1815,10 @@ return function(K: any)
 		n.look(1.45, 0, 0)
 		n.face(1.5, "sly")
 		n.nod(1.7)
-		s.glide({ 0.8, 3.4, 7.2 }, { 0.7, 3.4, 5.6 }, { 0.7, 4.6, 0.6 }, nil, { fixed = true, fov = 62 })
+		-- camera pass 3 (F28: "small figure low in the frame, toss not readable"): nearer and narrower, aim lower so he sits
+		-- higher. 9:16: face 0.19-0.23 of the height (was 0.13-0.17), head v 0.46 (top third still clear for the card),
+		-- the stone u ~0.75-0.8 from the hand (v 0.78) to the top of the toss (v 0.46)
+		s.glide({ 1.0, 3.8, 5.8 }, { 0.9, 3.8, 4.9 }, { 0.85, 4.2, 0.6 }, nil, { fixed = true, fov = 56 })
 		s.sfx(0.75, "whoosh")
 		s.sfx(1.2, "tick")
 		s.sfx(1.7, "button") -- the end button right after "no."

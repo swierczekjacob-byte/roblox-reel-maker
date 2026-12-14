@@ -4334,7 +4334,14 @@ local function camPos(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 		end
 		pos = aim + off * (s._distFix or 1) * (s._armK or 1)
 	end
-	return pos + UP * (s._hFix or 0), aim, fov
+	pos += UP * (s._hFix or 0)
+	-- solver tilt (camera pass 3, F28 s11 s32 s52: a hat over the top edge was fixed by pulling the lens back x1.35-1.9,
+	-- so closes came out wide): the look turns up/down a few degrees about the lens, the size stays the written one
+	local tilt = s._tiltFix or 0
+	if tilt ~= 0 then
+		aim += UP * ((aim - pos).Magnitude * math.tan(math.rad(tilt)))
+	end
+	return pos, aim, fov
 end
 local function camAt(s: any, lt: number): (CFrame, number, number)
 	local pos, aim, fov = camPos(s, lt, s._yawFix or 0)
@@ -5062,6 +5069,9 @@ RunService:BindToRenderStep("ReelCam", Enum.RenderPriority.Last.Value + 50, func
 		c.CameraType = Enum.CameraType.Scriptable
 		c.FieldOfView = camWant.fov
 		c.CFrame = camWant.cf
+		if camWant.focus then
+			c.Focus = camWant.focus
+		end
 	end
 end)
 local function frame(t: number)
@@ -5080,10 +5090,9 @@ local function frame(t: number)
 		local spec = REC.sets and s.setName and REC.sets[s.setName]
 		applyLook(s.look or REC.look, spec ~= nil and spec.interior ~= nil, s)
 	end
-	if s._lens == nil then -- first frame of a shot: the arm fold needs a lens before the camera runs
-		local cf0 = camAt(s, lt)
-		s._lens = cf0.Position
-	end
+	-- the arm fold needs this frame's lens before the actors are posed (camera pass 3, F28 first-frame pops s31b s31c:
+	-- the first frame of a shot folded the arms against the lens the shot checks left behind, then snapped)
+	s._lens = camAt(s, lt).Position
 	for _, A in ipairs(s.actors) do
 		applyActor(s, A, lt)
 	end
@@ -5092,6 +5101,13 @@ local function frame(t: number)
 	end
 	applyPoofs(s, lt)
 	local env = { set = setCF(s), sets = SETS, cast = CAST, part = part, setFolder = set, ground = ground, OUT = OUT, W = W, look = curLook }
+	-- camera pass 3: an effect may report the thing the shot is about (env.key("stone", position)) so the lens checks
+	-- keep it in frame (a CanQuery = false effect part is invisible to every ray)
+	s._fxKeys = nil
+	env.key = function(name: string, p: Vector3)
+		s._fxKeys = s._fxKeys or {}
+		table.insert(s._fxKeys, { name = name, p = p })
+	end
 	local fxFn = s.fxName and REC.fx[s.fxName] or REC.fx.none
 	if fxFn then
 		fxFn(s, lt, s.fxParams or {}, env)
@@ -5106,10 +5122,14 @@ local function frame(t: number)
 	cardLabel.Text = card or ""
 	local cf, fov, focus = camAt(s, lt)
 	s._lens = cf.Position
-	camWant = { cf = cf, fov = fov }
+	camWant = { cf = cf, fov = fov, focus = cf * CFrame.new(0, 0, -focus) }
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.FieldOfView = fov
 	cam.CFrame = cf
+	-- camera pass 3 (F28 first-frame pops s19 s31b s31c): a Scriptable camera keeps its old Focus, and the engine
+	-- streams detail and refreshes lighting round Camera.Focus, so the first frame after a cut was lit for the last
+	-- place; Focus now sits on the subject every frame
+	cam.Focus = camWant.focus
 	-- light (kit 06_light): face key + rim per actor, then depth of field on the people in the shot
 	do
 		local list, heads = {}, {}
@@ -5188,13 +5208,25 @@ overlapP.FilterType = Enum.RaycastFilterType.Exclude
 local SOLVE_YAW = { 0, 20, -20, 40, -40, 60, -60, 90, -90, 120, -120, 180 }
 local SOLVE_DIST = { 1, 0.85, 1.15, 1.35, 1.6, 1.9 }
 local SOLVE_H = { 0, 0.8, -0.4, 1.6 }
+-- camera pass 3: a tilt (deg, + looks up so the heads drop in the frame) is tried before any pull-back, and a written
+-- close or MED never moves back past x1.15 (F28 s11 s32 s52 s62: "too wide, not a close"); FULL / WIDE are free
+local SOLVE_TILT = { 0, 5, -4 }
 local SOLVE_CANDS: { { number } } = {}
 for _, y in ipairs(SOLVE_YAW) do
 	for _, d in ipairs(SOLVE_DIST) do
 		for _, h in ipairs(SOLVE_H) do
-			table.insert(SOLVE_CANDS, { y, d, h, math.abs(y) / 90 + math.abs(math.log(d)) * 2.2 + math.abs(h) * 0.35 })
+			for _, tl in ipairs(SOLVE_TILT) do
+				table.insert(SOLVE_CANDS, { y, d, h, math.abs(y) / 90 + math.abs(math.log(d)) * 2.2 + math.abs(h) * 0.35 + math.abs(tl) * 0.05, tl })
+			end
 		end
 	end
+end
+local function solveDistCap(s: any): number
+	local o = s.camMove and s.camMove.o
+	if s._size == "WIDE" or s._size == "FULL" or (o and o.wide == true) then
+		return math.huge
+	end
+	return 1.16
 end
 table.sort(SOLVE_CANDS, function(p, q)
 	return p[4] < q[4]
@@ -5224,9 +5256,9 @@ local function headParts(rig: Model): { BasePart }
 	headPartsCache[rig] = l
 	return l
 end
-local function boxCorners(p: BasePart): { Vector3 }
+local function boxCorners(p: BasePart, size: Vector3?): { Vector3 }
 	local out = {}
-	local h = p.Size / 2
+	local h = (size or p.Size) / 2
 	for _, sx in ipairs({ -1, 1 }) do
 		for _, sy in ipairs({ -1, 1 }) do
 			for _, sz in ipairs({ -1, 1 }) do
@@ -5235,6 +5267,17 @@ local function boxCorners(p: BasePart): { Vector3 }
 		end
 	end
 	return out
+end
+-- camera pass 3 (F28 s11 s28c s31b s32 s52: "head cut" pulled closes back x1.35-1.9): an R6 Head PART is 2 x 1 x 1
+-- but the head drawn (SpecialMesh Head, scale 1.25) is a ~1.25 stud ball; at a close-up the 2-stud box was wider
+-- than the 9:16 crop, so every close read as a cut head. The checks use the drawn size.
+local function headShown(head: BasePart): Vector3
+	local m = head:FindFirstChildOfClass("SpecialMesh")
+	if m and m.MeshType == Enum.MeshType.Head then
+		local k = head.Size.Y * m.Scale.Y
+		return Vector3.new(math.min(head.Size.X * m.Scale.X, k), k, math.min(head.Size.Z * m.Scale.Z, k))
+	end
+	return head.Size
 end
 -- where a point lands in the delivered 9:16 crop: (x 0..1, y 0..1, in front of the lens)
 local function cropXY(cf: CFrame, fov: number, p: Vector3): (number, number, boolean)
@@ -5250,6 +5293,118 @@ local function cropXY(cf: CFrame, fov: number, p: Vector3): (number, number, boo
 	local ny = (l.Y / -l.Z) / th
 	local fx = 0.5 + nx / 2
 	return 0.5 + (fx - 0.5) / cropW, 0.5 - ny / 2, true
+end
+-- the shot's subject (camera pass 3, F28 s28c: the back of Gus's hat for the whole shot): the actor a push / orbit /
+-- drone aims at, the far actor of an over-the-shoulder, or the only actor meant to be seen
+local function subjectKey(s: any): string?
+	if s._subject ~= nil then
+		return s._subject or nil
+	end
+	local c = s.camMove
+	local k = nil
+	if c and type(c.target) == "table" and c.target.faces then
+		k = c.target.key
+	elseif c and c.kind == "ots" and type(c.a) == "table" then
+		k = c.a.key
+	else
+		local seen = {}
+		for _, A in ipairs(s.actors) do
+			if not A.away then
+				table.insert(seen, A.key)
+			end
+		end
+		k = #seen == 1 and seen[1] or nil
+	end
+	s._subject = k or false
+	return k
+end
+-- ============================================================ key props (camera pass 3)
+-- F28: the stone was out of frame on s03 s25 s25b s34 and the note text cropped on s58: the lens checks only knew
+-- faces. A key prop (a held or placed stone, bottle, letter, phone, sign, or what an effect reports by env.key) must be
+-- in the crop and not hidden behind a body wherever it is out: the solver scores it, the arm guard never moves in past
+-- it, and a shot whose prop never reaches the frame is logged (gate PROP). Opt out per shot with o.prop = false.
+local KEY_KINDS = { stone = true, bottle = true, letter = true, note = true, phone = true, sign = true }
+local function keyProps(s: any, lt: number): { any }
+	local out = {}
+	local o = s.camMove and s.camMove.o
+	if o and o.prop == false then
+		return out
+	end
+	local function addModel(name: string, m: Model?, hand: Instance?)
+		if not m or not m.Parent then
+			return
+		end
+		local cf, size = m:GetBoundingBox()
+		if (cf.Position - FAR.Position).Magnitude < 500 then
+			return -- parked: not in this shot (hidden or not shown yet)
+		end
+		local pts = { cf.Position }
+		if math.max(size.X, size.Y, size.Z) > 1.5 then -- a big flat thing (a note): its corners, pulled in 15%
+			local h = size * 0.425
+			pts = {}
+			for _, sx in ipairs({ -1, 1 }) do
+				for _, sy in ipairs({ -1, 1 }) do
+					for _, sz in ipairs({ -1, 1 }) do
+						table.insert(pts, (cf * CFrame.new(h.X * sx, h.Y * sy, h.Z * sz)).Position)
+					end
+				end
+			end
+		end
+		table.insert(out, { name = name, pts = pts, model = m, hand = hand })
+	end
+	for _, Pr in ipairs(s.props) do
+		if KEY_KINDS[Pr.kind] and s._propModels then
+			addModel(Pr.kind, s._propModels[Pr.n])
+		end
+	end
+	for _, A in ipairs(s.actors) do
+		local hk = lastKey(A.holds, lt)
+		if not A.away and hk and hk.v and KEY_KINDS[hk.v] then
+			local c = CAST[A.key]
+			addModel(hk.v, PROPS["held_" .. A.key], c and c.rig:FindFirstChild("Right Arm") or nil) -- the gripping hand never hides it
+		end
+	end
+	for _, k in ipairs(s._fxKeys or {}) do
+		table.insert(out, { name = k.name, pts = { k.p } })
+	end
+	return out
+end
+-- is the key prop in the crop (every point) and, when rays may be cast, not behind someone?
+local propRay = RaycastParams.new()
+propRay.FilterType = Enum.RaycastFilterType.Exclude
+propRay.IgnoreWater = true
+local function propSeen(cf: CFrame, fov: number, P: any, rays: boolean): boolean
+	for _, q in ipairs(P.pts) do
+		local x, y, front = cropXY(cf, fov, q)
+		if not front or x < 0.02 or x > 0.98 or y < 0.02 or y > 0.97 then
+			return false
+		end
+	end
+	if not rays then
+		return true
+	end
+	local c = Vector3.zero
+	for _, q in ipairs(P.pts) do
+		c += q
+	end
+	c /= #P.pts
+	local ex = lensIgnore()
+	if P.model then
+		table.insert(ex, P.model)
+	end
+	if P.hand then
+		table.insert(ex, P.hand)
+	end
+	propRay.FilterDescendantsInstances = ex
+	local r = workspace:Raycast(cf.Position, (c - cf.Position) * 0.97, propRay)
+	local h = r and r.Instance
+	if h and h:IsA("BasePart") and not seeThru(h) then
+		local m = h:FindFirstAncestorOfClass("Model")
+		if m and m:FindFirstChildOfClass("Humanoid") then
+			return false -- behind a body or an arm (F28 s03: the stone ran behind the two arms)
+		end
+	end
+	return true
 end
 -- ============================================================ arm-span guard (engine pass, Dec 14)
 -- An R6 body is 4 studs across the arms. In a 9:16 crop a MED-ish framing (torso under ~80% of the width, most of
@@ -5356,7 +5511,28 @@ local function armFix(s: any, times: { number })
 			s._armK = k
 		end
 	end
+	-- key props seen with the written lens stay seen (camera pass 3, F28 s25 s25b: the move in lost the stone at the
+	-- chest; s58: the narrowed lens cropped the note's text)
+	local function propsIn(): { [string]: boolean }
+		local seen = {}
+		for _, tm in ipairs(times) do
+			local cf, fov = camAt(s, tm)
+			for j, P in ipairs(s._propsAt and s._propsAt[tm] or {}) do
+				if propSeen(cf, fov, P, false) then
+					seen[tm .. ":" .. j] = true
+				end
+			end
+		end
+		return seen
+	end
+	local propBase = propsIn()
 	local function closeOk(): boolean -- every head in with hat room, in the top half, the lens not in anyone's face
+		local now = propsIn()
+		for k in pairs(propBase) do
+			if not now[k] then
+				return false
+			end
+		end
 		for _, tm in ipairs(times) do
 			if not headsIn(s, tm) then
 				return false
@@ -5443,9 +5619,9 @@ local function subjectsNow(s: any, lt: number): { any }
 			local hc = head.Position
 			local r, u, f = head.CFrame.RightVector, head.CFrame.UpVector, head.CFrame.LookVector
 			local corners = {}
-			local headCorners = boxCorners(head)
+			local headCorners = boxCorners(head, headShown(head))
 			for _, hp in ipairs(headParts(c.rig)) do
-				for _, q in ipairs(boxCorners(hp)) do
+				for _, q in ipairs(boxCorners(hp, hp == head and headShown(head) or nil)) do
 					table.insert(corners, q)
 				end
 			end
@@ -5455,6 +5631,8 @@ local function subjectsNow(s: any, lt: number): { any }
 				ownIgnore = ownIgnore(c.rig),
 				w = string.match(A.key, "^C%d") and 0.5 or 1,
 				look = actorCF(s, A, lt).LookVector,
+				headLook = f,
+				subject = subjectKey(s) == A.key,
 				pos = hc,
 				face = { hc + f * 0.55, hc + f * 0.5 + r * 0.38 + u * 0.15, hc + f * 0.5 - r * 0.38 + u * 0.15, hc + f * 0.5 - u * 0.5 },
 				corners = corners,
@@ -5544,6 +5722,15 @@ local function solveScore(s: any, lt: number, subs: { any }, close: boolean): (n
 			pen += 10 * sb.w
 			why = why or (sb.key .. " face covered")
 		end
+		-- the subject's face itself (head turn and tilt in) toward the lens within ~75 deg, so a high lens over a lowered
+		-- head never films the hat top (camera pass 3, F28 s28c)
+		if sb.subject then
+			local to = camP - sb.pos
+			if to.Magnitude > 0.1 and sb.headLook:Dot(to.Unit) < 0.26 then
+				pen += 8
+				why = why or (sb.key .. " face turned from the lens")
+			end
+		end
 		-- whole head and hat in the crop; a close-up may lose the hat, never the head itself
 		do
 			for _, q in ipairs(close and sb.headCorners or sb.corners) do
@@ -5554,6 +5741,12 @@ local function solveScore(s: any, lt: number, subs: { any }, close: boolean): (n
 					break
 				end
 			end
+		end
+	end
+	for _, P in ipairs(keyProps(s, lt)) do
+		if not propSeen(cf, fov, P, true) then
+			pen += 5
+			why = why or (P.name .. " out of frame or hidden")
 		end
 	end
 	return pen, why
@@ -5567,15 +5760,17 @@ local function checkShot(s: any)
 	local times = { 0, math.min(s.dur * 0.2, endT), s.dur * 0.5, endT }
 	-- poses and subjects per time do not depend on the camera: pose once per time, try every candidate there
 	local subsAt = {}
+	s._propsAt = {}
 	for i, tm in ipairs(times) do
 		frame(s.t0 + tm)
 		subsAt[i] = subjectsNow(s, tm)
+		s._propsAt[tm] = keyProps(s, tm)
 	end
 	-- o.fixed: the move is exact (an effect is staged in front of it); the solver may not swing it round its far
 	-- aim point (run F10: a 40-stud lake glide swung ~15 studs sideways and lost the hook stone)
 	local fixed = s.camMove and s.camMove.o and s.camMove.o.fixed
 	-- arm-span guard first (pure maths, no lens move for glides), then the solver keeps it (arms count 3 in its score)
-	s._yawFix, s._distFix, s._hFix = 0, 1, 0
+	s._yawFix, s._distFix, s._hFix, s._tiltFix = 0, 1, 0, 0
 	do -- the guard skips the opening frame of a crash zoom (a wide first frame that snaps in is meant)
 		local gt = { times[3], times[4] }
 		local early = false
@@ -5596,8 +5791,12 @@ local function checkShot(s: any)
 	s._armsOn = not fixed and s.camMove ~= nil and not (s.camMove.o and s.camMove.o.arms == false) and s.camMove.kind ~= "ots"
 	local function solve(): (any, number, string?, string?)
 		local best, bestPen, bestWhy, firstWhy = nil, math.huge, nil, nil
+		local cap = solveDistCap(s)
 		for ci, cnd in ipairs(fixed and {} or SOLVE_CANDS) do
-			s._yawFix, s._distFix, s._hFix = cnd[1], cnd[2], cnd[3]
+			if cnd[2] > cap then
+				continue
+			end
+			s._yawFix, s._distFix, s._hFix, s._tiltFix = cnd[1], cnd[2], cnd[3], cnd[5]
 			local pen, why = 0, nil
 			for i, tm in ipairs(times) do
 				frame(s.t0 + tm)
@@ -5633,15 +5832,38 @@ local function checkShot(s: any)
 		best, bestPen, bestWhy, firstWhy = solve()
 	end
 	if best then
-		s._yawFix, s._distFix, s._hFix = best[1], best[2], best[3]
+		s._yawFix, s._distFix, s._hFix, s._tiltFix = best[1], best[2], best[3], best[5]
 	elseif fixed then
-		s._yawFix, s._distFix, s._hFix = 0, 1, 0
+		s._yawFix, s._distFix, s._hFix, s._tiltFix = 0, 1, 0, 0
 		bestPen = 0
 	end
 	if bestPen == 0 and best and best[4] > 0 then
-		log("gate SOLVE", s.id, firstWhy or "?", string.format("-> yaw %d, distance x%.2f, height %+.1f", best[1], best[2], best[3]))
+		log("gate SOLVE", s.id, firstWhy or "?", string.format("-> yaw %d, distance x%.2f, height %+.1f, tilt %+d", best[1], best[2], best[3], best[5]))
 	elseif bestPen > 0 then
-		log("gate SOLVE", s.id, "NOT CLEAN", bestWhy or "?", string.format("(best: yaw %d, distance x%.2f, height %+.1f, score %d)", best and best[1] or 0, best and best[2] or 1, best and best[3] or 0, bestPen))
+		log("gate SOLVE", s.id, "NOT CLEAN", bestWhy or "?", string.format("(best: yaw %d, distance x%.2f, height %+.1f, tilt %+d, score %d)", best and best[1] or 0, best and best[2] or 1, best and best[3] or 0, best and best[5] or 0, bestPen))
+	end
+	-- key props with the lens as solved (fixed lenses too): never in frame, or out at some checked times (camera pass 3)
+	do
+		local seen, tot, outAt = {}, {}, {}
+		for _, tm in ipairs(times) do
+			frame(s.t0 + tm)
+			local cf, fov = camAt(s, tm)
+			for _, P in ipairs(keyProps(s, tm)) do
+				tot[P.name] = (tot[P.name] or 0) + 1
+				if propSeen(cf, fov, P, true) then
+					seen[P.name] = (seen[P.name] or 0) + 1
+				else
+					outAt[P.name] = (outAt[P.name] and outAt[P.name] .. ", " or "") .. string.format("%.2f", tm)
+				end
+			end
+		end
+		for name, n in pairs(tot) do
+			if not seen[name] then
+				log("gate PROP", s.id, name, "never in frame (or always behind someone) at the", n, "checked times")
+			elseif outAt[name] then
+				log("gate PROP", s.id, name, "out of frame or hidden at", outAt[name], "s")
+			end
+		end
 	end
 	-- actors at the middle of the shot: facing the camera side, not hidden, not inside anything
 	local mid = s.dur * 0.5
