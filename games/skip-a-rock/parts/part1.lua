@@ -932,25 +932,29 @@ return function(K: any)
 	-- the frame height, no head behind another).
 	shot("s29", 122, 124, "young Gus and Wyn cheering and jumping at the festival", function(s)
 		s.set("beach", "flash")
-		local b = s.add("YWyn", { pos = { -1.2, 2.6 }, yaw = 10, face = "laugh" }) -- near, screen right
-		local a = s.add("YGus", { pos = { 0.9, 0.6 }, yaw = -10, face = "joy" }) -- far, screen left (F19: Wyn sank by the pebbles)
-		b.clip(0, "pump")
-		a.clip(0.08, "pump")
+		-- F21: the pump clip's overhead arms fold inward over Wyn's face (overhead z flips): the stock cheer emote throws
+		-- them outward. Wyn moved off the sandcastle (it stood 1.3 studs from him, in the lower right of every frame).
+		local b = s.add("YWyn", { pos = { -0.4, 2.8 }, yaw = 10, face = "laugh" }) -- near, screen right
+		local a = s.add("YGus", { pos = { 1.2, 0.4 }, yaw = -10, face = "joy" }) -- far, screen left, 2.9 studs off
+		b.emote(0, "cheer")
+		a.emote(0.08, "cheer")
 		a.jump(0.05, 1.2)
 		b.jump(0.3, 1.0)
-		s.glide({ -0.1, 3.9, 9.0 }, { -0.2, 3.8, 8.3 }, { -0.2, 3.5, 1.2 }, nil, { fov = 56 })
+		s.glide({ 0.4, 3.9, 9.0 }, { 0.3, 3.8, 8.3 }, { 0.3, 3.5, 1.2 }, nil, { fov = 56 }) -- sandcastle 25 deg off: out
 		s.sfx(0.05, "pop")
 	end)
 	shot("s30", 125, 129, "young Gus proud in front, his best friend Wyn waving over his shoulder", function(s)
 		s.set("beach", "flash")
-		local g = s.add("YGus", { pos = { 0.4, 2.6 }, yaw = -12, pose = "cross", face = "proud" })
-		local w = s.add("YWyn", { pos = { -1.7, 0.7 }, yaw = 15, face = "grin" })
+		-- F21: Wyn stood right behind the sandcastle (-2.2, 3.4), its towers cut both boys' legs: both moved to the +x
+		-- side and the lens with them, so the sandcastle sits 24 deg off the lens axis (out of frame)
+		local g = s.add("YGus", { pos = { 1.1, 2.6 }, yaw = -12, pose = "cross", face = "proud" })
+		local w = s.add("YWyn", { pos = { -1.2, 0.4 }, yaw = 15, face = "grin" })
 		g.nod(0.3)
 		g.look(0.55, 25, 0) -- glances back at his best friend
 		g.face(0.55, "grin")
 		w.emote(0, "wave")
 		w.jump(0.2, 0.6)
-		s.glide({ 0.8, 4.0, 8.6 }, { 0.7, 3.9, 7.9 }, { -0.3, 3.6, 1.4 }, nil, { fov = 56 })
+		s.glide({ 1.6, 4.0, 8.8 }, { 1.5, 3.9, 8.1 }, { 0.0, 3.6, 1.4 }, nil, { fov = 56 })
 	end)
 	shot("s31", 130, 133, "Wyn tossing the stone up and catching it", function(s)
 		s.set("beach", "flash")
@@ -968,22 +972,32 @@ return function(K: any)
 	shot("s31x", 134, 139, "Wyn holds the stone up high at the water's edge, young Gus amazed behind him, the huge lake behind them (low)", function(s)
 		-- was shot from the lake side: the beach stall roof filled 70% of the frame and a light-string pole cut through
 		-- both boys (F18 32.5-33.5 s). Now from the land side, low, the open lake filling the background.
+		-- F21 (NOT CLEAN, face covered): cheer + pump folded his arm over his face from the low lens. Now one arm only:
+		-- the stone hand straight up (wave pose) and Wyn turned 35 deg to his right, so that arm sits on the far side of
+		-- his head from the lens and the stone shows above it, face clear. Gus at his left shoulder, a step back,
+		-- amazed, looking up at it. Sandcastle (-2.2, 3.4) is out at the lower right corner, not in front.
 		s.set("beach", "flash")
-		local w = s.add("YWyn", { pos = { 0.6, 2.6 }, yaw = -12, pose = "cheer", face = "grin", hold = "stone" })
-		local g = s.add("YGus", { pos = { -1.4, 0.6 }, yaw = -35, face = "gasp" }) -- behind, turned to Wyn
-		w.clip(0, "pump", { speed = 0.55 })
-		g.face(0.5, "grin")
-		g.clip(0.45, "clap")
-		s.glide({ -0.3, 2.7, 8.8 }, { -0.3, 2.6, 8.0 }, { -0.3, 4.1, 1.0 }, nil, { fov = 58 }) -- low: the hero up-angle
+		local w = s.add("YWyn", { pos = { 0.9, 2.6 }, yaw = -35, pose = "wave", face = "grin", hold = "stone" })
+		local g = s.add("YGus", { pos = { -1.3, 0.6 }, yaw = "YWyn", pose = "shock", face = "gasp" }) -- 3 studs off
+		w.look(0.1, 0, 14) -- chin up toward the stone (the face stays to the low lens)
+		w.jump(0.55, 0.5)
+		w.face(0.6, "determined")
+		g.look(0.15, 0, 18) -- up at the stone
+		g.face(0.5, "joy")
+		g.jump(0.7, 0.6)
+		s.glide({ 0.8, 2.3, 10.0 }, { 0.8, 2.4, 9.3 }, { 0.6, 3.9, 1.6 }, nil, { fov = 58 }) -- low: the hero up-angle
 	end)
 	shot("s31b", 140, 143, "young Gus and Wyn grin at each other", function(s)
 		s.set("beach", "flash")
 		-- F19 CLIPs: Gus inside Wyn's arm and in the StallC at {2.8, -0.4}: now 2.8 studs apart on the dry strip
-		local b = s.add("YWyn", { pos = { -0.9, 2.4 }, yaw = -35, face = "laugh", hold = "stone" })
-		local a = s.add("YGus", { pos = { 1.1, 0.4 }, yaw = 35, face = "grin" })
+		-- F21: CLIP YGus head in Wyn's right arm (2.8 studs apart, the arm swung at him) and Gus side/back on: now
+		-- 3.5 apart, Gus turned 50 deg to Wyn (3/4 to the lens) laughing, Wyn's head turned to Gus
+		local b = s.add("YWyn", { pos = { -1.4, 2.6 }, yaw = -30, face = "laugh", hold = "stone" })
+		local a = s.add("YGus", { pos = { 1.2, 0.6 }, yaw = 50, face = "grin" })
 		b.clip(0, "talk")
 		b.talk(0, s.dur)
-		a.clip(0, "clap")
+		b.look(0.05, -25, 0)
+		a.emote(0, "laugh")
 		a.nod(0.15)
 		s.glide({ -0.5, 4.0, 8.6 }, { -0.5, 3.9, 8.0 }, { 0, 3.6, 1.3 }, nil, { fov = 56 })
 	end)
@@ -1000,11 +1014,13 @@ return function(K: any)
 		-- facing the thrower at the end, seen from his spot: two near (one each side), one in the middle, two at the back,
 		-- each doing something different; the dock, shore and town behind them. Same place as the throw (no extra whoosh).
 		s.set("dockout", "flash")
-		local b = s.add("Bea", { pos = { -1.1, -1.0 }, yaw = -8, face = "happy" })
-		local d = s.add("C4", { pos = { 1.5, -2.4 }, yaw = 8, face = "joy" })
-		local c = s.add("C2", { pos = { -0.2, -4.2 }, face = "laugh" })
-		local e = s.add("C1", { pos = { -2.6, -6.2 }, yaw = -12, face = "grin" })
-		local f = s.add("C3", { pos = { 2.8, -6.4 }, yaw = 12, face = "happy" })
+		-- F21: CLIPs (Bea and C2 inside C4's clapping arm, 2.5-2.9 studs apart): every pair now >= 3.1 studs apart.
+		-- Lens 2 studs higher so the three rows read and the dock-end barrel (1.5, 2.6) drops out under the frame.
+		local b = s.add("Bea", { pos = { -1.6, -0.8 }, yaw = -8, face = "happy" })
+		local d = s.add("C4", { pos = { 1.6, -2.0 }, yaw = 8, face = "joy" })
+		local c = s.add("C2", { pos = { -0.4, -4.4 }, face = "laugh" })
+		local e = s.add("C1", { pos = { -2.8, -6.6 }, yaw = -12, face = "grin" })
+		local f = s.add("C3", { pos = { 2.6, -6.8 }, yaw = 12, face = "happy" })
 		b.emote(0, "wave")
 		d.clip(0.05, "clap")
 		d.jump(0.25, 0.9)
@@ -1012,16 +1028,19 @@ return function(K: any)
 		e.clip(0.15, "clap")
 		f.clip(0, "pump")
 		f.jump(0.5, 0.8)
-		s.glide({ 0.0, 6.4, 5.6 }, { 0.0, 6.2, 4.9 }, { 0, 3.4, -4.0 }, nil, { fov = 58 })
+		s.glide({ 0.0, 8.4, 5.8 }, { 0.0, 8.2, 5.1 }, { 0, 3.0, -4.0 }, nil, { fov = 58 })
 	end)
 	-- ACTION (refs: MED mid-pose -> INS object -> reaction): wind-up and release close on Wyn, then the stone itself
 	-- skipping away between the two boys. The stone glows here too: the same stone the narrator sees at night, and a
 	-- plain grey stone did not read on the day water.
 	shot("s33", 152, 156, "Wyn winds up and throws from the dock end (wind-up close, the stone leaves his hand), young Gus behind", function(s)
 		s.set("dockout", "flash")
-		-- Wyn stands left of the stone's path (it launches at x 0), so his body never hides it
-		local w = s.add("YWyn", { pos = { -1.2, 0.3 }, face = "determined", hold = "stone" })
-		local g = s.add("YGus", { pos = { 0.4, -3.3 }, yaw = 10, face = "worried" }) -- behind, past Wyn's left shoulder
+		-- F21: lens on his LEFT (yaw 50): the stone hand wound back behind his body (no stone seen) and Gus fell out of
+		-- frame. Now from his right front (the throwing side: the stone hand 2.7 studs from the lens on the wind-up),
+		-- pulling out to 7 studs; Wyn 1.8 studs back from the end props (lamp/barrel/box at z 2.6-3.6, all outside the
+		-- frustum from here) and Gus behind on the far side of the lens axis, clear of Wyn's silhouette (screen x ~0.1-0.2)
+		local w = s.add("YWyn", { pos = { -1.0, -1.5 }, face = "determined", hold = "stone" })
+		local g = s.add("YGus", { pos = { -1.6, -4.8 }, yaw = -15, face = "worried" })
 		local sp = 1.0 / math.max(s.dur * 0.67, 0.7) -- release (clip 0.55) on "left"
 		w.clip(0, "throw", { speed = sp })
 		w.hold(0.55 / sp, nil)
@@ -1029,21 +1048,26 @@ return function(K: any)
 		g.clip(0, "clap", { speed = 0.6 })
 		g.face(0.55 / sp, "gasp")
 		s.fx("skip", { t = -0.55 / sp, speed = 12, size = 1.6, glow = true })
-		s.push(w, 4.4, 6.2, { yaw = 50, h = 0.1 }) -- wind-up close, pulls out on the release
+		s.push(w, 4.4, 7.0, { yaw = -50, h = 0.4 }) -- wind-up close on the stone hand, pulls out on the release
 		s.sfx(0.55 / sp, "whoosh")
 		s.sfx(s.dur, "riser", { length = s.dur }, -3) -- rises through the throw, ends on the cut
 	end)
 	shot("s34", 157, 161, "behind the boys at the dock end: the glowing stone skipping away between them, rings on the lake", function(s)
 		s.set("dockout", "flash")
-		s.fx("skip", { t = 0.1, speed = 13, size = 1.8, glow = true }) -- two touch-downs (rings) inside the shot
-		local w = s.add("YWyn", { pos = { -1.2, 0.3 }, pose = "release", face = "determined", away = true })
-		local g = s.add("YGus", { pos = { 1.6, 0.6 }, yaw = 115, pose = "shock", face = "gasp" }) -- turned to Wyn: 3/4 face
+		-- F21: hat, backs and the barrel filled ~60% of the frame, the stone a blob under the caption; CLIP YGus in the
+		-- dock-end Barrel (1.5, 2.6). Now the lens is 4 studs further back and ~4 up on the shore side, pitched down at
+		-- the water: the boys stand at the side edges (screen x ~0.1 / 0.9, >= 3.2 studs from lamp and barrel), the
+		-- stone (from 0.4 s into its flight: already skimming) and both rings run up the middle in the UPPER half
+		-- (projected screen y 0.43 -> 0.21; rings at 0.44 and 0.31)
+		s.fx("skip", { t = 0.4, speed = 13, size = 1.8, glow = true })
+		local w = s.add("YWyn", { pos = { -1.9, -0.4 }, pose = "release", face = "determined", away = true })
+		local g = s.add("YGus", { pos = { 1.9, -0.6 }, yaw = 115, pose = "shock", face = "gasp" }) -- turned to Wyn: 3/4 face
 		w.look(0.2, 0, 8) -- watches it go
 		g.look(0.3, -45, 5) -- head snaps out to the lake after the stone
 		g.face(0.45, "shock")
 		-- over Wyn's right shoulder: Wyn left, Gus right, the stone's path down the gap between them (glide fixed: the
 		-- solver would swing the lens round to Wyn's face and lose the stone)
-		s.glide({ 0.3, 5.0, -5.2 }, { 0.3, 4.8, -4.6 }, { 0.1, 2.2, 12 }, { 0.1, 2.0, 14 }, { fov = 56, fixed = true })
+		s.glide({ 0.2, 8.8, -9.4 }, { 0.2, 8.4, -8.6 }, { 0.0, -2.6, 6.0 }, { 0.0, -2.6, 7.0 }, { fov = 56, fixed = true })
 		s.crash(0.05, 0.85)
 		s.sfx(0.05, "boom")
 	end)
@@ -1075,16 +1099,22 @@ return function(K: any)
 		g.shakeHead(0.1)
 		g.pose(0.4, "crouch")
 		g.look(0.45, 0, 10) -- head back up to us, tears
-		s.push(g, "MCU", 4.4, { yaw = 15, h = 0.5 })
+		s.push(g, 6.6, 5.6, { yaw = 15, h = 0.9 }) -- F21: near arm huge at the lens: 2 studs back, the sink to his knees in frame
 	end)
 	shot("s40", 173, 176, "old Gus alone on the dock edge, sitting, a stone in his hand he will not throw", function(s)
 		s.set("dockout")
+		-- F21: static over all six frames, the near arm a block at the lens edge. Now he lifts the stone up in front of
+		-- him (give), looks down at it, shakes his head, lowers it and slumps; a slow push-in from a touch higher.
 		local g = s.add("Gus", { yaw = 180, pose = "hold", face = "sad", hold = "stone" })
 		g.anim(-1, "sit", { drop = 1.2 })
-		g.look(0, 0, -6) -- down at the stone
+		g.look(0, 0, -4)
+		g.act(0.05, "give", 0.4) -- lifts the stone to look at it, then back down
+		g.look(0.1, 0, -16) -- down at the stone in his hands
+		g.face(0.3, "cry")
 		g.shakeHead(0.35)
-		g.look(0.6, 0, 6)
-		s.push(g, "MED", 6.2, { side = -1, yaw = 35, h = 0 })
+		g.pose(0.6, "slump") -- lowers it, shoulders drop
+		g.look(0.65, 0, 4)
+		s.push(g, 7.4, 6.0, { side = -1, yaw = 30, h = 0.6 })
 	end)
 	-- CLIMAX (team-climax, F19 review: "no action at 44-46 s, the stone never seen skimming away, a sign-only shot,
 	-- plaza groups in a front-facing line, the hero's face behind his own arm at the end"). Rules used below:
