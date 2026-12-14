@@ -553,6 +553,7 @@ do
 				st.Parent = stars
 			end
 			stars.Parent = f
+			sg.Parent = p
 			card, gui, grad = p, sg, g
 			table.insert(LIGHT.made, p)
 		end
