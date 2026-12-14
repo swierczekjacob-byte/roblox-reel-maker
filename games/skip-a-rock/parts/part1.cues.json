@@ -305,9 +305,8 @@
     "t": 37.379999999999995
   },
   {
-    "auto": true,
     "gain_db": 0,
-    "kind": "zip",
+    "kind": "whoosh",
     "params": {},
     "seed": 41,
     "t": 38.300000000000004
