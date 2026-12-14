@@ -3528,7 +3528,8 @@ local function propModel(kind: string): Model
 		-- P2F1: the letters on a SurfaceGui faced away from the lens: a billboard on the stone always reads
 		local bb = Instance.new("BillboardGui")
 		bb.Size = UDim2.fromScale(0.8, 0.4)
-		bb.StudsOffsetWorldSpace = Vector3.new(0, 0.12, 0)
+		bb.StudsOffsetWorldSpace = Vector3.new(0, 0.45, 0) -- P2F2 blank: the label sat inside the stone
+		bb.AlwaysOnTop = true
 		bb.LightInfluence = 0.3
 		bb.Parent = main
 		local l = Instance.new("TextLabel")
