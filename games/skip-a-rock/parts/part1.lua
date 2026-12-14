@@ -369,13 +369,17 @@ return function(K: any)
 	end)
 	shot("s01b", 4, 6, "the narrator's shocked face at night, the glowing stone skipping across the lake right behind him", function(s)
 		s.set("dockout", "night")
-		s.fx("skip", { t = 0.6, glow = true, speed = 8, size = 3 })
+		-- camera pass 4 (F29 PROP: the stone ran behind his body or under the frame the whole shot): at this size the
+		-- head fills the 9:16 width, so the stone is seen only far out at eye height beside his head. 9:16 projection:
+		-- lens 2.1 over his head, crash 0.7 (was 0.55: the head filled the frame), the stone 18-24 studs out and 2 to
+		-- the right of the old lane: head u 0.50 v 0.32, stone u 0.76-0.87 v 0.34-0.37 for the whole shot
+		s.fx("skip", { t = 2.0, glow = true, speed = 8, size = 3, x = 2 })
 		local n = s.add("Narr", { pos = { -1.8, -1 }, yaw = 180, face = "gasp" })
 		n.act(0.2, "shock", 0.45) -- round 3 (F22: the recoil forearms were two big blocks over his chest): arms flung out
 		n.look(0.22, 40, 8) -- whips round to look over his shoulder at it
 		n.face(0.25, "shock")
-		s.push(n, "MCU", 4.2, { yaw = 0, h = 0.9, roll = -5 })
-		s.crash(0.02, 0.55)
+		s.push(n, "MCU", 4.2, { yaw = 0, h = 2.2, roll = -5 })
+		s.crash(0.02, 0.7)
 		s.shake(0.02, 0.03, 0.25)
 		s.sfx(0.02, "whoosh")
 		s.sfx(0.3, "tick")
@@ -418,7 +422,9 @@ return function(K: any)
 		-- projection: face u 0.42 v 0.33, hat top v 0.21, his shoulders v ~0.37 (left one at u 0.79), the lake up to the
 		-- horizon at v 0.16; the stone (z 10 -> 23 in the shot) at u 0.73-0.76, v 0.41 -> 0.28, open water right of his
 		-- head. He sags (slump), shakes his head on "forty", then glances round toward it on "years".
-		s.fx("skip", { t = 0.6, glow = true, speed = 14, size = 2, x = 1.4 })
+		-- camera pass 4 (F29 PROP: from 0.5 s the stone ran behind his right arm, whose top sits at v 0.36 in the F29
+		-- frame): thrown a second earlier, so it is already 22-36 studs out, above the shoulder line: u 0.70, v 0.32 -> 0.26
+		s.fx("skip", { t = 1.6, glow = true, speed = 14, size = 2, x = 1.4 })
 		local g = s.add("Gus", { pos = { -0.6, 1.3 }, yaw = 190, pose = "slump", face = "sad" })
 		g.anim(-1, "sit", { drop = 2 })
 		g.look(0, 0, 4)
@@ -445,12 +451,14 @@ return function(K: any)
 	-- Tick. Tick. Tick: three words, three places, growing each time (one kid, two townsfolk, the whole plaza)
 	shot("s06b", 20, 20, "Tick: a kid on the dock at night flinches, the glowing stone skipping behind her", function(s)
 		s.set("dockout", "night")
-		s.fx("skip", { t = 0.6, glow = true, speed = 10, size = 1.5 }) -- close behind her shoulder (was 48 studs out)
+		-- camera pass 4 (F29 PROP: the stone was behind her body the whole shot): lens 2.1 over her head, straight on, the
+		-- stone already 37-43 studs out (bigger so it reads): head u 0.50 v 0.32, stone u 0.23 -> 0.14, v 0.36 -> 0.29
+		s.fx("skip", { t = 2.0, glow = true, speed = 14, size = 2.2, x = 1 })
 		local k = s.add("Kid2", { pos = { -1.4, 0 }, yaw = 165, face = "scared" })
 		k.jump(0.02, 0.4)
 		k.act(0.02, "shock", 0.4) -- round 3 (F22: crossed forearms covered her whole torso): arms flung out, head down
 		k.look(0.1, 45, -8)
-		s.push(k, "MCU", 4.4, { yaw = 15, roll = 6 })
+		s.push(k, "MCU", 4.4, { yaw = 0, h = 2.2, roll = 6 })
 		s.crash(0.02, 0.85)
 		s.sfx(0, "tock", nil, -1)
 	end)
@@ -909,7 +917,10 @@ return function(K: any)
 		k.face(s.w(46), "scared") -- "grounded"
 		k.act(s.w(46), "recoil", 0.35)
 		-- round 3 (F22: wall above and floor below took half the frame): a step closer, level
-		s.push({ 0.15, 3.4, -0.6 }, 6.0, 5.4, { yaw = -15, h = 0.7, roll = 0 })
+		-- camera pass 4 (F29 PROP "stone never in frame"): the stone in his hand at his outer side sat past the left
+		-- frame edge (u -0.16). Lens round to his front-right (yaw -40), aimed 0.85 nearer him and a touch further back:
+		-- 9:16 projection: stone u 0.13-0.16 v 0.78, his head u 0.48 v 0.43, hers u 0.72 v 0.38
+		s.push({ 1.0, 3.4, -0.6 }, 6.5, 6.0, { yaw = -40, h = 0.7, roll = 0 })
 		s.sfx(0.1, "bonk")
 	end)
 	shot("s15", 49, 50, "close, a little above: the kid slumped on his bed crying, the stone in his hands in his lap", function(s)
@@ -1313,7 +1324,9 @@ return function(K: any)
 		s.set("beach", "flash")
 		local w = s.add("YWyn", { pose = "hold", face = "determined", hold = "stone" })
 		w.clip(0, "examine", { speed = 1.5 })
-		s.push(w, "MCU", 4.2, { yaw = -20, h = -0.5 })
+		-- camera pass 4 (F29 PROP: the held stone sat on the left edge, u ~0.12, cut by the crash): lens 10 deg further
+		-- round to his stone hand, so the stone comes in beside his chin (projected u +0.2, F29 frame calibrated)
+		s.push(w, "MCU", 4.2, { yaw = -30, h = -0.5 })
 		s.crash(0.05, 0.85)
 		s.sfx(0.05, "boom")
 	end)
@@ -1369,7 +1382,10 @@ return function(K: any)
 		st.turn(rel, 600, 0.3)
 		st.hide(rel + 0.3)
 		s.fx("skip", { t = -rel, speed = 12, size = 1.6, glow = true })
-		s.push(w, 4.4, 5.2, { yaw = -50, h = 0.4 }) -- close on the stone hand through the release
+		-- camera pass 4 (F29 PROP: the wind-up hand swung out of the left edge, then the stone flew out right): a touch
+		-- wider and at eye height, so the stone hand stays in through the wind-up (projected: in frame ~0.45 s of the
+		-- hand + thrown stone, was ~0.3)
+		s.push(w, 5.2, 5.8, { yaw = -50, h = 1.2 }) -- close on the stone hand through the release
 		s.sfx(rel, "whoosh")
 		s.sfx(s.dur, "riser", { length = s.dur }, -3) -- rises through the throw, ends on the cut
 	end)
@@ -1384,7 +1400,11 @@ return function(K: any)
 		-- off), no crash zoom (it cut the stone's path). Projected: Wyn head 0.18,0.38, Gus head 0.77,0.22, the stone
 		-- running up the middle 0.44,0.45 -> 0.37,0.24 with both rings on its path (0.42,0.45 / 0.37,0.28).
 		-- Slower stone (11) so it stays in frame for the whole shot.
-		s.fx("skip", { t = 0.4, speed = 11, size = 1.6, glow = true })
+		-- camera pass 4 (F29 PROP at 0 s; F29 frames: the stone was hidden behind the boys' arms for the first ~0.2 s
+		-- and left the top-left corner by the end): thrown 0.35 s earlier, slower, 1.2 to the left, so it starts clear
+		-- of both silhouettes and stays in: projected u 0.25 -> 0.13, v 0.35 -> 0.12 (F29 frames ran ~0.06 up-left of
+		-- the projection: still in)
+		s.fx("skip", { t = 0.75, speed = 6, size = 1.6, glow = true, x = -1.2 })
 		local w = s.add("YWyn", { pos = { -1.4, -1.6 }, yaw = -6, pose = "release", face = "determined", away = true })
 		local g = s.add("YGus", { pos = { 1.0, 0.4 }, yaw = "YWyn", pose = "shock", face = "gasp" })
 		w.look(0.2, 0, 6) -- watches it go
@@ -1504,12 +1524,15 @@ return function(K: any)
 	shot("s44", 184, 189, "the narrator winds up and throws at night, the small glowing stone skims low over the water toward the lens", function(s)
 		s.set("dockout", "night")
 		local sp = 1.25 -- release at 0.44 s
-		s.fx("skip", { t = -0.55 / sp, glow = true, speed = 9, size = 1.0 })
+		-- camera pass 4 (F29 PROP: the stone dropped out of the bottom of the 34-deg frame 0.1 s after the release): a
+		-- slower skim and a wider lens that tilts further down onto the water as he follows through: projected face top
+		-- v 0.07-0.30, the stone in the lower third from 0.75 s to the end (~0.7 s)
+		s.fx("skip", { t = -0.55 / sp, glow = true, speed = 5, size = 1.0 })
 		local n = s.add("Narr", { pos = { -2.0, 0 }, face = "determined", hold = "stone" })
 		n.clip(0, "throw", { speed = sp })
 		n.hold(0.55 / sp, nil)
 		n.face(0.55 / sp + 0.1, "grin")
-		s.glide({ 4.5, 1.3, 13.0 }, { 4.3, 1.2, 12.4 }, { -1.7, 3.0, 0.3 }, { -0.9, 1.4, 3.6 }, { fixed = true, fov = 34 })
+		s.glide({ 4.5, 1.3, 13.0 }, { 4.3, 1.2, 12.4 }, { -1.7, 3.0, 0.3 }, { -0.9, 0.6, 3.6 }, { fixed = true, fov = 44 })
 		s.sfx(0.55 / sp, "whoosh")
 	end)
 	-- round 3 (F22: lens ~10 studs off, bottom 40% paving, C1's face covered, faces blown by Finn's lantern): half the
@@ -1527,7 +1550,11 @@ return function(K: any)
 		m.look(0.15, -8, 5)
 		b.look(0.25, -10, 5)
 		b.jump(0.1, 0.5)
-		s.glide({ -0.3, 2.6, 10.0 }, { -0.3, 2.55, 9.4 }, { -0.6, 3.6, 0.6 }, nil, { fixed = true, fov = 62 })
+		-- camera pass 4 (F29: the Mayor's recoil forearms crossed his chin from the chest-high lens; HIDDEN Bea): the lens
+		-- over head height, looking down past the raised forearms (a high angle, 16 deg; eye level would repeat s47's
+		-- size + height): projected (R6 boxes) no face point of either covered; Mayor head u 0.30 v 0.39 (hat top 0.17),
+		-- Bea u 0.72 v 0.36
+		s.glide({ -0.3, 5.5, 10.0 }, { -0.3, 5.45, 9.4 }, { -0.6, 2.9, 0.6 }, nil, { fixed = true, fov = 62 })
 	end)
 	-- THE stone shot, round 3 (F22: the narrator tiny, blown white and cut off top-left; the stone a flat yellow disc).
 	-- Reverse from ~22 studs out on the lake, low, nearly on the stone's lane: the narrator whole in the upper third
@@ -1559,7 +1586,10 @@ return function(K: any)
 		f.face(t38, "shock")
 		b.pose(t38, "shock")
 		b.jump(t38, 1.0)
-		s.glide({ 0, 6.2, 9.5 }, { 0, 5.8, 8.6 }, { 0, 1.2, -14 }, nil, { fixed = true, fov = 62 })
+		-- camera pass 4 (F29 PROP at mid-shot; F29 frames: Bea's shock arm swung up over the stone's spot between the
+		-- heads): lens 1.2 higher and the look lower, so the far stone sits ~0.15 of the frame above both shoulder lines:
+		-- projected stone u 0.50 v 0.40 -> 0.33, heads v ~0.5-0.56, Bea's arm top v ~0.54
+		s.glide({ 0, 7.4, 9.5 }, { 0, 7.0, 8.6 }, { 0, -0.4, -14 }, nil, { fixed = true, fov = 62 })
 		s.crash(0.05, 0.85)
 		s.shake(0.06, t38, t38 + 0.25)
 		s.sfx(0.05, "pop")
@@ -1725,7 +1755,10 @@ return function(K: any)
 		n.face(0.4, "suspicious")
 		n.face(tn, "gasp")
 		n.look(tn, -30, 6)
-		s.glide({ 5.64, 3.9, 6.72 }, { 4.68, 3.9, 5.58 }, { 0, 3.75, 0 }, { 0, 3.8, 0 }, { fixed = true, fov = 54 })
+		-- camera pass 4 (F29 PROP bottle: the bottle lies level over the raised fist and its far end ran off the left
+		-- edge, so its box corners were out): the same lens path slid 0.6 toward his right hand and 0.25 up, 4% further
+		-- back: the bottle's far end ~0.2 further in (F29 frame: u -0.05 -> ~0.15), his face u ~0.65
+		s.glide({ 6.47, 4.16, 6.89 }, { 5.47, 4.16, 5.70 }, { 0.6, 4.0, -0.1 }, { 0.6, 4.05, -0.1 }, { fixed = true, fov = 54 })
 		s.crash(tn, 0.92)
 	end)
 	-- PROP TO LENS, round 3 (F22: the note beside him at his hand, level with his face). Held out in front of his chest

@@ -506,6 +506,14 @@ local function camPos(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 		pos = aim + off * (s._distFix or 1) * (s._armK or 1)
 	end
 	pos += UP * (s._hFix or 0)
+	-- camera pass 4 (F29 HIDDEN s31x s42 s45 s53 s61b s61c: fixed lenses were never checked): a fixed path may be
+	-- slid sideways (_truck, studs along the frame's right) or up (_ped) as a whole, lens AND aim together, so the
+	-- look keeps its direction and a staged effect keeps its place in the frame (it never swings round the aim)
+	if (s._truck or 0) ~= 0 or (s._ped or 0) ~= 0 then
+		local off = flat(aim - pos):Cross(UP) * (s._truck or 0) + UP * (s._ped or 0)
+		pos += off
+		aim += off
+	end
 	-- solver tilt (camera pass 3, F28 s11 s32 s52: a hat over the top edge was fixed by pulling the lens back x1.35-1.9,
 	-- so closes came out wide): the look turns up/down a few degrees about the lens, the size stays the written one
 	local tilt = s._tiltFix or 0
@@ -1407,6 +1415,17 @@ end
 table.sort(SOLVE_CANDS, function(p, q)
 	return p[4] < q[4]
 end)
+-- camera pass 4: a fixed path (o.fixed) is never turned, pulled or tilted; it may only slide as a whole a little
+-- (camPos _truck / _ped), cheapest first: { yaw 0, x1, h 0, cost, tilt 0, truck, pedestal }
+local FIXED_CANDS: { { number } } = {}
+for _, tr in ipairs({ 0, 0.35, -0.35, 0.7, -0.7 }) do
+	for _, pd in ipairs({ 0, 0.4, -0.3, 0.8 }) do
+		table.insert(FIXED_CANDS, { 0, 1, 0, math.abs(tr) + math.abs(pd) * 0.8, 0, tr, pd })
+	end
+end
+table.sort(FIXED_CANDS, function(p, q)
+	return p[4] < q[4]
+end)
 local faceRay = RaycastParams.new()
 faceRay.FilterType = Enum.RaycastFilterType.Exclude
 faceRay.IgnoreWater = true
@@ -1543,13 +1562,25 @@ local function keyProps(s: any, lt: number): { any }
 	for _, k in ipairs(s._fxKeys or {}) do
 		table.insert(out, { name = k.name, pts = { k.p } })
 	end
-	return out
+	-- camera pass 4 (F29 s33): one name is one thing: the held stone, the stone prop thrown from the hand and the skip
+	-- effect's stone are the same stone, so the name counts as seen when any of them is (alts)
+	local groups, byName = {}, {}
+	for _, P in ipairs(out) do
+		local g = byName[P.name]
+		if not g then
+			g = { name = P.name, alts = {} }
+			byName[P.name] = g
+			table.insert(groups, g)
+		end
+		table.insert(g.alts, P)
+	end
+	return groups
 end
 -- is the key prop in the crop (every point) and, when rays may be cast, not behind someone?
 local propRay = RaycastParams.new()
 propRay.FilterType = Enum.RaycastFilterType.Exclude
 propRay.IgnoreWater = true
-local function propSeen(cf: CFrame, fov: number, P: any, rays: boolean): boolean
+local function propSeen1(cf: CFrame, fov: number, P: any, rays: boolean): boolean
 	for _, q in ipairs(P.pts) do
 		local x, y, front = cropXY(cf, fov, q)
 		if not front or x < 0.02 or x > 0.98 or y < 0.02 or y > 0.97 then
@@ -1581,6 +1612,15 @@ local function propSeen(cf: CFrame, fov: number, P: any, rays: boolean): boolean
 		end
 	end
 	return true
+end
+-- a key prop group (keyProps) is seen when any of its alts is
+local function propSeen(cf: CFrame, fov: number, G: any, rays: boolean): boolean
+	for _, P in ipairs(G.alts) do
+		if propSeen1(cf, fov, P, rays) then
+			return true
+		end
+	end
+	return false
 end
 -- ============================================================ arm-span guard (engine pass, Dec 14)
 -- An R6 body is 4 studs across the arms. In a 9:16 crop a MED-ish framing (torso under ~80% of the width, most of
@@ -1947,6 +1987,7 @@ local function checkShot(s: any)
 	local fixed = s.camMove and s.camMove.o and s.camMove.o.fixed
 	-- arm-span guard first (pure maths, no lens move for glides), then the solver keeps it (arms count 3 in its score)
 	s._yawFix, s._distFix, s._hFix, s._tiltFix = 0, 1, 0, 0
+	s._truck, s._ped = 0, 0
 	do -- the guard skips the opening frame of a crash zoom (a wide first frame that snaps in is meant)
 		local gt = { times[3], times[4] }
 		local early = false
@@ -1968,11 +2009,13 @@ local function checkShot(s: any)
 	local function solve(): (any, number, string?, string?)
 		local best, bestPen, bestWhy, firstWhy = nil, math.huge, nil, nil
 		local cap = solveDistCap(s)
-		for ci, cnd in ipairs(fixed and {} or SOLVE_CANDS) do
+		local firstPen = nil
+		for ci, cnd in ipairs(fixed and FIXED_CANDS or SOLVE_CANDS) do
 			if cnd[2] > cap then
 				continue
 			end
 			s._yawFix, s._distFix, s._hFix, s._tiltFix = cnd[1], cnd[2], cnd[3], cnd[5]
+			s._truck, s._ped = cnd[6] or 0, cnd[7] or 0
 			local pen, why = 0, nil
 			for i, tm in ipairs(times) do
 				frame(s.t0 + tm)
@@ -1990,7 +2033,7 @@ local function checkShot(s: any)
 				end
 			end
 			if ci == 1 then
-				firstWhy = why
+				firstWhy, firstPen = why, pen
 			end
 			if pen < bestPen then
 				best, bestPen, bestWhy = cnd, pen, why
@@ -1998,6 +2041,10 @@ local function checkShot(s: any)
 			if pen == 0 then
 				break
 			end
+		end
+		-- a fixed path moves only for a real gain (a face or a key prop back, the lens out of something): 4+ points
+		if fixed and best and best ~= FIXED_CANDS[1] and firstPen and bestPen > firstPen - 4 then
+			best, bestPen, bestWhy = FIXED_CANDS[1], firstPen, firstWhy
 		end
 		return best, bestPen, bestWhy, firstWhy
 	end
@@ -2009,19 +2056,35 @@ local function checkShot(s: any)
 	end
 	if best then
 		s._yawFix, s._distFix, s._hFix, s._tiltFix = best[1], best[2], best[3], best[5]
-	elseif fixed then
-		s._yawFix, s._distFix, s._hFix, s._tiltFix = 0, 1, 0, 0
-		bestPen = 0
+		s._truck, s._ped = best[6] or 0, best[7] or 0
 	end
-	if bestPen == 0 and best and best[4] > 0 then
+	if fixed then
+		if best and best ~= FIXED_CANDS[1] then
+			log("gate SOLVE", s.id, "fixed lens", firstWhy or "?", string.format("-> slid %+.2f sideways, %+.2f up%s", best[6], best[7], bestPen > 0 and string.format(" (still %s, score %d)", bestWhy or "?", bestPen) or ""))
+		elseif bestPen > 0 and bestPen < math.huge then
+			log("gate SOLVE", s.id, "fixed lens kept:", bestWhy or "?", string.format("(score %d)", bestPen))
+		end
+	elseif bestPen == 0 and best and best[4] > 0 then
 		log("gate SOLVE", s.id, firstWhy or "?", string.format("-> yaw %d, distance x%.2f, height %+.1f, tilt %+d", best[1], best[2], best[3], best[5]))
 	elseif bestPen > 0 then
 		log("gate SOLVE", s.id, "NOT CLEAN", bestWhy or "?", string.format("(best: yaw %d, distance x%.2f, height %+.1f, tilt %+d, score %d)", best and best[1] or 0, best and best[2] or 1, best and best[3] or 0, best and best[5] or 0, bestPen))
 	end
-	-- key props with the lens as solved (fixed lenses too): never in frame, or out at some checked times (camera pass 3)
+	-- key props with the lens as solved (fixed lenses too), camera pass 4: sampled every 0.1 s, a prop must be seen
+	-- (in the crop, not behind a body) for 0.3 s, or for most of its time when it is out for less (a stone thrown out
+	-- of frame is fine once it was seen); logged as gate PROP with the seen time and the times it was out
 	do
 		local seen, tot, outAt = {}, {}, {}
+		local step = 0.1
+		local n = math.max(1, math.floor(s.dur / step + 0.5))
+		local any = false
 		for _, tm in ipairs(times) do
+			any = any or #(s._propsAt[tm] or {}) > 0
+		end
+		if not any then
+			n = -1 -- no key prop at the checked times: nothing to sample
+		end
+		for k = 0, n do
+			local tm = math.min(k * step, endT)
 			frame(s.t0 + tm)
 			local cf, fov = camAt(s, tm)
 			for _, P in ipairs(keyProps(s, tm)) do
@@ -2029,15 +2092,17 @@ local function checkShot(s: any)
 				if propSeen(cf, fov, P, true) then
 					seen[P.name] = (seen[P.name] or 0) + 1
 				else
-					outAt[P.name] = (outAt[P.name] and outAt[P.name] .. ", " or "") .. string.format("%.2f", tm)
+					outAt[P.name] = (outAt[P.name] and outAt[P.name] .. ", " or "") .. string.format("%.1f", tm)
 				end
 			end
 		end
-		for name, n in pairs(tot) do
-			if not seen[name] then
-				log("gate PROP", s.id, name, "never in frame (or always behind someone) at the", n, "checked times")
-			elseif outAt[name] then
-				log("gate PROP", s.id, name, "out of frame or hidden at", outAt[name], "s")
+		for name, cnt in pairs(tot) do
+			local sn = seen[name] or 0
+			local need = math.min(3, math.ceil(cnt * 0.6))
+			if sn == 0 then
+				log("gate PROP", s.id, name, "never in frame (or always behind someone) at the", cnt, "checked times")
+			elseif sn < need then
+				log("gate PROP", s.id, name, string.format("seen only %.1f s of %.1f s, out at", sn * step, cnt * step), outAt[name], "s")
 			end
 		end
 	end
