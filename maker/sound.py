@@ -19,7 +19,7 @@ import sys
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import lfilter
+from scipy.signal import lfilter, resample_poly
 
 SR = 48000
 CLASS = {  # kind -> (class, target LUFS)
@@ -27,9 +27,10 @@ CLASS = {  # kind -> (class, target LUFS)
     "whoosh": "move", "riser": "move", "slide_up": "move", "slide_down": "move", "zip": "move", "poof": "move",
     "boing": "move", "gulp": "move", "squeak": "move", "sparkle": "move",
     "pop": "blip", "ding": "blip", "click": "blip", "tick": "blip",
+    "impact": "hit", "tock": "hit", "button": "hit", "swell": "move",
 }
 LEVEL = {"hit": -14.0, "move": -20.0, "blip": -24.0}
-VOICE_LUFS, MASTER_LUFS, CEILING_DB = -17.3, -17.05, -1.0  # mono K-weighted; the stereo file (L~R) reads +3 = -14.05 LUFS like the refs
+VOICE_LUFS, MASTER_LUFS, CEILING_DB = -17.3, -16.95, -1.0  # MASTER_LUFS + 3 = the stereo target (-13.95 here reads -14.1 after the AAC encode, like the refs)
 OUT_SR = 44100
 AMBIENCE_REL = -21.0  # lake ambience under everything, dB under the voice: no digital-silence holes
 # Matched to the @stickman.deadzone reels (re-measured Dec 13 with ffmpeg ebur128: -14.1 LUFS, LRA ~4; the music bed
@@ -37,11 +38,15 @@ AMBIENCE_REL = -21.0  # lake ambience under everything, dB under the voice: no d
 # most effects sit 15-25 dB under the voice, only ~1.5 accents per 10 s come within 15 dB, the odd one reaches it.
 # Level of each kind's loudest 0.4 s, in dB relative to the voice's integrated loudness.
 KIND_REL = {
-    "boom": -6, "bonk": -11, "stomp": -11, "thud": -12, "splat": -11,
+    "boom": -3, "bonk": -11, "stomp": -11, "thud": -12, "splat": -11,
     "riser": -16, "boing": -15, "gulp": -15, "squeak": -16, "sparkle": -17, "poof": -18, "slide_up": -18,
     "slide_down": -18, "whoosh": -19, "zip": -19,
     "ding": -15, "tick": -15, "pop": -15, "click": -18,
+    # reveal hits (gate 10: the refs hit the reveal words with a burst; ours only ticked)
+    # a reveal hit has to beat the voice for its 0.4 s to read as a burst (refs: ~1 burst 4 dB over the 3 s median per 10 s)
+    "impact": 1, "tock": -1, "button": 1, "swell": -12,
 }
+HITS = ("impact", "boom", "tock", "button")  # the bed drops out just before these so they land in a gap
 
 
 # ---------- loudness (ITU-R BS.1770 K-weighting at 48 kHz, gated) ----------
@@ -243,18 +248,66 @@ def k_gulp(p, rng):
     return fade(np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * t / dur), 0.005, 0.02), int(0.75 * len(t))
 
 
+def k_impact(p, rng):
+    """Trailer-style reveal hit: sub drop + low body + a short dark crack + a dark tail."""
+    dur, f0 = p.get("dur", 1.6), p.get("f0", 44)
+    t = tt(dur)
+    sub = sweep(f0 * 3.0, f0, dur, 0.18) * np.exp(-t * 2.6)
+    body = band(rng.standard_normal(len(t)), 60, 400) * np.exp(-t * 14)
+    crack = band(rng.standard_normal(len(t)), 300, p.get("hi", 3200)) * np.exp(-t * 38) * 0.55
+    tail = band(rng.standard_normal(len(t)), 80, 1200) * np.exp(-t * 3.2) * 0.12
+    return fade(np.tanh(1.4 * (sub + 0.6 * body + crack + tail)), 0.001, 0.08), int(0.01 * SR)
+
+
+def k_tock(p, rng):
+    """Big clock tock: a wooden knock (two body modes) on a low thump, with a slap-back off the water."""
+    dur, f0 = p.get("dur", 0.9), p.get("f0", 820)
+    t = tt(dur)
+    wood = (np.sin(2 * np.pi * f0 * t) + 0.6 * np.sin(2 * np.pi * f0 * 1.58 * t)) * np.exp(-t * 22)
+    thump = sweep(150, 70, dur, 0.3) * np.exp(-t * 14)
+    knock = band(rng.standard_normal(len(t)), 400, 2500) * np.exp(-t * 120) * 0.3
+    x = np.tanh(1.8 * (wood + thump + knock))
+    d = int(0.16 * SR)
+    echo = np.zeros_like(x)
+    echo[d:] = x[:-d] * 0.28
+    return fade(x + echo, 0.0005, 0.06), int(0.002 * SR)
+
+
+def k_button(p, rng):
+    """The end button: one short chord stab on a thump, gone in half a second."""
+    dur = p.get("dur", 0.55)
+    t = tt(dur)
+    notes = p.get("notes", [220.0, 261.63, 329.63, 440.0])
+    x = sum(np.sin(2 * np.pi * f * t) + 0.3 * np.sin(2 * np.pi * 2 * f * t) * np.exp(-t * 12) for f in notes) / len(notes)
+    x = x * np.exp(-t * 7) + sweep(120, 50, dur, 0.3) * np.exp(-t * 14)
+    return fade(np.tanh(1.3 * x), 0.001, 0.12), int(0.004 * SR)
+
+
+def k_swell(p, rng):
+    """Reverse-cymbal style swell that ends ON the cue (peak = end): darker and smoother than riser."""
+    dur = p.get("dur", 1.0)
+    t = tt(dur) / dur
+    x = band(rng.standard_normal(len(t)), p.get("lo", 200), p.get("hi", 4000)) * t ** 3
+    x += 0.4 * sweep(p.get("f0", 110), p.get("f0", 110) * 2, dur, 2.0) * t ** 2.5
+    return fade(x, 0.05, 0.006), len(t) - 1
+
+
 KINDS = {
     "whoosh": k_whoosh, "riser": k_riser, "boom": k_boom, "thud": k_thud, "stomp": k_stomp, "bonk": k_bonk,
     "splat": k_splat, "pop": k_pop, "boing": k_boing, "poof": k_poof, "ding": k_ding, "sparkle": k_sparkle,
     "slide_up": lambda p, r: k_slide(p, r, True), "slide_down": lambda p, r: k_slide(p, r, False),
     "zip": k_zip, "squeak": k_squeak, "click": k_click, "tick": k_tick, "gulp": k_gulp,
+    "impact": k_impact, "tock": k_tock, "button": k_button, "swell": k_swell,
 }
 
 
 def render(kind: str, params: dict, seed: int) -> tuple[np.ndarray, int]:
     if kind not in KINDS:
         sys.exit(f"[ReelSound] unknown kind {kind!r}. Kinds: {' '.join(sorted(KINDS))}")
-    x, pk = KINDS[kind](params or {}, np.random.default_rng(seed))
+    params = dict(params or {})
+    if "length" in params and "dur" not in params:  # the kit's s.sfx(t, kind, {length = s}) spelling
+        params["dur"] = float(params["length"])
+    x, pk = KINDS[kind](params, np.random.default_rng(seed))
     x = x / (np.max(np.abs(x)) + 1e-9)
     x = x * db(VOICE_LUFS + KIND_REL[kind] - loudest(x))
     top = np.max(np.abs(x))
@@ -321,12 +374,55 @@ def section_gain(sections: list[dict], n: int) -> np.ndarray:
     return 10 ** (g / 20)
 
 
+def lufs_stereo(m: np.ndarray) -> float:
+    """BS.1770 integrated loudness of a stereo mix (channel powers summed, as ffmpeg ebur128 reads it)."""
+    k = [lfilter(*_K2, lfilter(*_K1, m[:, c])) for c in range(m.shape[1])]
+    block, hop = int(0.4 * SR), int(0.1 * SR)
+    ms = np.array([sum(np.mean(kc[i:i + block] ** 2) for kc in k) for i in range(0, len(k[0]) - block + 1, hop)])
+    ms = ms[ms > 10 ** ((-70 + 0.691) / 10)]
+    if len(ms) == 0:
+        return -70.0
+    rel = 10 * np.log10(np.mean(ms)) - 0.691 - 10
+    ms = ms[10 * np.log10(ms) - 0.691 > rel]
+    return float(-0.691 + 10 * np.log10(np.mean(ms))) if len(ms) else -70.0
+
+
+def true_peak(m: np.ndarray, sr: int = SR) -> np.ndarray:
+    """Per-sample true-peak envelope (4x oversampled, max over channels), length len(m)."""
+    up = resample_poly(m, 4, 1, axis=0)
+    return np.abs(up).max(axis=1).reshape(-1, 4).max(axis=1)[: len(m)] if len(up) >= 4 * len(m) else np.abs(m).max(axis=1)
+
+
+def smooth(g: np.ndarray, sec: float) -> np.ndarray:
+    k = max(1, int(sec * SR))
+    return np.convolve(np.pad(g, (k, k), mode="edge"), np.ones(k) / k, mode="same")[k:-k]
+
+
+def section_db(sections: list[dict] | None, n: int, table: dict, key: str) -> np.ndarray:
+    g = np.zeros(n)
+    for i, sec in enumerate(sections or []):
+        a = int(float(sec["t"]) * SR)
+        z = int(float(sections[i + 1]["t"]) * SR) if i + 1 < len(sections) else n
+        g[a:z] = float(sec.get(key, table.get(sec["style"], 0.0)))
+    return g
+
+
+AMB_STYLE_DB = {"silence": -16.0, "hit": -4.0, "build": -3.0}  # the lake drops away in the gaps (refs: dark holes)
+GAP_DB, GAP_PRE, GAP_POST = -14.0, 0.16, 0.5  # bed dip just before a big hit, back up over GAP_POST
+WHOOSH_SPACING = 0.8  # place-change whooshes closer than this to another move/hit are left out (gate 10: a whoosh on every cut = a hiss wall)
+TP_CEILING = -1.6  # dBTP on the 44.1 kHz file, so the AAC encode stays under -1 dBTP
+
+
 def mix(voice_path: str, cues: list[dict], out_path: str, duration: float | None, words: list[dict] | None, music_path: str | None = None, sections: list[dict] | None = None) -> dict:
     v, sr = sf.read(voice_path, dtype="float64", always_2d=True)
     v = v.mean(axis=1)
     if sr != SR:
         v = np.interp(np.linspace(0, len(v) - 1, int(len(v) * SR / sr)), np.arange(len(v)), v)
-    n = int((duration or len(v) / SR) * SR)
+    mus_len = 0
+    if music_path:
+        info = sf.info(music_path)
+        mus_len = int(info.frames * SR / info.samplerate)
+    n = int(duration * SR) if duration else max(len(v), mus_len)  # the music runs past the last word: room for the button
     bed = np.zeros(max(n, len(v)))
     v_gain = db(VOICE_LUFS - lufs(v))
     if sections:  # the voice follows the story's sections (gate 6: loudness range 1.2 LU vs the refs' 2.7-6.4)
@@ -336,10 +432,19 @@ def mix(voice_path: str, cues: list[dict], out_path: str, duration: float | None
     bed[: len(v)] += v * v_gain
 
     fx = np.zeros(len(bed))
+    gap = np.zeros(len(bed))  # dB dip of music + ambience around hits
     last: dict[str, tuple[float, int]] = {}
     starts = np.array([w["s"] for w in words]) if words else np.array([])
-    placed = 0
-    for i, c in enumerate(sorted(cues, key=lambda c: c["t"])):
+    placed, skipped = 0, 0
+    ordered = sorted(cues, key=lambda c: c["t"])
+    for i, c in enumerate(ordered):
+        if c.get("auto") and c["kind"] == "whoosh":
+            near = [o for o in ordered if o is not c and abs(o["t"] - c["t"]) < WHOOSH_SPACING and CLASS.get(o["kind"]) in ("move", "hit")
+                    and not (o.get("auto") and o["t"] > c["t"])]
+            if near:
+                skipped += 1
+                continue
+            c = dict(c, params=dict(c.get("params") or {}, hi=2600, lo=200))  # darker: a swish, not a hiss
         x, pk = render(c["kind"], c.get("params") or {}, c.get("seed", i + 1))
         g = float(c.get("gain_db", 0))
         g = max(-6.0, min(6.0, g))
@@ -355,45 +460,62 @@ def mix(voice_path: str, cues: list[dict], out_path: str, duration: float | None
         x = x[: max(0, len(fx) - a)]
         fx[a:a + len(x)] += x * db(g)
         placed += 1
+        if c["kind"] in HITS:
+            h = int(c["t"] * SR)
+            p0, p1 = max(0, h - int(GAP_PRE * SR)), min(len(gap), h + int(GAP_POST * SR))
+            gap[p0:h] = np.minimum(gap[p0:h], GAP_DB)
+            if p1 > h:
+                gap[h:p1] = np.minimum(gap[h:p1], GAP_DB * np.linspace(1, 0, p1 - h) ** 2)
     fx_peak = float(np.max(np.abs(fx))) if placed else 0.0
-    if fx_peak > db(-6):
-        fx *= db(-6) / fx_peak
+    if fx_peak > db(-3):  # was -6: one peaky hit pulled every effect down; the master true-peak limiter does the rest
+        fx *= db(-3) / fx_peak
 
     m = bed + fx
-    # lake ambience: soft lapping water (low band, slow swell) + a little air; L/R partly independent for width
+    # lake ambience: soft lapping water (low band, slow swell), a touch of air; L/R partly independent for width.
+    # Gate 10: the old 2.5-9 kHz air layer read as constant hiss in every pause (the refs go dark above 8 kHz).
     rng = np.random.default_rng(7)
+    common = rng.standard_normal(len(m))
     amb = []
     for ch in range(2):
-        common = rng.standard_normal(len(m)) if ch == 0 else amb_common
-        if ch == 0:
-            amb_common = common
-        own = rng.standard_normal(len(m))
-        nz = 0.85 * common + 0.53 * own
-        low = band(nz, 80, 700) * (0.6 + 0.4 * np.sin(2 * np.pi * (0.23 + 0.04 * ch) * np.arange(len(m)) / SR + ch))
-        air = band(nz, 2500, 9000) * 0.25
+        nz = 0.85 * common + 0.53 * rng.standard_normal(len(m))
+        low = band(nz, 80, 600) * (0.6 + 0.4 * np.sin(2 * np.pi * (0.23 + 0.04 * ch) * np.arange(len(m)) / SR + ch))
+        air = band(nz, 1500, 4500) * 0.06
         amb.append(low + air)
     amb = np.stack(amb, axis=1)
     amb *= db(VOICE_LUFS + AMBIENCE_REL - lufs(amb.mean(axis=1)))
+    sec_amb = smooth(section_db(sections, len(m), AMB_STYLE_DB, "adb"), 0.08)
+    gap_s = smooth(gap, 0.02)
+    amb *= db(sec_amb + gap_s)[:, None]
     m = m[:, None] + amb
     if music_path:
-        m = m + music_bed(music_path, v * v_gain, len(m))
-    mono = m.mean(axis=1)
-    m *= db(MASTER_LUFS - lufs(mono))
-    for _ in range(3):  # limit, then make up the loudness the limiter took
-        g = limit(np.max(np.abs(m), axis=1), db(CEILING_DB)) / np.maximum(np.max(np.abs(m), axis=1), 1e-9)
+        mb = music_bed(music_path, v * v_gain, len(m))
+        m = m + mb * db(gap_s)[:, None]
+    # clean button: the last 40 ms fade to true silence
+    nf = int(0.04 * SR)
+    m[-nf:] *= np.linspace(1, 0, nf)[:, None]
+    m *= db(MASTER_LUFS + 3.0 - lufs_stereo(m))
+    ceil = db(TP_CEILING)
+    for _ in range(8):  # limit on the true peak, then make up the loudness the limiter took
+        pk_env = true_peak(m)
+        g = limit(pk_env, ceil) / np.maximum(pk_env, 1e-9)
         m = m * g[:, None]
-        miss = MASTER_LUFS - lufs(m.mean(axis=1))
-        if abs(miss) <= 0.3:
+        miss = MASTER_LUFS + 3.0 - lufs_stereo(m)
+        if abs(miss) <= 0.1:
             break
         m *= db(miss)
-    m = np.clip(m, -db(CEILING_DB), db(CEILING_DB))
-    m = m[:n] if duration else m
-    out = np.stack([np.interp(np.linspace(0, len(m) - 1, int(len(m) * OUT_SR / SR)), np.arange(len(m)), m[:, c]) for c in range(2)], axis=1)
+    pk_env = true_peak(m)
+    if pk_env.max() > ceil:
+        m *= ceil / pk_env.max()
+    m = m[:n]
+    out = resample_poly(m, 147, 160, axis=0)  # 48 kHz -> 44.1 kHz, band-limited
+    tp = np.abs(resample_poly(out, 4, 1, axis=0)).max()
+    if tp > ceil:
+        out *= ceil / tp
     sf.write(out_path, out, OUT_SR, subtype="PCM_16")
-    m = m.mean(axis=1)
-    return {"duration": round(len(m) / SR, 3), "master_lufs": round(lufs(m), 2),
-            "peak_dbfs": round(20 * np.log10(np.max(np.abs(m)) + 1e-12), 2),
-            "voice_gain_db": round(20 * np.log10(v_gain), 2), "effects": placed}
+    mono = m.mean(axis=1)
+    return {"duration": round(len(m) / SR, 3), "master_lufs": round(lufs(mono), 2), "stereo_lufs": round(lufs_stereo(m), 2),
+            "true_peak_dbtp": round(20 * np.log10(min(tp, ceil) + 1e-12), 2),
+            "voice_gain_db": round(20 * np.log10(v_gain), 2), "effects": placed, "whooshes_thinned": skipped}
 
 
 def main() -> None:
@@ -421,7 +543,7 @@ def main() -> None:
     rep = mix(args.voice, cues, args.out, args.duration, words, args.music, json.load(open(args.sections)) if args.sections else None)
     rep["cues"] = len(cues)
     print(json.dumps(rep))
-    if abs(rep["master_lufs"] - MASTER_LUFS) > 0.5 or rep["effects"] != len(cues):
+    if abs(rep["stereo_lufs"] - (MASTER_LUFS + 3.0)) > 0.5 or rep["effects"] + rep["whooshes_thinned"] != len(cues):
         sys.exit("[ReelSound] mix is off target: check the report")
 
 
