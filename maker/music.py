@@ -29,7 +29,7 @@ PROG = {
 }
 
 
-STYLE_DB = {"tick": -2.0, "town": -3.0, "flash": -7.0, "sparse": -8.0, "build": 3.0, "hit": 4.0, "end": 2.0}
+STYLE_DB = {"tick": 0.0, "town": -4.0, "flash": -11.0, "sparse": -13.0, "build": 4.0, "hit": 5.0, "end": 3.0}
 
 
 def hz(midi: float) -> float:

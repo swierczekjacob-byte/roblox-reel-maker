@@ -4,28 +4,28 @@
     "kind": "boom",
     "params": {},
     "seed": 1,
-    "t": 0.02
+    "t": 0
   },
   {
     "gain_db": 0,
     "kind": "tick",
     "params": {},
     "seed": 2,
-    "t": 0.55
+    "t": 0.3
   },
   {
     "gain_db": 0,
     "kind": "tick",
     "params": {},
     "seed": 3,
-    "t": 1.01
+    "t": 0.75
   },
   {
-    "gain_db": 0,
-    "kind": "tick",
+    "gain_db": -2,
+    "kind": "thud",
     "params": {},
     "seed": 4,
-    "t": 1.46
+    "t": 0.98
   },
   {
     "gain_db": 0,

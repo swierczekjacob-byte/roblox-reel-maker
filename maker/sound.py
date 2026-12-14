@@ -276,8 +276,8 @@ def limit(x: np.ndarray, ceiling: float) -> np.ndarray:
     return x * g
 
 
-MUSIC_REL = -8.0  # music bed level (integrated) under the voice before ducking (Jacob Dec 13: "sound needs to be better")
-DUCK_DB = -7.0  # extra cut while the narrator is talking; the bed comes up in the gaps and owns the silences
+MUSIC_REL = -5.0  # music bed level (integrated) under the voice before ducking (Jacob Dec 13: "sound needs to be better")
+DUCK_DB = -9.0  # extra cut while the narrator is talking; the bed comes up in the gaps and owns the silences
 
 
 def music_bed(path: str, voice: np.ndarray, n: int) -> np.ndarray:
@@ -307,7 +307,21 @@ def music_bed(path: str, voice: np.ndarray, n: int) -> np.ndarray:
     return out * gain[:, None]
 
 
-def mix(voice_path: str, cues: list[dict], out_path: str, duration: float | None, words: list[dict] | None, music_path: str | None = None) -> dict:
+VOICE_STYLE_DB = {"flash": -3.0, "sparse": -4.0, "silence": -3.0, "hit": 1.0}  # the narrator drops for memories and mysteries
+
+
+def section_gain(sections: list[dict], n: int) -> np.ndarray:
+    g = np.zeros(n)
+    for i, sec in enumerate(sections):
+        a = int(float(sec["t"]) * SR)
+        z = int(float(sections[i + 1]["t"]) * SR) if i + 1 < len(sections) else n
+        g[a:z] = float(sec.get("vdb", VOICE_STYLE_DB.get(sec["style"], 0.0)))
+    k = int(0.3 * SR)
+    g = np.convolve(np.pad(g, (k, k), mode="edge"), np.ones(k) / k, mode="same")[k:-k]
+    return 10 ** (g / 20)
+
+
+def mix(voice_path: str, cues: list[dict], out_path: str, duration: float | None, words: list[dict] | None, music_path: str | None = None, sections: list[dict] | None = None) -> dict:
     v, sr = sf.read(voice_path, dtype="float64", always_2d=True)
     v = v.mean(axis=1)
     if sr != SR:
@@ -315,6 +329,10 @@ def mix(voice_path: str, cues: list[dict], out_path: str, duration: float | None
     n = int((duration or len(v) / SR) * SR)
     bed = np.zeros(max(n, len(v)))
     v_gain = db(VOICE_LUFS - lufs(v))
+    if sections:  # the voice follows the story's sections (gate 6: loudness range 1.2 LU vs the refs' 2.7-6.4)
+        sg = section_gain(sections, len(v))
+        v = v * sg
+        v_gain = db(VOICE_LUFS - lufs(v))
     bed[: len(v)] += v * v_gain
 
     fx = np.zeros(len(bed))
@@ -387,6 +405,7 @@ def main() -> None:
     ap.add_argument("--words", help="words.json from voice.py: cues landing on a word start get -4 dB")
     ap.add_argument("--demo", metavar="OUTDIR")
     ap.add_argument("--music", help="music bed from maker/music.py, ducked under the voice")
+    ap.add_argument("--sections", help="the part's music.json: the voice level follows its sections too")
     args = ap.parse_args()
     if args.demo:
         os.makedirs(args.demo, exist_ok=True)
@@ -399,7 +418,7 @@ def main() -> None:
         ap.error("need VOICE.wav CUES.json OUT.wav, or --demo OUTDIR")
     cues = json.load(open(args.cues))
     words = json.load(open(args.words))["words"] if args.words else None
-    rep = mix(args.voice, cues, args.out, args.duration, words, args.music)
+    rep = mix(args.voice, cues, args.out, args.duration, words, args.music, json.load(open(args.sections)) if args.sections else None)
     rep["cues"] = len(cues)
     print(json.dumps(rep))
     if abs(rep["master_lufs"] - MASTER_LUFS) > 0.5 or rep["effects"] != len(cues):

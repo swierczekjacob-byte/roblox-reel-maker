@@ -2270,8 +2270,8 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 		local ab = flat(fa - nb)
 		local fwd = ab.Magnitude > 0.1 and ab.Unit or setCF(s).LookVector
 		local perp = Vector3.new(-fwd.Z, 0, fwd.X) * side
-		local back = (o.back or 1.9) * (s._distFix or 1)
-		local pos = nb - fwd * back + perp * (o.out or 1.5) + UP * (o.h or 0.15)
+		local back = (o.back or 2.4) * (s._distFix or 1) -- gate 6: the near shoulder filled 40% of the frame at 1.9/1.5
+		local pos = nb - fwd * back + perp * (o.out or 1.9) + UP * (o.h or 0.15)
 		local aim = fa - UP * 0.3 + perp * 0.2
 		if yawFix ~= 0 then
 			pos = aim + CFrame.Angles(0, math.rad(yawFix * 0.3), 0) * (pos - aim)
@@ -2589,7 +2589,7 @@ local function applyActor(s: any, A: any, lt: number)
 		local kl = key :: PointLight
 		kl.Enabled = curLook == "night" or indoor
 		kl.Color = indoor and Color3.fromRGB(245, 245, 255) or Color3.fromRGB(255, 196, 140)
-		kl.Brightness = indoor and 1.3 or 0.55
+		kl.Brightness = indoor and 1.0 or 0.55
 		kl.Range = indoor and 7 or 6
 	end
 	local cf, moving, kind = actorCF(s, A, lt)

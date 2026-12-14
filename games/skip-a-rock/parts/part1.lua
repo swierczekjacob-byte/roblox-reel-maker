@@ -41,7 +41,6 @@ return function(K: any)
 		movebox1 = { kind = "model", model = "Market", child = "BoxA", set = "bedroom", x = -4.2, z = -2.6, yaw = 12 },
 		movebox2 = { kind = "model", model = "Market", child = "BoxB", set = "bedroom", x = 3.3, z = -2.6, yaw = -20 },
 		movebox3 = { kind = "model", model = "Market", child = "BoxC", set = "bedroom", x = 3.9, z = -0.8, yaw = 40 },
-		docklamp2 = { kind = "model", model = "Lantern", set = "dockout", x = -1.6, z = -1.8 },
 	})
 	-- interiors from free store models (the lane inserts them into ReplicatedStorage.ReelSets). The kit finds an open
 	-- floor spot with furniture behind on its own (spot = "auto"); floor = studs from the model's bottom to its floor.
@@ -78,7 +77,7 @@ return function(K: any)
 		local sz = p.size or 1
 		fxParts.stone.Size = Vector3.new(0.18 * sz, 0.9 * sz, 0.9 * sz)
 		fxParts.glow.Range = 10 * math.sqrt(sz)
-		fxParts.glow.Brightness = 3 + sz
+		fxParts.glow.Brightness = 1.5 + sz * 0.5
 		local base = env.sets.dockout
 		-- out over the water = the dockout set's own facing (run F9: env.OUT is the lane's forward, which on the narrow
 		-- Pond is not the dock's, so the stone skipped off frame to the right of every lake shot)
@@ -120,7 +119,7 @@ return function(K: any)
 				local size = (1 + age * 5) * math.max(1, sz * 0.7)
 				r.Size = Vector3.new(0.05, size, size)
 				r.CFrame = CFrame.new(rp.X, W + 0.06, rp.Z) * CFrame.Angles(0, 0, math.rad(90))
-				r.Transparency = 0.1 + age / 1.6 * 0.9
+				r.Transparency = 0.3 + age / 1.6 * 0.7
 			else
 				r.Transparency = 1
 			end
@@ -174,23 +173,25 @@ return function(K: any)
 	-- HOOK: his first shot is always the hero facing us, low lens, a big pose (never a back of a head)
 	-- Jacob Dec 13: "the hook needs to be better": open on a FACE (shocked, close, crash zoom) with the glowing stone
 	-- skipping on the night lake right behind him, then the stone itself
-	shot("s01", 0, 3, "HOOK: close on the narrator at night, eyes wide, the glowing stone skipping on the lake behind him", function(s)
+	-- gate 6: "nothing strange is shown in the first 3 s": open on the impossible thing itself (the glowing stone
+	-- skipping on the night lake by itself, close, a hit on frame 1), THEN the narrator's shocked face
+	shot("s01", 0, 3, "HOOK: the glowing stone skipping across the night lake by itself, close and low, rings on every hop", function(s)
 		s.set("dockout", "night")
-		s.fx("skip", { t = 1.6, glow = true, speed = 7, size = 2.6 })
+		s.fx("skip", { t = 0.9, glow = true, speed = 9, size = 1.6 })
+		lakeLow(s)
+		s.sfx(0, "boom", nil, -2)
+		s.sfx(0.3, "tick")
+		s.sfx(0.75, "tick")
+	end)
+	shot("s01b", 4, 6, "close on the narrator at night, eyes wide, the stone glowing out on the lake behind him", function(s)
+		s.set("dockout", "night")
+		s.fx("skip", { t = 2.0, glow = true, speed = 9, size = 1.6 })
 		local n = s.add("Narr", { yaw = 180, face = "shock" })
-		n.clip(0.25, "lookaround", { speed = 1.6 })
-		s.push(n, "MCU", 3.4, { yaw = 28, h = -0.3, roll = -6 })
+		n.clip(0.15, "lookaround", { speed = 1.6 })
+		s.push(n, "MCU", 3.4, { yaw = 10, h = -0.3, roll = -6 })
 		s.crash(0.02, 0.62)
 		s.shake(0.08, 0.02, 0.3)
-		s.sfx(0.02, "boom", nil, -2)
-		s.sfx(0.55, "tick")
-	end)
-	shot("s01b", 4, 6, "the glowing stone skipping across the night lake by itself, low over the water, rings on every hop", function(s)
-		s.set("dockout", "night")
-		s.fx("skip", { t = 1.0, glow = true, speed = 10, size = 2.2 })
-		lakeLow(s)
-		s.sfx(0.05, "tick")
-		s.sfx(0.5, "tick")
+		s.sfx(0.02, "thud", nil, -2)
 	end)
 	shot("s03", 7, 10, "the narrator at the dock end at night, lantern up, the stone skipping out behind him", function(s)
 		s.set("dockout", "night")
@@ -523,13 +524,13 @@ return function(K: any)
 	shot("s40", 173, 176, "old Gus alone on the dock edge, sitting, from above", function(s)
 		s.set("dockout")
 		local g = s.add("Gus", { yaw = 180, face = "sad" })
-		g.anim(-1, "sit", { drop = 2 })
+		g.anim(-1, "sit", { drop = 1.2 })
 		g.look(0, 0, 8)
 		s.push(g, "MED", 6.2, { side = -1, yaw = 35, h = 0 })
 	end)
 	shot("s42", 177, 179, "INS: the NO SKIPPING sign", function(s)
 		s.set("beach")
-		s.push("sign", 7.0, 6.4, { h = 0.6, yaw = 12 })
+		s.push("sign", 9.5, 8.8, { h = 0.6, yaw = 12 })
 		s.sfx(0.1, "thud")
 	end)
 	shot("s43", 180, 183, "HERO: the narrator in his room at night, smug, stone in hand, low lens", function(s)
