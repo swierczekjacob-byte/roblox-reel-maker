@@ -585,16 +585,16 @@ return function(K: any)
 		for i = 0, 3 do -- floats on the net
 			P({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.3, 0.3, 0.3), CFrame = F(-3.1 + i * 0.75, 5.85, Z + 0.18), Color = Color3.fromRGB(230, 120, 40), Material = Enum.Material.SmoothPlastic })
 		end
-		P({ Size = Vector3.new(1.5, 1.15, 0.12), CFrame = F(2.1, 5.0, Z + 0.1), Color = Color3.fromRGB(60, 40, 28), Material = Enum.Material.Wood }) -- photo frame
-		P({ Size = Vector3.new(1.25, 0.45, 0.04), CFrame = F(2.1, 5.2, Z + 0.17), Color = Color3.fromRGB(150, 200, 235), Material = Enum.Material.SmoothPlastic })
-		P({ Size = Vector3.new(1.25, 0.45, 0.04), CFrame = F(2.1, 4.78, Z + 0.17), Color = Color3.fromRGB(60, 120, 170), Material = Enum.Material.SmoothPlastic })
+		P({ Size = Vector3.new(1.5, 1.15, 0.12), CFrame = F(2.9, 4.85, Z + 0.1), Color = Color3.fromRGB(60, 40, 28), Material = Enum.Material.Wood }) -- photo frame
+		P({ Size = Vector3.new(1.25, 0.45, 0.04), CFrame = F(2.9, 5.05, Z + 0.17), Color = Color3.fromRGB(150, 200, 235), Material = Enum.Material.SmoothPlastic })
+		P({ Size = Vector3.new(1.25, 0.45, 0.04), CFrame = F(2.9, 4.63, Z + 0.17), Color = Color3.fromRGB(60, 120, 170), Material = Enum.Material.SmoothPlastic })
 		P({ Size = Vector3.new(2.4, 0.14, 0.55), CFrame = F(2.0, 3.45, Z + 0.3), Color = Color3.fromRGB(92, 64, 42), Material = Enum.Material.Wood }) -- shelf
 		for i, c in ipairs({ Color3.fromRGB(120, 170, 120), Color3.fromRGB(200, 150, 60), Color3.fromRGB(110, 140, 190) }) do
 			P({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5 + (i % 2) * 0.2, 0.38, 0.38), CFrame = F(1.2 + i * 0.55, 3.8 + (i % 2) * 0.1, Z + 0.32) * uprightCF(), Color = c, Material = Enum.Material.Glass, Transparency = 0.2 })
 		end
-		for _, sg in ipairs({ -1, 1 }) do -- crossed oars, top middle
-			P({ Size = Vector3.new(0.16, 3.0, 0.08), CFrame = F(0.2, 5.6, Z + 0.2) * CFrame.Angles(0, 0, math.rad(32 * sg)), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood })
-			P({ Size = Vector3.new(0.5, 0.9, 0.06), CFrame = F(0.2, 5.6, Z + 0.22) * CFrame.Angles(0, 0, math.rad(32 * sg)) * CFrame.new(0, 1.45, 0), Color = Color3.fromRGB(170, 60, 50), Material = Enum.Material.Wood })
+		for _, sg in ipairs({ -1, 1 }) do -- crossed oars, top right of middle (round 3: at x 0.2 they stuck up behind Gus's hat in s28c)
+			P({ Size = Vector3.new(0.16, 3.0, 0.08), CFrame = F(1.5, 5.9, Z + 0.2) * CFrame.Angles(0, 0, math.rad(32 * sg)), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood })
+			P({ Size = Vector3.new(0.5, 0.9, 0.06), CFrame = F(1.5, 5.9, Z + 0.22) * CFrame.Angles(0, 0, math.rad(32 * sg)) * CFrame.new(0, 1.45, 0), Color = Color3.fromRGB(170, 60, 50), Material = Enum.Material.Wood })
 		end
 		return {}
 	end
@@ -636,7 +636,8 @@ return function(K: any)
 		s.set("beach")
 		local td = s.w(31) -- "dumped"
 		local m = s.add("Mayor", { pos = { 1.0, 3.0 }, yaw = -10, pose = "give", face = "smug" })
-		local k = s.add("Kid2", { pos = { -0.9, 0.5 }, yaw = -20, face = "worried" }) -- over his left shoulder, 3.1 away
+		-- round 3 (F22: her face half behind his shoulder): 1.4 further screen-right and 0.3 nearer, clear of him
+		local k = s.add("Kid2", { pos = { -2.3, 0.8 }, yaw = -20, face = "worried" }) -- over his left shoulder, 4.0 away
 		s.fx("mid", { kind = "dump", x = 1.0, z = 3.0, yaw = -10, t = td })
 		k.look(0, -25, -8)
 		m.face(td + 0.1, "grin")
@@ -644,34 +645,42 @@ return function(K: any)
 		k.face(td + 0.12, "gasp")
 		k.act(td + 0.12, "shock", 0.6)
 		k.jump(td + 0.14, 0.35)
-		s.push({ 0.2, 3.5, 1.9 }, 7.6, 6.8, { yaw = 0, h = 0.7, fov = 58 })
+		-- round 3: the solver's own F22 answer (yaw 20) written in, a touch closer so the pair fills more of the frame
+		s.push({ -0.4, 3.5, 1.9 }, 7.0, 6.3, { yaw = 20, h = 0.7, fov = 58, roll = 0 })
 		s.sfx(td + 0.3, "thud", nil, -3)
 	end)
 	shot("s12", 34, 38, "WIDE, high: kids spread over the pebble beach at three depths, one digging in the near heap", function(s)
-		-- Fable (F18 pick): camera up high, three kids at three depths seen from the 3/4 corner, nobody facing away
+		-- round 3 (F22: dutch-tilted high wide, the kids a row in the middle band, the bottom 40% bare sand): a level
+		-- fixed lens at kid eye height looking down the beach (+x), so the three depths are real: the digger big and
+		-- waist-up on the right, one trudging toward us on the left, the third far off digging at the pebble pile under
+		-- the umbrella (9:16 projection: heads x 0.81 / 0.16 / 0.48, y 0.19 / 0.28 / 0.33; nobody behind another)
 		s.set("beach")
-		local b = s.add("Kid2", { pos = { 2.6, 0.6 }, yaw = -45, pose = "crouch", face = "bored" }) -- near, in the pile
-		local a = s.add("Kid1", { pos = { -1.6, 1.2 }, yaw = -55, face = "confused" }) -- middle, head down
-		local c = s.add("C2", { pos = { -4.6, 0.8 }, yaw = -70, face = "worried" }) -- far
+		local b = s.add("Kid2", { pos = { -1.5, 1.25 }, yaw = 45, face = "bored" }) -- near, digging
+		local a = s.add("Kid1", { pos = { 1.2, 2.9 }, yaw = 80, face = "confused" }) -- middle, trudging toward us
+		local c = s.add("C2", { pos = { 4.8, 1.2 }, yaw = 70, face = "worried" }) -- far, at the pebble pile
 		b.clip(0.05, "pickup", { speed = 1.2 })
-		a.walk(0, s.dur, { -0.4, 2.0 })
-		a.look(0, 0, -22)
+		b.face(s.w(37), "sad") -- "so"
+		b.shakeHead(s.w(37) + 0.1)
+		a.walk(0, s.dur, { 0.2, 2.6 })
+		a.look(0, 0, -18)
 		a.shakeHead(s.dur * 0.6)
-		c.walk(0.1, s.dur, { -3.6, 1.2 })
-		c.look(0.1, 0, -18)
-		s.push({ 0.0, 2.4, 1.4 }, "WIDE", 12.5, { yaw = -45, h = 7.5 })
+		c.clip(0.2, "pickup", { speed = 0.9 })
+		s.glide({ -5.6, 3.5, 2.6 }, { -5.2, 3.45, 2.5 }, { 1.2, 3.0, 1.6 }, nil, { fov = 54 })
 	end)
 	shot("s12b", 39, 43, "waist, from above: a kid crouched digging at the pebble heap, her friend shrugging behind", function(s)
-		-- F21 kept (Fable pick); the friend now stands on dry sand 3.4 behind (F21: in the water, then inside Kid2)
+		-- round 3 (F21/F22: the crouch pose's bent legs read as white blocks; F22's solver swung 90 deg to free the
+		-- friend's face from behind her head and brought a barrel in at the lens): she stoops to dig (pickup clip, no
+		-- crouch pose), the friend 3.1 behind and well to the side; fixed lens from above (9:16 projection: heads
+		-- x 0.25 / 0.87, y 0.33 / 0.27; her waist 0.73, the pebble pile at her feet)
 		s.set("beach")
-		local k = s.add("Kid2", { pos = { 3.0, 3.6 }, yaw = -25, pose = "crouch", face = "confused" })
-		local f = s.add("Kid1", { pos = { 1.4, 0.6 }, yaw = -28, face = "bored" })
+		local k = s.add("Kid2", { pos = { 3.0, 3.0 }, yaw = -15, face = "confused" })
+		local f = s.add("Kid1", { pos = { 0.6, 1.0 }, yaw = -15, face = "bored" })
 		k.clip(0, "pickup", { speed = 1.3 })
 		k.face(s.w(41), "sad") -- "flat"
 		k.shakeHead(s.w(42))
 		f.act(s.w(41), "shrug", 0.7)
 		f.face(s.w(41), "embarrassed")
-		s.push({ 2.4, 2.6, 2.6 }, 6.2, 5.4, { yaw = 10, h = 1.6 })
+		s.glide({ 2.6, 5.6, 8.2 }, { 2.5, 5.4, 7.6 }, { 2.2, 3.1, 2.0 }, nil, { fov = 54 })
 	end)
 	shot("s14", 44, 48, "grounded: a kid on his bed hiding the stone at his side, his mom jabbing a finger at him across the frame", function(s)
 		-- mirrored (F21: her near arm jabbed across her own face): her jabbing right arm is on the far side now, the kid
@@ -683,10 +692,11 @@ return function(K: any)
 		local m = s.add("Bea", { pos = { -1.3, -1.3 }, yaw = "Kid1", face = "angry" })
 		m.clip(0, "jab")
 		m.talk(0.05, s.dur - 0.05)
-		k.look(0, 25, 5)
+		k.look(0, 25, 15) -- round 3 (F22: eyes under his hair): chin up 15
 		k.face(s.w(46), "scared") -- "grounded"
 		k.act(s.w(46), "recoil", 0.35)
-		s.push({ 0.15, 3.4, -0.6 }, 6.6, 6.0, { yaw = -15, h = 0.9 })
+		-- round 3 (F22: wall above and floor below took half the frame): a step closer, level
+		s.push({ 0.15, 3.4, -0.6 }, 6.0, 5.4, { yaw = -15, h = 0.7, roll = 0 })
 		s.sfx(0.1, "bonk")
 	end)
 	shot("s15", 49, 50, "close, a little above: the kid slumped on his bed crying, the stone in his hands in his lap", function(s)
@@ -697,8 +707,11 @@ return function(K: any)
 		k.anim(-1, "sit", { drop = 0.5 })
 		k.face(0, "cry")
 		k.look(0, 0, 16) -- chin up out of the hold pose's head-down, the face stays readable
-		k.nod(0.35) -- a sob
-		s.push(k, "MCU", 4.0, { side = -1, yaw = 20, h = 0.5 })
+		k.look(0.3, 0, 8) -- a sob (F22: the nod dropped his face under his hair for half the shot)
+		k.look(0.45, 0, 16)
+		-- round 3 (F22: the stone in his lap out of frame, and the aim jumped chest -> head when the push crossed 4.2):
+		-- aimed on a fixed point between chin and lap (0.5 under s14's chest aim), so the hands and stone sit on the bottom edge
+		s.push({ 1.6, 2.9, 0 }, 4.8, 4.4, { side = -1, yaw = 40, h = 1.0, roll = 0 })
 	end)
 	shot("s16", 51, 56, "the basement: old Gus with a lantern beside the chained trophies, looking down", function(s)
 		-- Dec 14: brick cellar; Gus on the right of frame, the chained trophy table under its bulb on the left, the
@@ -738,11 +751,14 @@ return function(K: any)
 		s.glide({ 0.3, 3.9, 5.6 }, { 0.2, 3.8, 5.1 }, { -0.3, 3.0, -1.4 }, nil, { fov = 62 })
 	end)
 	shot("s18c", 64, 67, "two-shot across the rope from the side: a kid reaches for it, the mayor jabs at him across the frame and shakes his head", function(s)
-		-- Fable: the kid at 3/4 front (F21: his back the whole shot); both cheated ~50 deg to a lens off the dock's side
+		-- round 3 (F21/F22: the kid's back to the lens, the mayor's face behind his own arm): side-on now, the lens out
+		-- over the water level with the rope, the two facing each other across it, each cheated ~50 deg to the lens;
+		-- the rope turned 60 deg so it runs diagonally across the lower middle between them (9:16 projection: heads
+		-- x 0.16 mayor / 0.82 kid at y 0.37, waists 0.70, rope 0.12 -> 1.0 at y 0.56-0.63)
 		s.set("dock")
-		s.prop("rope", { pos = { 0, 2.6 }, y = 0 })
-		local k = s.add("Kid2", { pos = { -0.4, 4.2 }, yaw = -130, face = "happy" })
-		local m = s.add("Mayor", { pos = { 0.4, 1.0 }, yaw = -12, face = "angry" })
+		s.prop("rope", { pos = { 0, 2.6 }, y = 0, yaw = 60 })
+		local k = s.add("Kid2", { pos = { -0.2, 4.0 }, yaw = -150, face = "happy" })
+		local m = s.add("Mayor", { pos = { 0.2, 1.2 }, yaw = -30, face = "angry" })
 		k.act(0, "reach", 0.45)
 		m.clip(0, "jab", { dur = 0.5 })
 		m.face(0.1, "yell")
@@ -751,7 +767,7 @@ return function(K: any)
 		k.pose(0.5, "slump")
 		m.pose(0.5, "cross")
 		m.shakeHead(0.55)
-		s.glide({ 8.6, 4.6, 6.4 }, { 8.1, 4.5, 6.0 }, { 0.0, 3.6, 2.6 }, nil, { fov = 58 })
+		s.glide({ 7.4, 4.5, 2.6 }, { 7.0, 4.45, 2.6 }, { 0, 3.6, 2.6 }, nil, { fov = 54 })
 		s.sfx(0.1, "thud", nil, -3)
 	end)
 	-- INTRO (the narrator): FULL with townsfolk, then him doing his thing
@@ -759,7 +775,7 @@ return function(K: any)
 		-- F18 walk-in (Fable pick) with F21's look-round; the box carried lower (arms at 40 deg, not 60) so face and chest stay clear
 		s.set("bedroom")
 		local n = s.add("Narr", { pos = { 0, -4 }, pose = "fish", face = "happy", hold = "box" }) -- arms lower than "give"
-		n.walk(0, s.dur * 0.85, { 0, 0.8 })
+		n.walk(0, s.dur * 0.85, { 0, 0.1 }) -- round 3 (F22: the last frames went dark as he walked on into the shadow): stops 0.7 short
 		n.look(0.2, 30, 6)
 		n.look(0.6, -30, 6)
 		n.look(0.95, 0, 4)
@@ -767,33 +783,34 @@ return function(K: any)
 		s.push(n, 7.5, "MED", { yaw = 30 })
 	end)
 	shot("s20", 72, 77, "two townsfolk in the plaza stare at him; one leans in whispering behind her hand, the other nods", function(s)
-		-- Fable: the whisper reads (hand at the mouth, head turned in, a lean toward her), the two 3.5 apart (F21: arms
-		-- inside each other), the one behind clear of them
+		-- round 3 (F22: the third townsperson stood on a market stall roof; the track put the pair side by side, the
+		-- solver pulled out x1.9 to fit both heads, so both were small with the roof in the middle): staggered in depth
+		-- now, the whisperer big and waist-up on the right, the nodder 3 studs behind on the left (3.1 apart, no arms
+		-- inside each other), nobody near the stalls; fixed lens (9:16 projection: heads at y 0.35, x 0.68 / 0.29)
 		s.set("plaza")
-		local a = s.add("C1", { pos = { -0.2, 1.0 }, yaw = -30, pose = "think", face = "sly" })
-		local b = s.add("C4", { pos = { 3.0, -0.6 }, yaw = 20, pose = "cross", face = "suspicious" })
-		local c = s.add("C3", { pos = { -3.6, -4.2 }, yaw = 0, pose = "cross", face = "bored" })
-		a.look(0, -40, -5)
-		a.move(0.05, { 0.2, 0.85 }, 0.45) -- leans in
+		local a = s.add("C1", { pos = { -0.6, 1.4 }, yaw = -15, pose = "think", face = "sly" })
+		local b = s.add("C4", { pos = { 1.6, -0.8 }, yaw = 25, pose = "cross", face = "suspicious" })
+		a.look(0, -30, -4) -- head turned in to her ear
 		a.talk(0.1, s.w(75))
+		a.look(s.w(75), 0, 0)
 		a.face(s.w(75), "suspicious")
-		b.look(0.1, 30, 0)
+		b.look(0.1, 10, 0)
 		b.nod(0.5)
 		b.clip(s.w(76), "tsk")
-		c.nod(0.6)
-		s.track(a, b, 7.4, { h = 0.5 })
+		s.glide({ -1.8, 4.6, 6.6 }, { -1.5, 4.55, 6.1 }, { 0.4, 3.5, 0 }, nil, { fov = 50 })
 	end)
 	shot("s22", 78, 84, "low, from the dark under the dock: dark beams overhead, the narrator crouch-walks in toward us, looking round", function(s)
+		-- round 3 (F22: the crouch pose's legs came straight at the lens as a cyan block): no crouch; he creeps in at a
+		-- slow walk, head low, framed waist-up from a low fixed lens under the deck, the joists across the top
+		-- (9:16 projection: head y 0.40 -> 0.29, the hips at the bottom edge the whole way)
 		s.set("beach")
 		s.fx("mid", { kind = "under" })
-		local n = s.add("Narr", { pos = { -0.2, 0.7 }, pose = "crouch", face = "worried" })
-		n.move(0, { -0.1, 2.6 }, s.dur * 0.9)
-		for i = 0, 3 do -- a crouch-walk bob
-			n.jump(0.05 + i * 0.32, 0.18)
-		end
+		local n = s.add("Narr", { pos = { -0.2, -0.2 }, face = "worried" })
+		n.walk(0, s.dur * 0.9, { -0.1, 2.2 })
+		n.look(0, 0, -10) -- head low under the beams
 		n.clip(0.15, "lookaround", { speed = 1.2 })
 		n.face(s.w(83), "confused") -- "crawled"
-		s.push(n, 8.0, 6.8, { yaw = 8, h = -0.8 })
+		s.glide({ 0.7, 2.9, 7.0 }, { 0.6, 2.85, 6.7 }, { -0.2, 3.7, 0.6 }, { -0.2, 3.8, 1.4 }, { fov = 50 })
 	end)
 	shot("s23", 85, 89, "under the dock, 3/4 low: the narrator stoops and picks the flat stone up off the sand, gasping on THIS", function(s)
 		-- Fable: mirrored (lens on his right, the side the hand comes up), face kept to the lens
@@ -807,7 +824,9 @@ return function(K: any)
 		n.hold(tg, "stone")
 		n.face(tg, "confused")
 		n.face(s.w(89), "gasp") -- "this"
-		s.push(n, 5.6, 5.0, { side = -1, yaw = 30, h = -0.3 })
+		-- round 3 (F22: the pickup happened under the bottom edge): aimed on his chest, 0.5 lower, so the hand at the
+		-- sand stays in frame (head ~0.32 from the top)
+		s.push(n.chest(), 5.6, 5.0, { side = -1, yaw = 30, h = -0.3 })
 		s.sfx(s.w(89), "sparkle")
 	end)
 	shot("s24", 90, 91, "INSERT: the stone flat in his open palm big and close in the lower third, his shocked face behind", function(s)
@@ -842,33 +861,39 @@ return function(K: any)
 	end)
 	-- INTRO (Gus): side-on so the rod crosses the frame; the narrator comes up the dock behind him
 	shot("s26", 101, 104, "old Gus fishing at the dock end, side-on, rod across the frame, the narrator walking up behind", function(s)
-		-- Fable: near-profile from over the water on his left (the barrel and crates at the dock end stay out of frame),
-		-- the rod running off the frame edge, eyes open; the narrator comes up the planks behind him
+		-- round 3 (F22: Gus square-on with his arms spread, no rod, the narrator hidden right behind him): fixed lens
+		-- over the water 60 deg off his facing (side-on, face still under the 65 deg gate), the rod running from his hands
+		-- off the right edge; the narrator walks in from the left edge up the shore side of the dock, ending clear of
+		-- Gus's head (9:16 projection: Gus head x 0.51 y 0.35, narrator 0.17 -> 0.25, rod hand 0.77)
 		s.set("dockout")
-		local g = s.add("Gus", { pos = { 0, -0.5 }, pose = "fish", face = "bored", hold = "rod" })
-		local n = s.add("Narr", { pos = { 1.8, -6.6 }, pose = "hold", face = "happy", hold = "stone" })
-		n.walk(0, s.dur, { 1.5, -4.2 })
-		g.act(0.45, "reach", 0.3) -- a tug on the line
+		local g = s.add("Gus", { pos = { 0, -0.5 }, yaw = -10, pose = "fish", face = "bored", hold = "rod" })
+		local n = s.add("Narr", { pos = { -1.8, -5.4 }, pose = "hold", face = "happy", hold = "stone" })
+		n.walk(0, s.dur * 0.9, { -2.0, -2.7 })
+		g.look(0, 0, -6) -- watching his line
+		g.nod(0.4) -- a tug on the line
 		g.face(0.75, "suspicious")
-		g.look(0.8, 25, 0) -- half an ear to the footsteps
-		s.push(g, "MED", 6.0, { yaw = 50, h = 0.5 })
+		g.look(0.8, -30, 0) -- half an ear to the footsteps
+		s.glide({ 6.6, 4.4, 1.9 }, { 6.1, 4.3, 1.7 }, { -0.2, 3.4, -0.6 }, nil, { fov = 54 })
 	end)
 	shot("s27", 105, 110, "two-shot from the shore end: the narrator holds the stone out between them, Gus snaps round to it: shock", function(s)
-		-- Fable: no barrel (the lens is on the shore side now; the dock-end clutter is behind them), the stone held out
-		-- in his near hand between the two faces, turned face-on to the lens (a held stone read edge-on)
+		-- round 3 (F22: the pair small in a middle band, 40% sky, Gus's shock arms in the narrator's head - CLIP): half
+		-- the distance and staggered in depth so both fit a 9:16 frame waist-up: the narrator near-left showing the stone
+		-- at his chest, Gus 2.9 behind on the right snapping round (hands up at the chest, no arms out); the stone,
+		-- turned face-on to the lens, sits between and below the two faces (9:16 projection: heads x 0.23 / 0.74 at
+		-- y 0.37, stone x 0.46 y 0.54, waists 0.83 / 0.70)
 		s.set("dockout")
-		local n = s.add("Narr", { pos = { -2.0, -0.8 }, yaw = -122, pose = "give", face = "grin" })
+		local n = s.add("Narr", { pos = { 0.8, -2.3 }, yaw = -90, pose = "recoil", face = "grin" })
 		local g = s.add("Gus", { pos = { 1.2, 0.6 }, yaw = 162, face = "bored" })
-		s.fx("mid", { kind = "stone", sx = 0.28, sy = 3.3, sz = -0.46, cx = 4.4, cy = 4.35, cz = -8.3 })
-		n.look(0, 30, 0)
+		s.fx("mid", { kind = "stone", sx = 1.6, sy = 3.7, sz = -2.3, cx = 4.0, cy = 4.4, cz = -6.2 })
+		n.look(0, -15, 0) -- face to the lens (body side-on to Gus)
 		g.look(0, -70, 5) -- still looking out at his line
-		g.look(0.12, -30, 0)
+		g.look(0.12, -10, 0)
 		g.face(0.15, "shock")
-		g.act(0.15, "shock", 0.8)
+		g.act(0.15, "recoil", 0.8)
 		g.jump(0.18, 0.5)
 		n.face(s.w(108), "happy") -- "my"
-		s.glide({ 4.6, 4.4, -8.6 }, { 4.2, 4.3, -8.0 }, { -0.3, 3.8, -0.3 }, nil, { fov = 58 })
-		s.crash(0.15, 0.88)
+		s.glide({ 4.0, 4.4, -6.2 }, { 3.7, 4.35, -5.8 }, { 0.9, 3.7, -0.9 }, nil, { fov = 56 })
+		s.crash(0.15, 0.9)
 		s.sfx(0.1, "bonk")
 	end)
 	shot("s28", 111, 113, "ACTION, low: Gus throws his arms out and stumbles back a step, the rod clattering down through the foreground", function(s)
@@ -905,7 +930,9 @@ return function(K: any)
 		g.face(0.3, "sad")
 		n.look(0, 20, 0)
 		n.nod(s.w(117)) -- "down"
-		s.push({ 0.3, 3.4, -0.5 }, 7.0, 6.4, { yaw = 0, h = 0.5 })
+		-- round 3 (F22: too wide, half the frame floor after the solver pulled out x1.35 for a head cut): closer, level
+		-- (the dutch tilt cut a seated head), aim 0.2 higher so the heads clear the top
+		s.push({ 0.3, 3.6, -0.5 }, 5.8, 5.2, { yaw = 0, h = 0.4, roll = 0 })
 	end)
 	shot("s28c", 118, 121, "Gus telling him everything, waist-close at 3/4, a new hand gesture on every word", function(s)
 		s.set("cabin")
@@ -916,11 +943,12 @@ return function(K: any)
 		g.talk(0.05, s.dur - 0.1)
 		g.act(s.w(118), "shrug", 0.15) -- "and"
 		g.clip(s.w(119), "talk", { dur = s.w(120) - s.w(119), speed = 1.6 }) -- "told"
-		g.act(s.w(120), "fists", 0.2) -- "me"
+		g.act(s.w(120), "give", 0.2) -- "me" (round 3: "fists" swung a forearm across his face; hands stay below the chin)
 		g.nod(s.w(120) + 0.05)
 		g.act(s.w(121), "shrug", 0.3) -- "everything"
 		g.face(s.w(121), "worried")
-		s.push(g, "MCU", 4.2, { yaw = 30, h = 0.3 })
+		-- round 3 (lane: the wall oars stuck up behind his hat): lens 10 deg squarer, so his head lands left of the oars
+		s.push(g, "MCU", 4.2, { yaw = 20, h = 0.3 })
 	end)
 	-- FLASH: younger cast. Team review (F18/F19): the flashback figures were small in side-by-side two-shots (a 9:16 frame
 	-- is ~2 x 0.56 x distance wide, so two R6 bodies side by side sit 10+ studs off), almost nothing moved, the beach
