@@ -1337,7 +1337,11 @@ end)()
 --   s.light = { rim = false, key = false, dof = false, shade = false, fill = false, focus = 7, blur = 0.2 }   (any subset)
 --     shade = false: the flatter fill of the old looks; focus: studs to focus at; blur: background blur 0..1
 -- Global switch: attribute Light = false on this LocalScript turns the rim, the deeper shade and the new DoF off.
-local LIGHT: any = { on = script:GetAttribute("Light") ~= false, made = {} :: { Instance }, rims = {} :: { [Model]: any }, keys = {} :: { [Light]: boolean } }
+-- Engine pass 6 (Jacob Dec 14 1:10 PM CT on the Part 1 remake: "the lighting engine is way too strong compared to the
+-- popular videos and is also making it lag"): LITE is the default. Flat, bright Roblox lighting like the refs: no rim, no
+-- body fill / ground pool, the flatter fill, no depth of field, no bloom, low contrast. Only the cheap face key stays
+-- (one PointLight per actor, so night faces still read). Attribute LightLite = false on this LocalScript = the full rig.
+local LIGHT: any = { lite = script:GetAttribute("LightLite") ~= false, on = script:GetAttribute("Light") ~= false, made = {} :: { Instance }, rims = {} :: { [Model]: any }, keys = {} :: { [Light]: boolean } }
 do
 	-- the Lighting state before the reel, put back at CUT
 	local PROPS = {
@@ -1481,6 +1485,9 @@ end
 -- per-shot options: s.light = false | { rim, key, dof, shade, focus, blur }
 function LIGHT.opts(s: any): any
 	local o = s and s.light
+	if LIGHT.lite then
+		return { rim = false, key = not (type(o) == "table" and o.key == false), dof = false, shade = false, fill = false, pool = false, lite = true }
+	end
 	if not LIGHT.on or o == false then
 		return { rim = false, key = true, dof = false, shade = false, pool = false }
 	end
@@ -1564,6 +1571,13 @@ function LIGHT.grade(L: any, cc: ColorCorrectionEffect, bloom: BloomEffect, o: a
 	cc.Contrast = L.con
 	cc.TintColor = L.tint
 	cc.Brightness = L.ccB or 0
+	if o.lite then -- pass 6: flat and bright: soft shadows, low contrast, a touch more exposure, no bloom
+		Lighting.ShadowSoftness = math.max(L.soft or 0.2, 0.5)
+		Lighting.ExposureCompensation = L.expo + 0.15
+		cc.Contrast = math.min(L.con or 0, 0.05)
+		bloom.Enabled = false
+		return
+	end
 	bloom.Enabled = true
 	bloom.Intensity = L.bloomI or 0.35
 	bloom.Size = L.bloomS or 30
@@ -1765,6 +1779,10 @@ end
 -- at the focus band above that (s24's "pixelated" face).
 -- No face on screen: focus at the aim distance with the same size rule on a 1.2-stud subject there.
 function LIGHT.dof(dof: DepthOfFieldEffect, camCF: CFrame, focus: number, heads: { Vector3 }, o: any, fov: number?)
+	if o.lite then -- pass 6: no depth of field at all (the refs are sharp edge to edge)
+		dof.Enabled = false
+		return
+	end
 	dof.Enabled = true
 	dof.NearIntensity = 0
 	if not o.dof then -- opt-out: the Dec 13 setting
