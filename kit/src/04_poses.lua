@@ -16,11 +16,13 @@ local P: { [string]: { [string]: { number } } } = {
 	hands_head = { RightShoulder = { 2.95, 0, 0.75 }, LeftShoulder = { 2.95, 0, -0.75 }, Neck = { -0.05, 0, 0 } },
 	facepalm = { RightShoulder = { 2.35, 0, -0.5 }, LeftShoulder = { 0.05, 0, -0.03 }, Neck = { -0.3, 0, 0 } },
 	shrug = { RightShoulder = { 0.45, 0, 1.0 }, LeftShoulder = { 0.45, 0, -1.0 }, Neck = { 0.05, 0, 0.15 } },
-	cross = { RightShoulder = { 1.25, 0, -0.65 }, LeftShoulder = { 1.15, 0, 0.65 }, Neck = { 0.08, 0, 0 } },
+	-- R6 has no elbows: arms folded = both arms forward-down turned in across the belly by y (+y turns the right arm in,
+	-- -y the left); the old z values only twisted two straight-forward arms (gate 8: "zombie arms")
+	cross = { RightShoulder = { 1.05, 0.65, 0 }, LeftShoulder = { 0.95, -0.65, 0 }, Neck = { 0.08, 0, 0 } },
 	think = { RightShoulder = { 2.15, 0, -0.45 }, LeftShoulder = { 0.6, 0, 0.55 }, Neck = { 0.18, 0, 0.12 } },
-	fists = { RightShoulder = { 1.3, 0, 0.2 }, LeftShoulder = { 1.3, 0, -0.2 }, Waist = { -0.08, 0, 0 } },
+	fists = { RightShoulder = { 1.3, 0.5, 0 }, LeftShoulder = { 1.25, -0.5, 0 }, Waist = { -0.08, 0, 0 } },
 	reach = { RightShoulder = { 1.7, 0, 0 }, LeftShoulder = { 0.35, 0, 0 }, Waist = { -0.15, 0, 0 }, Neck = { 0.1, 0, 0 } },
-	recoil = { RightShoulder = { 1.2, 0, 0.5 }, LeftShoulder = { 1.2, 0, -0.5 }, Waist = { 0.2, 0, 0 }, Neck = { -0.1, 0, 0 } },
+	recoil = { RightShoulder = { 2.2, 0.9, 0.2 }, LeftShoulder = { 2.1, -0.9, -0.2 }, Waist = { 0.2, 0, 0 }, Neck = { -0.1, 0, 0 } }, -- hands up in front of the face
 	slump = { RightShoulder = { -0.05, 0, 0 }, LeftShoulder = { -0.05, 0, 0 }, Neck = { -0.45, 0, 0 }, Waist = { -0.18, 0, 0 } },
 	hold = { RightShoulder = { 0.6, 0, -0.1 }, LeftShoulder = { 0.12, 0, 0 }, Neck = { -0.35, 0, 0 } },
 	phone = { RightShoulder = { 1.9, 0, -0.35 }, LeftShoulder = { 0.1, 0, 0 }, Neck = { -0.4, 0, 0 } },

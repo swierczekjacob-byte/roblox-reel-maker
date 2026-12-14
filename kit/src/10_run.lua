@@ -521,6 +521,9 @@ local function applyAnims(s: any, c: any, A: any, lt: number, moving: boolean, k
 	return action
 end
 
+local function idx0(s: any): number
+	return math.floor((s.t0 or 0) * 3)
+end
 local function applyActor(s: any, A: any, lt: number)
 	local c = CAST[A.key]
 	if not c then
@@ -659,7 +662,7 @@ local function applyActor(s: any, A: any, lt: number)
 			local lf = Vector3.new(lk3.X, 0, lk3.Z)
 			if tf.Magnitude > 0.1 and lf.Magnitude > 0.1 then
 				local front = lf.Unit:Dot(tf.Unit)
-				fold = math.clamp((front - 0.4) / 0.35, 0, 1) * math.clamp((12 - tf.Magnitude) / 3, 0, 1)
+				fold = math.clamp((front - 0.4) / 0.35, 0, 1) * math.clamp((6.5 - tf.Magnitude) / 1.5, 0, 1)
 			end
 		end
 	end
@@ -709,13 +712,19 @@ local function applyActor(s: any, A: any, lt: number)
 			gest = math.max(0.75, A.talkNow or 0) * (1 - action * 2)
 		end
 		if gest > 0 then
+			-- gate 8: hanging arms on a whole-body frame still read as an A-pose. Resting people either fold their arms
+			-- or explain with one hand in front of the chest (turned in by y, so it never points at the lens)
+			local folded = (string.byte(A.key, 1) + #A.key + idx0(s)) % 2 == 0
 			local lead = (#A.key % 2 == 0) and "RightShoulder" or "LeftShoulder"
-			local sgn = lead == "RightShoulder" and 1 or -1
-			if name == lead then
-				x += (0.55 + 0.3 * math.sin(lt * 4.6 + #A.key)) * gest
-				z -= 0.18 * sgn * gest
+			local sgn = (name == "RightShoulder") and 1 or -1
+			if folded and (name == "RightShoulder" or name == "LeftShoulder") then
+				x += (name == "RightShoulder" and 1.0 or 0.9) * gest
+				y += 0.65 * sgn * gest
+			elseif name == lead then
+				x += (0.85 + 0.25 * math.sin(lt * 4.6 + #A.key)) * gest
+				y += (0.45 + 0.15 * math.sin(lt * 3.1)) * sgn * gest
 			elseif name == "RightShoulder" or name == "LeftShoulder" then
-				x += (0.2 + 0.12 * math.sin(lt * 3.7 + 1.3)) * gest
+				x += (0.12 + 0.08 * math.sin(lt * 3.7 + 1.3)) * gest
 			elseif name == "Neck" then
 				z += 0.06 * math.sin(lt * 2.3 + #A.key) * gest -- head tilt while "talking"
 			end
@@ -930,6 +939,13 @@ local function frame(t: number)
 	end
 	local lt = math.max(0, t - s.t0)
 	applyLook(s.look or REC.look)
+	-- rooms: the outdoor exposure (night +1.15) blew bedrooms and the basement white (gate 8 at 3-4, 12-17, 55-59 s)
+	do
+		local spec = REC.sets and s.setName and REC.sets[s.setName]
+		if spec and spec.interior then
+			Lighting.ExposureCompensation -= (curLook == "night") and 1.25 or 0.45
+		end
+	end
 	if s._lens == nil then -- first frame of a shot: the arm fold needs a lens before the camera runs
 		local cf0 = camAt(s, lt)
 		s._lens = cf0.Position
