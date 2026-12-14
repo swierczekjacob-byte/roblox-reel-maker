@@ -1324,6 +1324,287 @@ return ReelRec
 
 end)()
 
+-- ============================================================ light: shadow contrast, face key, rim, depth of field, restore
+-- Engine upgrade (Dec 14, LIGHT lane): the refs (@stickman.deadzone / @tsumazi) have a warm key with real shadow
+-- sides, a soft cool fill, a bright edge on hair and shoulders that lifts people off the background, and a blurred
+-- background behind the subject. Real-time only (Future or ShadowMap, no slow passes). Everything here is local to
+-- this client and put back by LIGHT.restore() at CUT (or when the script is deleted).
+-- A game's world.lua owns the LOOK numbers (its LOOKS table) and calls LIGHT.grade(L) every frame; frame() calls
+-- LIGHT.rig() and LIGHT.dof() every frame. Per-shot opt-out, inside the shot function of a part file:
+--   s.light = false                         -> no rim, flat (old) fill, old depth of field; the face key stays
+--   s.light = { rim = false, key = false, dof = false, shade = false, focus = 7, blur = 0.2 }   (any subset)
+--     shade = false: the flatter fill of the old looks; focus: studs to focus at; blur: background blur 0..1
+-- Global switch: attribute Light = false on this LocalScript turns the rim, the deeper shade and the new DoF off.
+local LIGHT: any = { on = script:GetAttribute("Light") ~= false, made = {} :: { Instance }, rims = {} :: { [Model]: any }, keys = {} :: { [Light]: boolean } }
+do
+	-- the Lighting state before the reel, put back at CUT
+	local PROPS = {
+		"ClockTime", "Brightness", "Ambient", "OutdoorAmbient", "ExposureCompensation", "FogStart", "FogEnd", "FogColor",
+		"ColorShift_Top", "ColorShift_Bottom", "GlobalShadows", "ShadowSoftness", "EnvironmentDiffuseScale",
+		"EnvironmentSpecularScale", "GeographicLatitude",
+	}
+	local saved: { [string]: any } = {}
+	for _, p in ipairs(PROPS) do
+		pcall(function()
+			saved[p] = (Lighting :: any)[p]
+		end)
+	end
+	local savedFx: { [Instance]: boolean } = {} -- the game's own post effects we switch off, and how they were
+	local savedAtmo: { [Instance]: { [string]: any } } = {}
+	local techWas: any = nil
+	-- Technology: Future gives per-pixel local lights (face key, rim) and sun shadows; ShadowMap is the fallback.
+	-- Scripts may not be allowed to set it: then the lane sets Lighting.Technology = Future in Studio before Play.
+	do
+		local okR, tech = pcall(function()
+			return Lighting.Technology
+		end)
+		if okR and tech ~= Enum.Technology.Future then
+			local okW = pcall(function()
+				Lighting.Technology = Enum.Technology.Future
+			end)
+			if okW then
+				techWas = tech
+			end
+			log("light", "Technology", tostring(tech), okW and "-> Future" or "(scripts can't set it: set Lighting.Technology = Future in Studio before Play)")
+		else
+			log("light", "Technology", okR and tostring(tech) or "unreadable")
+		end
+	end
+	-- a post effect that is not ours (stray blur / depth of field makes the characters soft): off for the reel
+	function LIGHT.hideEffect(e: Instance)
+		if savedFx[e] == nil then
+			savedFx[e] = (e :: any).Enabled
+		end
+		(e :: any).Enabled = false
+	end
+	-- the game's Atmosphere / Clouds are written by the looks: keep their first state for restore
+	function LIGHT.keep(inst: Instance, props: { string })
+		if savedAtmo[inst] then
+			return
+		end
+		local t = {}
+		for _, p in ipairs(props) do
+			pcall(function()
+				t[p] = (inst :: any)[p]
+			end)
+		end
+		savedAtmo[inst] = t
+	end
+	local restored = false
+	function LIGHT.restore()
+		if restored then
+			return
+		end
+		restored = true
+		for p, v in pairs(saved) do
+			pcall(function()
+				(Lighting :: any)[p] = v
+			end)
+		end
+		for inst, t in pairs(savedAtmo) do
+			for p, v in pairs(t) do
+				pcall(function()
+					(inst :: any)[p] = v
+				end)
+			end
+		end
+		for e, was in pairs(savedFx) do
+			pcall(function()
+				(e :: any).Enabled = was
+			end)
+		end
+		for e in pairs(ours) do
+			if e:IsA("PostEffect") then
+				e:Destroy()
+			end
+		end
+		for _, m in ipairs(LIGHT.made) do
+			m:Destroy()
+		end
+		for k in pairs(LIGHT.keys) do
+			k.Enabled = false
+		end
+		if techWas then
+			pcall(function()
+				Lighting.Technology = techWas
+			end)
+		end
+		log("light", "restored")
+	end
+	script.Destroying:Connect(LIGHT.restore)
+end
+
+-- per-shot options: s.light = false | { rim, key, dof, shade, focus, blur }
+function LIGHT.opts(s: any): any
+	local o = s and s.light
+	if not LIGHT.on or o == false then
+		return { rim = false, key = true, dof = false, shade = false }
+	end
+	o = type(o) == "table" and o or {}
+	return { rim = o.rim ~= false, key = o.key ~= false, dof = o.dof ~= false, shade = o.shade ~= false, focus = o.focus, blur = o.blur }
+end
+
+-- the grade, every frame (the game's lake-look / weather scripts write Lighting too). L = one look of world.lua's LOOKS
+-- (fields in world.lua); cc / bloom are our effects; o = LIGHT.opts(s)
+function LIGHT.grade(L: any, cc: ColorCorrectionEffect, bloom: BloomEffect, o: any)
+	local amb, bright = L.amb, L.bright
+	if not o.shade then -- opt-out: the flatter fill of the Dec 13 looks (more ambient, weaker sun, same total on skin)
+		amb = L.amb:Lerp(Color3.fromRGB(200, 185, 175), 0.35)
+		bright = L.bright * 0.75
+	end
+	Lighting.ClockTime = L.clock
+	Lighting.Brightness = bright
+	Lighting.OutdoorAmbient = amb
+	Lighting.Ambient = L.inAmb or L.amb:Lerp(Color3.new(0, 0, 0), 0.5)
+	Lighting.ExposureCompensation = L.expo
+	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = L.soft or 0.2
+	Lighting.EnvironmentDiffuseScale = o.shade and (L.env or 0.3) or 0
+	Lighting.EnvironmentSpecularScale = L.spec or 0.4
+	cc.Enabled = true
+	cc.Saturation = L.sat
+	cc.Contrast = L.con
+	cc.TintColor = L.tint
+	cc.Brightness = L.ccB or 0
+	bloom.Enabled = true
+	bloom.Intensity = L.bloomI or 0.35
+	bloom.Size = L.bloomS or 30
+	bloom.Threshold = L.bloomT or 1.95
+end
+
+-- face key + rim on every actor in the shot, every frame (after the actors are posed).
+-- list = { { rig = Model, away = bool } }, camCF = this frame's camera, L = the look, o = LIGHT.opts(s)
+-- KEY: a PointLight on an attachment in front of the face, moved off to the camera's side of the face so one cheek is
+-- brighter than the other (modelling, not a flat front fill); the far cheek falls to the shade. Calibrated per look
+-- (L.key = { c, b, r }). It takes over the ReelKey that applyActor makes (same names), so the two never double up.
+-- RIM: a SpotLight behind the actor (away from the camera), above and to the side opposite the key, aimed at the head:
+-- on block rigs it lights the top of the hair and the far side faces at a graze = a bright edge against the background.
+-- It points toward the lens, so it never throws a pool on the wall behind the actor. No shadows (cheap, and the
+-- actor's own body would block it).
+function LIGHT.rig(list: { any }, camCF: CFrame, L: any, o: any)
+	local cp = camCF.Position
+	local seen: { [Model]: boolean } = {}
+	for _, e in ipairs(list) do
+		local rig = e.rig :: Model
+		local head = rig:FindFirstChild("Head") :: BasePart?
+		if not head then
+			continue
+		end
+		local hp = head.Position
+		local toCam = cp - hp
+		local camSide = head.CFrame:PointToObjectSpace(cp).X >= 0 and 1 or -1
+		-- key
+		local att = head:FindFirstChild("ReelKeyAt") :: Attachment?
+		if not att then
+			local na = Instance.new("Attachment")
+			na.Name = "ReelKeyAt"
+			na.Parent = head
+			att = na
+		end
+		local key = (att :: Attachment):FindFirstChild("ReelKey") :: PointLight?
+		if not key then
+			local k = Instance.new("PointLight")
+			k.Name = "ReelKey"
+			k.Shadows = false
+			k.Parent = att
+			key = k
+		end
+		local K = L.key or {}
+		local kl = key :: PointLight
+		LIGHT.keys[kl] = true
+		-- 1.1 to the side, 0.5 up, 2.0 in front: the front face gets ~83% of the light, the camera-side face ~50%,
+		-- the far side none. Without the rig upgrade (Light = false) it stays dead in front like before.
+		;(att :: Attachment).Position = LIGHT.on and Vector3.new(1.1 * camSide, 0.5, -2.0) or Vector3.new(0, 0.4, -2.2)
+		kl.Enabled = o.key and (K.b or 0) > 0 and not e.away
+		kl.Color = K.c or Color3.fromRGB(255, 236, 220)
+		kl.Brightness = K.b or 0.25
+		kl.Range = K.r or 4.5
+		-- rim (world-space attachment under Terrain, placed by WorldCFrame each frame)
+		local rim = LIGHT.rims[rig]
+		if not rim then
+			local na = Instance.new("Attachment")
+			na.Name = "ReelRimAt"
+			local nl = Instance.new("SpotLight")
+			nl.Name = "ReelRim"
+			nl.Face = Enum.NormalId.Front
+			nl.Shadows = false
+			nl.Angle = 70
+			nl.Parent = na
+			na.Parent = workspace.Terrain
+			table.insert(LIGHT.made, na)
+			rim = { at = na, sl = nl }
+			LIGHT.rims[rig] = rim
+		end
+		seen[rig] = true
+		local rimA, sl = rim.at, rim.sl
+		local R = L.rim or {}
+		do
+			local back = Vector3.new(-toCam.X, 0, -toCam.Z)
+			back = back.Magnitude > 0.01 and back.Unit or -head.CFrame.LookVector
+			local side = back:Cross(Vector3.yAxis) -- right of the line camera -> actor (seen from the camera: right)
+			-- 2.6 behind, 2.2 up, 1.2 to the side away from the key: ~3.6 studs from the head, aimed a little under
+			-- it so the cone (70 deg) covers hair, shoulders and the arm edge; range 6.5 ends before the ground ahead
+			local keyW = (att :: Attachment).WorldPosition - hp
+			local keyScreen = keyW:Dot(side) >= 0 and 1 or -1 -- which side of the face the key is on, as the lens sees it
+			local pos = hp + back * 2.6 + Vector3.yAxis * 2.2 - side * (1.2 * keyScreen)
+			rimA.WorldCFrame = CFrame.lookAt(pos, hp - Vector3.yAxis * 0.8)
+			sl.Enabled = o.rim and (R.b or 0) > 0 and not e.away
+			sl.Color = R.c or Color3.fromRGB(255, 240, 225)
+			sl.Brightness = R.b or 1.6
+			sl.Range = R.r or 6.5
+		end
+	end
+	for rig, rim in pairs(LIGHT.rims) do -- actors parked out of this shot: their rim stays where it was, so off
+		if not seen[rig] then
+			rim.sl.Enabled = false
+		end
+	end
+end
+
+-- depth of field, every frame: focus on the subject, in-focus band sized to the people in the shot.
+-- heads = world positions of the shot's actors' heads (away / over-the-shoulder actors left out: they are near the
+-- lens and NearIntensity is 0, so they stay sharp anyway); focus = the camera's aim distance (camAt).
+-- In-focus band = the nearest to the farthest head in front of the lens (heads nearer than 60% of the aim distance are
+-- foreground and left out), plus a body margin (1.2 studs + 8% of the distance: arms and held props reach forward).
+-- Background blur by shot size: a close face (centre <= 4 studs) 0.6 like the refs' big close-ups, a mid (9) 0.35,
+-- a wide (18+) 0.12 so establishing shots keep their place readable.
+function LIGHT.dof(dof: DepthOfFieldEffect, camCF: CFrame, focus: number, heads: { Vector3 }, o: any)
+	dof.Enabled = true
+	dof.NearIntensity = 0
+	if not o.dof then -- opt-out: the Dec 13 setting
+		dof.FocusDistance = focus
+		dof.InFocusRadius = math.max(3.5, focus * 0.6)
+		dof.FarIntensity = focus < 5 and 0.35 or 0.18
+		return
+	end
+	local p, f = camCF.Position, camCF.LookVector
+	local dmin, dmax = math.huge, -math.huge
+	for _, h in ipairs(heads) do
+		local d = (h - p):Dot(f)
+		if d > math.max(0.8, focus * 0.6) and d < focus * 3 then
+			dmin = math.min(dmin, d)
+			dmax = math.max(dmax, d)
+		end
+	end
+	if o.focus then
+		dmin, dmax = o.focus, o.focus
+	elseif dmin == math.huge then
+		dmin, dmax = focus, focus
+	end
+	local c = (dmin + dmax) / 2
+	dof.FocusDistance = math.clamp(c, 0, 200) -- the effect's limits: focus 0..200, radius 0..50
+	dof.InFocusRadius = math.clamp((dmax - dmin) / 2 + 1.2 + 0.08 * c, 0, 50)
+	local blur
+	if c <= 4 then
+		blur = 0.6
+	elseif c <= 9 then
+		blur = 0.6 - (c - 4) / 5 * 0.25
+	else
+		blur = math.max(0.12, 0.35 - (c - 9) / 9 * 0.23)
+	end
+	dof.FarIntensity = o.blur or blur
+end
+
 -- ============================================================ weighted motion (engine upgrade Dec 14, ACTING lane)
 -- Fable (best4): pose-to-pose tweens with no weight or arcs score 0-1 on acting. Pose changes, clip blends and look turns
 -- were one 0.18 s smoothstep between two angle sets. Now, by default, every joint move
@@ -2239,51 +2520,113 @@ dof.Parent = Lighting
 for _, e in ipairs({ cc, bloom, dof }) do
 	ours[e] = true
 end
-local LOOKS = { -- warm, soft, high-key like the reference reels; skin must stay peach (lane run 7: faces washed white)
-	day = { clock = 15.8, bright = 2.2, amb = Color3.fromRGB(180, 155, 135), sat = 0.34, con = 0.14, tint = Color3.fromRGB(255, 228, 205), expo = -0.15, dens = 0.26, haze = 1.4, atmoC = Color3.fromRGB(230, 220, 215) },
-	gold = { clock = 17.0, bright = 2.2, amb = Color3.fromRGB(180, 145, 125), sat = 0.36, con = 0.14, tint = Color3.fromRGB(255, 218, 185), expo = -0.05, dens = 0.3, haze = 1.8, atmoC = Color3.fromRGB(255, 210, 175) },
-	-- gate 3: night read "dim purple, muddy": brighter, less blue, a touch more contrast
-	night = { clock = 0.3, bright = 2.2, amb = Color3.fromRGB(150, 150, 180), sat = 0.26, con = 0.17, tint = Color3.fromRGB(228, 230, 255), expo = 1.15, dens = 0.3, haze = 1, atmoC = Color3.fromRGB(50, 60, 95) },
-	morning = { clock = 8.2, bright = 2.0, amb = Color3.fromRGB(165, 160, 165), sat = 0.32, con = 0.12, tint = Color3.fromRGB(255, 232, 215), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(230, 228, 240) },
-	-- fix round (F21 s62 "reads as daylight, not sunset"): gold's 17.0 sun is still high, and the game's painted skybox
-	-- stays blue. Sunset = the sun just over the horizon (17.75: orange light, long shadows), a dense warm atmosphere
-	-- with orange decay and glare so the horizon and far shore glow over the skybox; the tint is kept mild and the
-	-- exposure nudged up so skin stays peach, not orange or blown
-	-- round 3 (F22 s62 "skin reads orange and dark"): the warm sky stays in the atmosphere (colour, decay, glare); the
-	-- light on people goes near-neutral: sun a little higher (17.55, less red), a grey-peach ambient, almost no tint,
-	-- less saturation; the key fill (10_run) is on for sunset too, near-white
-	sunset = { clock = 17.55, bright = 2.3, amb = Color3.fromRGB(170, 158, 152), sat = 0.22, con = 0.14, tint = Color3.fromRGB(255, 240, 228), expo = 0.1, dens = 0.42, haze = 2.6, atmoC = Color3.fromRGB(255, 172, 120), decay = Color3.fromRGB(235, 120, 86), glare = 1.1, offset = 0.15 },
-	flash = { clock = 15.0, bright = 2.1, amb = Color3.fromRGB(180, 160, 140), sat = 0.08, con = 0.14, tint = Color3.fromRGB(255, 222, 182), expo = -0.1, dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(240, 222, 200) },
+-- Dec 14 engine upgrade (LIGHT lane): the looks moved from "flat ambient + one grade" to key / fill / rim like the refs.
+-- Fields: clock (sun/moon time), bright (sun), amb (OutdoorAmbient = the fill in the shade outdoors), inAmb (Ambient
+-- = the fill inside closed rooms), env (sky fill, EnvironmentDiffuseScale: cool light into the shade), spec (sheen),
+-- soft (ShadowSoftness), expo, sat/con/tint/ccB (ColorCorrection), bloomI/bloomT, dens/haze/atmoC/decay/glare/offset
+-- (Atmosphere), key = the face key { c colour, b brightness, r range } (kit 06_light), rim = the back light { c, b, r },
+-- inside = overrides used when the shot's set is an interior room.
+-- How the outdoor numbers were picked (no filming in the cloud: a two-term model, lit = sun + fill, shade = fill,
+-- times 2^expo, run with the sun counting 0.5x and 1x per Brightness unit since the true scale is unknown): the lit
+-- side of skin stays within 94-105% of the Dec 13 looks (they were near the top already: s62 skin ~ 251,198,146, so
+-- never brighter), while the shade side drops from ~0.36 to ~0.26 of the lit side (0.22 -> 0.15 at 1x): real
+-- shadow sides. More sun (bright up ~0.8), less fill (amb down ~35%), a little sky fill (env 0.3), expo down ~0.3.
+-- Night: half the old level (it read as daylight), blue fill, warm face key, cool moon rim.
+local W_SKIN = Color3.fromRGB(245, 242, 250) -- near-white key: keeps skin its own peach under warm sky / store lamps
+-- rooms (bedroom, kidroom, cabin, basement): the Dec 13 indoor exposures (look expo - 0.45, night -0.1) and the
+-- near-white key 1.0 / 7 (run F6) and the old sun brightness (window light) are kept as they were calibrated; the indoor fill is 10% lower for a bit more shape
+-- from the lamps and windows, and a warm rim from behind like a practical lamp
+local IN_KEY = { c = W_SKIN, b = 1.0, r = 7 }
+local IN_RIM = { c = Color3.fromRGB(255, 214, 170), b = 1.2, r = 6 }
+local LOOKS = {
+	-- plain afternoon: the sun is the key; face key only a touch (0.22) so faces in the sun's shade still read
+	day = { clock = 15.8, bright = 3.0, amb = Color3.fromRGB(118, 108, 104), env = 0.3, spec = 0.4, soft = 0.18,
+		sat = 0.3, con = 0.18, tint = Color3.fromRGB(255, 230, 210), expo = -0.45,
+		dens = 0.26, haze = 1.4, atmoC = Color3.fromRGB(230, 220, 215),
+		key = { c = Color3.fromRGB(255, 238, 222), b = 0.22, r = 4.5 }, rim = { c = Color3.fromRGB(255, 245, 230), b = 1.6 },
+		inside = { bright = 2.2, inAmb = Color3.fromRGB(81, 70, 61), expo = -0.6, key = IN_KEY, rim = IN_RIM } },
+	-- golden afternoon (the reel's default look): warm sun key, warm-peach shade, a sun-coloured rim on hair/shoulders
+	gold = { clock = 17.0, bright = 3.1, amb = Color3.fromRGB(122, 104, 96), env = 0.3, spec = 0.4, soft = 0.18,
+		sat = 0.32, con = 0.18, tint = Color3.fromRGB(255, 222, 192), expo = -0.4,
+		dens = 0.3, haze = 1.8, atmoC = Color3.fromRGB(255, 210, 175),
+		key = { c = Color3.fromRGB(255, 230, 208), b = 0.25, r = 4.5 }, rim = { c = Color3.fromRGB(255, 205, 150), b = 2.0 },
+		inside = { bright = 2.2, inAmb = Color3.fromRGB(81, 65, 56), expo = -0.5, key = IN_KEY, rim = IN_RIM } },
+	-- gate 3 (night "dim purple, muddy") and F21 (night read as daylight): darker than Dec 13 but not muddy: a blue
+	-- fill at ~45% of the old level, the moon rim (cool, strong) cuts people off the dark, warm face key 0.42 at expo
+	-- 0.75 = the same light on faces as the old 0.32 at 1.15 (round 3 calibration: no white/pink skin)
+	night = { clock = 0.3, bright = 1.6, amb = Color3.fromRGB(78, 86, 120), env = 0.15, spec = 0.25, soft = 0.3,
+		sat = 0.24, con = 0.2, tint = Color3.fromRGB(226, 230, 255), expo = 0.75, bloomI = 0.5, bloomT = 1.7,
+		dens = 0.3, haze = 1, atmoC = Color3.fromRGB(50, 60, 95),
+		key = { c = Color3.fromRGB(255, 214, 180), b = 0.42, r = 4.5 }, rim = { c = Color3.fromRGB(150, 175, 255), b = 1.6 },
+		-- night rooms: the Dec 13 final -0.1 (1.15 - 1.25) and the store lamps' warm light; rim a dim lamp glow
+		inside = { bright = 2.2, inAmb = Color3.fromRGB(68, 68, 81), expo = -0.1, key = IN_KEY,
+			rim = { c = Color3.fromRGB(255, 200, 150), b = 0.8, r = 6 } } },
+	-- morning outdoors: low cool-white sun, softer shadows (0.25), clean neutral fill
+	morning = { clock = 8.2, bright = 2.7, amb = Color3.fromRGB(112, 110, 118), env = 0.3, spec = 0.4, soft = 0.25,
+		sat = 0.28, con = 0.15, tint = Color3.fromRGB(255, 234, 218), expo = -0.35,
+		dens = 0.3, haze = 1.6, atmoC = Color3.fromRGB(230, 228, 240),
+		key = { c = Color3.fromRGB(250, 240, 235), b = 0.22, r = 4.5 }, rim = { c = Color3.fromRGB(255, 235, 210), b = 1.5 },
+		-- interior morning (bedroom wake-ups): sun through the windows does the key; warm tint and a bit more bloom so
+		-- the windows glow; skin keeps the calibrated near-white key
+		inside = { bright = 2.0, inAmb = Color3.fromRGB(74, 72, 74), expo = -0.55, tint = Color3.fromRGB(255, 232, 210), bloomI = 0.45,
+			bloomT = 1.8, key = IN_KEY, rim = { c = Color3.fromRGB(255, 236, 200), b = 1.3, r = 6 } } },
+	-- fix round (F21 s62 "reads as daylight, not sunset") + round 3 (F22 s62 "skin reads orange and dark"): the warm
+	-- sky stays in the atmosphere (colour, decay, glare), the light ON people stays near-neutral (sun 17.55, grey-peach
+	-- fill, almost no tint, low saturation, near-white face key 0.55 ~ the old 0.5 at +0.1). The orange goes into the
+	-- rim (hair, shoulders) and the long hard shadows (soft 0.12), never the face.
+	sunset = { clock = 17.55, bright = 2.8, amb = Color3.fromRGB(120, 108, 110), env = 0.25, spec = 0.45, soft = 0.12,
+		sat = 0.2, con = 0.17, tint = Color3.fromRGB(255, 240, 228), expo = -0.1,
+		dens = 0.42, haze = 2.6, atmoC = Color3.fromRGB(255, 172, 120), decay = Color3.fromRGB(235, 120, 86), glare = 1.1, offset = 0.15,
+		key = { c = W_SKIN, b = 0.55, r = 5 }, rim = { c = Color3.fromRGB(255, 170, 110), b = 2.2 },
+		inside = { bright = 2.3, inAmb = Color3.fromRGB(77, 71, 68), expo = -0.35, key = IN_KEY, rim = IN_RIM } },
+	-- flashback: a faded warm memory: low saturation, warm tint, low contrast (0.1), soft shadows (0.4), a dreamy
+	-- bloom (threshold down to 1.7) and more haze; the face key keeps faces readable through the fade
+	flash = { clock = 15.0, bright = 2.6, amb = Color3.fromRGB(140, 125, 112), env = 0.2, spec = 0.3, soft = 0.4,
+		sat = -0.12, con = 0.1, tint = Color3.fromRGB(255, 226, 192), expo = -0.25, bloomI = 0.55, bloomT = 1.7,
+		dens = 0.34, haze = 2.2, atmoC = Color3.fromRGB(240, 222, 200),
+		key = { c = Color3.fromRGB(255, 235, 215), b = 0.25, r = 4.5 }, rim = { c = Color3.fromRGB(255, 225, 190), b = 1.5 },
+		inside = { bright = 2.1, inAmb = Color3.fromRGB(81, 72, 63), expo = -0.55, key = IN_KEY, rim = IN_RIM } },
 }
 local curLook = ""
 local atmoBase: any = nil
+local lookCache: { [string]: any } = {}
+-- a look with its interior overrides merged in (cached)
+local function lookFor(name: string, indoor: boolean): any
+	local id = name .. (indoor and "/in" or "")
+	local L = lookCache[id]
+	if not L then
+		local base = LOOKS[name] or LOOKS.day
+		L = table.clone(base)
+		if indoor and base.inside then
+			for k, v in pairs(base.inside) do
+				L[k] = v
+			end
+		end
+		lookCache[id] = L
+	end
+	return L
+end
+local curL: any = LOOKS.day
+local curOpts: any = { rim = true, key = true, dof = true, shade = true }
 -- called every frame: the game's own lake-look / weather scripts write Lighting too (lane 5 run 3: plaza shots of
--- the throw night came out in daylight), so the look is re-asserted each frame; the post-effect sweep runs on change
-local function applyLook(name: string)
+-- the throw night came out in daylight), so the look is re-asserted each frame; the post-effect sweep runs on change.
+-- indoor = the shot's set is an interior room; s = the shot (for its s.light opt-outs)
+local function applyLook(name: string, indoor: boolean?, s: any?)
 	local changed = name ~= curLook
 	curLook = name
-	local L = LOOKS[name] or LOOKS.day
-	Lighting.ClockTime = L.clock
-	Lighting.Brightness = L.bright
-	Lighting.OutdoorAmbient = L.amb
-	Lighting.Ambient = L.amb:Lerp(Color3.new(0, 0, 0), 0.5)
-	Lighting.ExposureCompensation = L.expo
+	local L = lookFor(name, indoor == true)
+	curL = L
+	curOpts = LIGHT.opts(s)
 	if changed then
 		for _, root in ipairs({ Lighting, cam } :: { Instance }) do
 			for _, e in ipairs(root:GetDescendants()) do
 				if e:IsA("PostEffect") and not ours[e] then
-					e.Enabled = false -- stray blur / depth of field makes the characters soft
+					LIGHT.hideEffect(e) -- stray blur / depth of field makes the characters soft
 				end
 			end
 		end
 	end
-	cc.Saturation = L.sat
-	cc.Contrast = L.con
-	cc.TintColor = L.tint
-	-- round 3 (F22 s03b/s06d/s45/s47: skin bloomed white/pink at night): less bloom, higher threshold
-	bloom.Intensity = name == "night" and 0.5 or 0.35
-	bloom.Size = 30
-	bloom.Threshold = name == "night" and 1.7 or 1.95
+	LIGHT.grade(L, cc, bloom, curOpts)
 	-- the game's weather windows (WeatherClient) fade fog/colour shift/clouds in and out mid-shot: hold them still
 	Lighting.FogStart = 0
 	Lighting.FogEnd = 100000
@@ -2291,11 +2634,13 @@ local function applyLook(name: string)
 	Lighting.ColorShift_Bottom = Color3.new(0, 0, 0)
 	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
 	if clouds then
+		LIGHT.keep(clouds, { "Cover", "Density" })
 		clouds.Cover = name == "night" and 0.45 or 0.55
 		clouds.Density = 0.6
 	end
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 	if atmo then
+		LIGHT.keep(atmo, { "Density", "Haze", "Color", "Decay", "Glare", "Offset" })
 		if not atmoBase then -- the game's own decay/glare/offset, put back for looks that don't set them
 			atmoBase = { decay = atmo.Decay, glare = atmo.Glare, offset = atmo.Offset }
 		end
@@ -4062,13 +4407,11 @@ local function frame(t: number)
 		log("shot", s.id, string.format("%.2f", s.t0))
 	end
 	local lt = math.max(0, t - s.t0)
-	applyLook(s.look or REC.look)
-	-- rooms: the outdoor exposure (night +1.15) blew bedrooms and the basement white (gate 8 at 3-4, 12-17, 55-59 s)
+	-- rooms: the outdoor exposure blew bedrooms and the basement white (gate 8), so interior sets use their look's
+	-- `inside` numbers (world.lua LOOKS: the Dec 13 indoor exposures, kept)
 	do
 		local spec = REC.sets and s.setName and REC.sets[s.setName]
-		if spec and spec.interior then
-			Lighting.ExposureCompensation -= (curLook == "night") and 1.25 or 0.45
-		end
+		applyLook(s.look or REC.look, spec ~= nil and spec.interior ~= nil, s)
 	end
 	if s._lens == nil then -- first frame of a shot: the arm fold needs a lens before the camera runs
 		local cf0 = camAt(s, lt)
@@ -4100,13 +4443,22 @@ local function frame(t: number)
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.FieldOfView = fov
 	cam.CFrame = cf
-	-- background blur on close shots only, focused on the subject
-	-- soft background on every shot like the reference (stronger on close shots)
-	dof.Enabled = true
-	dof.FocusDistance = focus
-	dof.InFocusRadius = math.max(3.5, focus * 0.6)
-	dof.FarIntensity = focus < 5 and 0.35 or 0.18
-	dof.NearIntensity = 0
+	-- light (kit 06_light): face key + rim per actor, then depth of field on the people in the shot
+	do
+		local list, heads = {}, {}
+		for _, A in ipairs(s.actors) do
+			local c = CAST[A.key]
+			if c then
+				table.insert(list, { rig = c.rig, away = A.away })
+				local h = c.rig:FindFirstChild("Head") :: BasePart?
+				if h and not A.away then
+					table.insert(heads, h.Position)
+				end
+			end
+		end
+		LIGHT.rig(list, cf, curL, curOpts)
+		LIGHT.dof(dof, cf, focus, heads, curOpts)
+	end
 end
 
 -- ============================================================ code checks before filming
@@ -4505,6 +4857,7 @@ if MODE == "stills" then -- each shot held STILL_HOLD s at its middle (the cloud
 		end
 	end
 	black.Visible = true
+	LIGHT.restore()
 	task.wait(1)
 	log("CUT", "segment", SEGMENT, "stills", b - a + 1)
 	return
@@ -4519,6 +4872,7 @@ conn = RunService.RenderStepped:Connect(function()
 			done = true
 			black.Visible = true
 			conn:Disconnect()
+			LIGHT.restore()
 			task.delay(1, function()
 				log("CUT", "segment", SEGMENT, string.format("%.2f s", t1 - t0))
 			end)

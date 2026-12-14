@@ -1025,13 +1025,11 @@ local function frame(t: number)
 		log("shot", s.id, string.format("%.2f", s.t0))
 	end
 	local lt = math.max(0, t - s.t0)
-	applyLook(s.look or REC.look)
-	-- rooms: the outdoor exposure (night +1.15) blew bedrooms and the basement white (gate 8 at 3-4, 12-17, 55-59 s)
+	-- rooms: the outdoor exposure blew bedrooms and the basement white (gate 8), so interior sets use their look's
+	-- `inside` numbers (world.lua LOOKS: the Dec 13 indoor exposures, kept)
 	do
 		local spec = REC.sets and s.setName and REC.sets[s.setName]
-		if spec and spec.interior then
-			Lighting.ExposureCompensation -= (curLook == "night") and 1.25 or 0.45
-		end
+		applyLook(s.look or REC.look, spec ~= nil and spec.interior ~= nil, s)
 	end
 	if s._lens == nil then -- first frame of a shot: the arm fold needs a lens before the camera runs
 		local cf0 = camAt(s, lt)
@@ -1063,13 +1061,22 @@ local function frame(t: number)
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.FieldOfView = fov
 	cam.CFrame = cf
-	-- background blur on close shots only, focused on the subject
-	-- soft background on every shot like the reference (stronger on close shots)
-	dof.Enabled = true
-	dof.FocusDistance = focus
-	dof.InFocusRadius = math.max(3.5, focus * 0.6)
-	dof.FarIntensity = focus < 5 and 0.35 or 0.18
-	dof.NearIntensity = 0
+	-- light (kit 06_light): face key + rim per actor, then depth of field on the people in the shot
+	do
+		local list, heads = {}, {}
+		for _, A in ipairs(s.actors) do
+			local c = CAST[A.key]
+			if c then
+				table.insert(list, { rig = c.rig, away = A.away })
+				local h = c.rig:FindFirstChild("Head") :: BasePart?
+				if h and not A.away then
+					table.insert(heads, h.Position)
+				end
+			end
+		end
+		LIGHT.rig(list, cf, curL, curOpts)
+		LIGHT.dof(dof, cf, focus, heads, curOpts)
+	end
 end
 
 -- ============================================================ code checks before filming
@@ -1468,6 +1475,7 @@ if MODE == "stills" then -- each shot held STILL_HOLD s at its middle (the cloud
 		end
 	end
 	black.Visible = true
+	LIGHT.restore()
 	task.wait(1)
 	log("CUT", "segment", SEGMENT, "stills", b - a + 1)
 	return
@@ -1482,6 +1490,7 @@ conn = RunService.RenderStepped:Connect(function()
 			done = true
 			black.Visible = true
 			conn:Disconnect()
+			LIGHT.restore()
 			task.delay(1, function()
 				log("CUT", "segment", SEGMENT, string.format("%.2f s", t1 - t0))
 			end)
