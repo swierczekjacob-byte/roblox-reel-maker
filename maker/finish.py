@@ -61,6 +61,20 @@ def strip(W, H, icon, code):
     return img
 
 
+def card(W, H, big, small):
+    """Pop-up number card (dev-insider reels, ref Dgv8HUHgmKv): a dark rounded box, the number big in gold, a small
+    white label under it, centred in the upper fifth."""
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    fb = ImageFont.truetype(FONT, int(W * .085)); fs = ImageFont.truetype(FONT, int(W * .04))
+    bw = max(d.textlength(big, font=fb), d.textlength(small, font=fs)) + W * .08; bh = W * (.15 if small else .11)
+    x0 = (W - bw) / 2; y0 = H * .12
+    d.rounded_rectangle((x0, y0, x0 + bw, y0 + bh), 26, fill=(20, 20, 24, 235), outline=(255, 205, 60, 255), width=5)
+    d.text(((W - d.textlength(big, font=fb)) / 2, y0 + W * .015), big, font=fb, fill=(255, 205, 60), stroke_width=3, stroke_fill=(0, 0, 0))
+    if small:
+        d.text(((W - d.textlength(small, font=fs)) / 2, y0 + W * .1), small, font=fs, fill=(255, 255, 255))
+    return img
+
+
 def prep(layer):  # RGBA layer -> (bbox, rgb float premult, alpha) over the non-empty area only
     a = np.asarray(layer); ys, xs = np.nonzero(a[:, :, 3])
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
@@ -89,6 +103,7 @@ def main():
     for n in ("picture", "shots", "soundtrack", "out"): ap.add_argument(n)
     ap.add_argument("--part", required=True); ap.add_argument("--code", required=True); ap.add_argument("--icon", required=True)
     ap.add_argument("--hook", default=""); ap.add_argument("--cta", default=""); ap.add_argument("--cta-at", type=float, default=None)
+    ap.add_argument("--card", action="append", default=[], help='"$10,000,000|THIS MONTH@3.2-5.0" (repeatable)')
     ap.add_argument("--end", type=float, default=2.5); ap.add_argument("--whip", default="all"); ap.add_argument("--fps", type=int, default=30)
     a = ap.parse_args()
     W, H = (int(x) for x in subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
@@ -105,6 +120,10 @@ def main():
     hook_end = shots[1]["s"] if len(shots) > 1 else 1.5
     cta = prep(text_layer(W, H, a.cta.split("|"), int(H * .155), [int(W * .085), int(W * .07)], [(255, 255, 255), (255, 214, 64)])) if a.cta else None
     S = prep(strip(W, H, a.icon, a.code)); end0 = dur - a.end
+    cards = []
+    for c in a.card:
+        txt, tt = c.rsplit("@", 1); t0, t1 = (float(x) for x in tt.split("-")); big, _, small = txt.partition("|")
+        cards.append((t0, t1, prep(card(W, H, big, small))))
     N = int(round(dur * a.fps)); fb = W * H * 3
     dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", a.picture, "-vf", f"fps={a.fps},tpad=stop_mode=clone:stop_duration=5",
                             "-frames:v", str(N), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
@@ -123,6 +142,8 @@ def main():
             fr = whip(fr, int(W * 0.14 * s) | 1, int(dirn * W * 0.06 * s * (1 if k < 0 else -1))); nwh += 1
         if hook and t < hook_end: over(fr, hook)
         if cta and a.cta_at is not None and a.cta_at <= t < end0: over(fr, cta)
+        for (c0, c1, CL) in cards:
+            if c0 <= t < c1: over(fr, CL)
         if t >= end0: over(fr, S)
         else: over(fr, B)  # the strip carries the brand at the end; the badge steps aside
         enc.stdin.write(fr.tobytes())
