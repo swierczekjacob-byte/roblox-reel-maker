@@ -310,25 +310,28 @@ return function(K: any)
 	-- second shot widens to the place/people. Every frame has 2 depth layers; nobody stands still or in a row.
 	shot("s01", 0, 3, "HOOK: the forbidden rule: the mayor at night slaps the NO SKIPPING sign, yelling over his shoulder at us (crash zoom)", function(s)
 		s.set("beach", "night")
-		-- Round 4 (Fable on the best-of cut: "mayor cut at left edge, frozen"; F23: his round-3 spot (-3, 1) was in the
-		-- water, FEET moved him): planned with a 9:16 projection against the sign (board x -10.6..-6.4 at z -3.65,
-		-- 3.3..5.5 up). The Mayor stands right beside the board on s09's dry spot, side-on facing it (yaw 90), so his
-		-- FAR (left) arm really lands on the board's left end (hand at -7.3, 3.5, -3.5: under "NO SKIPPING"); his head
-		-- turned back 55 to us (face ~30 deg off the lens). slap_l: the arm high, struck down onto the board in 0.12 s,
-		-- twice. Lens from his sign side, chest height: frame 0 = whole Mayor centre-left (face 0.33 up) + the whole
-		-- board right; on the first slap three stacked crashes zoom 70 -> 43 in 0.3 s while the lens dollies in, ending
-		-- head-and-chest (face at x -0.2, 0.45 up, head ~1/4 of the frame) with the board's left half and his slapping
-		-- hand still in frame on the right for the second slap.
-		local m = s.add("Mayor", { pos = { -5.8, -2.0 }, yaw = 90, pose = "point_l", face = "yell" })
-		m.look(0, -55, 4) -- over his shoulder at us
+		-- Round 5 (F24: he stood knee-deep in the lake between two docks and the crash cropped the sign to "NO SK.. BY
+		-- OR.."): the "beach" set is really the end of the next dock along (planks x -2.6..7.4, z -14.8..29, checked
+		-- against LakeLayout/MapBuilder; x -5.8 is open water). The Mayor now stands on those planks (1.8, -3.0) with
+		-- his own sign (mid fx "sign", post on the planks at x -1.1, board x -2.8..0.6, face z -5.05, y 3.0..5.6), side-on
+		-- facing it (yaw 90), head turned back 65 to us. slap_l ends with the arm level at y ~3.3, 1.5 ahead and 1.5 to
+		-- his left: the board's face sits 2.0 to his left, so the arm lands flat across the bare bottom of the board's
+		-- near end, in front of it, with NO SKIPPING clear above. Lens from his right, a stud behind his shoulder line, so
+		-- the board sits 2 studs deeper than him and still fits beside him. 9:16 projection: frame 0 = whole Mayor
+		-- (u 0.31, face v 0.38) and the whole board (u 0.43-0.79); the stacked crashes (64 -> 50) and the dolly in end
+		-- knees-up, face u 0.2 v 0.33 (upper third), NO SKIPPING at u 0.39-0.90 v 0.33 clear of his head, hand on the
+		-- board (u 0.45). Start fov 64, not 70: at 70 the beach umbrella's canopy hung into the top-left corner.
+		local m = s.add("Mayor", { pos = { 1.8, -3.0 }, yaw = 90, pose = "point_l", face = "yell" })
+		s.fx("mid", { kind = "sign", x = -1.1, z = -5.15 })
+		m.look(0, -65, 4) -- over his shoulder at us
 		m.talk(0, s.dur)
 		m.clip(-0.15, "slap_l") -- already raised on frame 0, lands at 0.12
 		m.clip(0.42, "slap_l") -- and again (lands at 0.69)
 		m.face(0.55, "angry")
-		s.glide({ -6.54, 3.0, 6.47 }, { -7.61, 3.2, 4.76 }, { -6.6, 2.6, -2.8 }, { -6.2, 3.4, -2.6 }, { fixed = true, fov = 70 })
-		s.crash(0.12, 0.85)
-		s.crash(0.22, 0.85)
-		s.crash(0.32, 0.85)
+		s.glide({ 2.4, 3.6, 7.8 }, { 3.1, 3.4, 4.6 }, { 0.2, 2.9, -4.0 }, { 0.2, 3.4, -4.0 }, { fixed = true, fov = 64 })
+		s.crash(0.12, 0.92)
+		s.crash(0.22, 0.92)
+		s.crash(0.32, 0.92)
 		s.shake(0.06, 0.12, 0.26)
 		s.shake(0.04, 0.69, 0.8)
 		s.sfx(0.12, "impact")
@@ -467,12 +470,17 @@ return function(K: any)
 	end)
 	shot("s09", 28, 28, "PUNCH: the mayor: Nobody. (low hero angle, the sign behind, his jab across the frame, not at the lens)", function(s)
 		s.set("beach")
-		-- Round 3: the F21 take back (review: F21 13 vs F22 7), its one fault fixed ("sign cut off at the bottom edge"):
-		-- the lens up 0.4 (tilts down a touch) and a softer crash, so NO SKIPPING reads beside his hip
-		local m = s.add("Mayor", { pos = { -5.6, -2.0 }, yaw = 30, face = "yell" })
+		-- Round 5 (every take so far: he stood in the lake; x -5.6 is open water between two docks, see s01): on the
+		-- dock planks beside s01's sign (mid fx "sign", same spot), in the same place relative to the board as the F21
+		-- take (its near end a stud to his left, 1.75 behind). A fixed low lens (2.2, under his chest) from the shore
+		-- side instead of the solver's push: 9:16 projection after the crash (68 -> 53): face u 0.30 v 0.33, the jab's
+		-- fist out at the left (u 0.1), NO SKIPPING whole at u 0.42-0.92 just clear of his head, knees-up.
+		local m = s.add("Mayor", { pos = { 1.6, -3.4 }, yaw = 30, face = "yell" })
+		s.fx("mid", { kind = "sign", x = -1.1, z = -5.15 })
+		m.look(0, -20, 6) -- yelling at us, chin up
 		m.clip(0, "jab", { speed = 1.3 })
-		s.push(m, "MED", 5.4, { side = -1, yaw = 20, roll = 8, h = -0.4 })
-		s.crash(0.05, 0.74)
+		s.glide({ 2.2, 2.2, 4.9 }, { 2.15, 2.2, 4.5 }, { 0.0, 3.4, -5.0 }, { 0.0, 3.45, -5.0 }, { fixed = true, fov = 68, roll = 3 })
+		s.crash(0.05, 0.78)
 		s.shake(0.04, 0.05, 0.25)
 		s.sfx(0, "impact", { f0 = 40 }, 3)
 	end)
@@ -714,8 +722,44 @@ return function(K: any)
 		P({ Shape = cyl, Size = Vector3.new(0.08, 0.43, 0.43), Color = Color3.fromRGB(200, 40, 40), Material = Enum.Material.SmoothPlastic, CastShadow = false }, CFrame.new(0.05, -0.12, 0))
 		return { parts = list }
 	end
+	-- THE MAYOR'S SIGN on dry planks (round 5, hook; F24: the "beach" set is the end of the next dock along, so the
+	-- dressing sign and the Mayor at x -5.8 stood in the lake between two docks; that dock's planks run x -2.6..7.4,
+	-- z -14.8..29 in beach terms, worked out from LakeLayout/MapBuilder): a post and a 3.4 x 2.6 board standing on the
+	-- planks, its face to the camera side. NO SKIPPING big in the top half; the bottom third is bare wood where the
+	-- slap lands. p = { x, z } (board centre), the post on the ground under it.
+	local function buildSign(m: any, env: any): any
+		local post = env.part({ Size = Vector3.new(0.35, 5.4, 0.35), Color = Color3.fromRGB(95, 70, 45), Material = Enum.Material.Wood, Parent = m })
+		local board = env.part({ Size = Vector3.new(3.4, 2.6, 0.2), Color = Color3.fromRGB(235, 225, 200), Material = Enum.Material.Wood, Parent = m })
+		local g = Instance.new("SurfaceGui")
+		g.Face = Enum.NormalId.Front
+		g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		g.PixelsPerStud = 80
+		g.LightInfluence = 0.6 -- still reads in the night hook
+		local function line(text: string, y: number, h: number, color: Color3)
+			local l = Instance.new("TextLabel")
+			l.BackgroundTransparency = 1
+			l.Position = UDim2.fromScale(0.04, y)
+			l.Size = UDim2.fromScale(0.92, h)
+			l.Text = text
+			l.TextScaled = true
+			l.Font = Enum.Font.FredokaOne
+			l.TextColor3 = color
+			l.Parent = g
+		end
+		line("NO SKIPPING", 0.05, 0.42, Color3.fromRGB(190, 30, 30))
+		line("BY ORDER OF THE MAYOR", 0.5, 0.17, Color3.fromRGB(70, 46, 30))
+		g.Parent = board
+		return { post = post, board = board }
+	end
 	K.fx("mid", function(_s: any, lt: number, p: any, env: any)
-		if p.kind == "under" then
+		if p.kind == "sign" then
+			local b = midModel("sign", env, function(m: any): any
+				return buildSign(m, env)
+			end)
+			local gy = midGround(env, p.x, p.z)
+			b.refs.board.CFrame = midAt(env, p.x, gy + 4.3, p.z)
+			b.refs.post.CFrame = midAt(env, p.x, gy + 2.7, p.z - 0.25)
+		elseif p.kind == "under" then
 			midModel("under", env, function(m: any): any
 				return buildUnder(m, env)
 			end)
@@ -1067,23 +1111,26 @@ return function(K: any)
 		s.glide({ 6.6, 4.4, 1.9 }, { 6.1, 4.3, 1.7 }, { -0.2, 3.4, -0.6 }, nil, { fov = 54 })
 	end)
 	shot("s27", 105, 110, "two-shot from the shore end: the narrator holds the stone out between them, Gus snaps round to it: shock", function(s)
-		-- round 3 (F22: the pair small in a middle band, 40% sky, Gus's shock arms in the narrator's head - CLIP): half
-		-- the distance and staggered in depth so both fit a 9:16 frame waist-up: the narrator near-left showing the stone
-		-- at his chest, Gus 2.9 behind on the right snapping round (hands up at the chest, no arms out); the stone,
-		-- turned face-on to the lens, sits between and below the two faces (9:16 projection: heads x 0.23 / 0.74 at
-		-- y 0.37, stone x 0.46 y 0.54, waists 0.83 / 0.70)
+		-- round 5 (best-of: the pair small and side-on, faces in profile; F24: closer, but the narrator's recoil forearms
+		-- made a bar across the middle that hid the stone; NOT CLEAN "Narr face covered"): restaged for a fixed lens
+		-- straight down the dock from the shore end, a touch high so the lake is the backdrop. The narrator near-left,
+		-- turned 3/4 toward Gus (yaw -115) with his head round to us; "give" holds both hands out low (belly height), so
+		-- the stone sits on his near hand under the faces, never across them. Gus 3.4 behind on the right, out at his
+		-- line (back 3/4 to us), snaps round on the stone (turn at 0.12) to face it 3/4, arms flung out in shock. 9:16
+		-- projection after the crash: narrator face u 0.24 v 0.39 (waist at 0.76), Gus face u 0.67 v 0.37, stone
+		-- u 0.41 v 0.70; his far arm only crosses Gus's belly. Planks: dock x +-5, end at z ~3; dock gear (1.4, -2.6) and
+		-- the lamp (3.8, 0.9) stay 2.2+ studs off.
 		s.set("dockout")
-		local n = s.add("Narr", { pos = { 0.8, -2.3 }, yaw = -90, pose = "recoil", face = "grin" })
-		local g = s.add("Gus", { pos = { 1.2, 0.6 }, yaw = 162, face = "bored" })
-		s.fx("mid", { kind = "stone", sx = 1.6, sy = 3.7, sz = -2.3, cx = 4.0, cy = 4.4, cz = -6.2 })
-		n.look(0, -15, 0) -- face to the lens (body side-on to Gus)
-		g.look(0, -70, 5) -- still looking out at his line
-		g.look(0.12, -10, 0)
+		local n = s.add("Narr", { pos = { -0.6, -1.6 }, yaw = -115, pose = "give", face = "grin" })
+		local g = s.add("Gus", { pos = { 1.2, 1.6 }, yaw = 20, face = "bored" })
+		s.fx("mid", { kind = "stone", sx = -0.06, sy = 3.2, sz = -3.5, cx = 0.0, cy = 4.8, cz = -8.8 })
+		n.look(0, -35, 4) -- face round to the lens
+		g.turn(0.12, 169) -- snaps round to the stone
 		g.face(0.15, "shock")
-		g.act(0.15, "recoil", 0.8)
+		g.act(0.15, "shock", 0.8)
 		g.jump(0.18, 0.5)
 		n.face(s.w(108), "happy") -- "my"
-		s.glide({ 4.0, 4.4, -6.2 }, { 3.7, 4.35, -5.8 }, { 0.9, 3.7, -0.9 }, nil, { fov = 56 })
+		s.glide({ 0.0, 4.8, -8.8 }, { 0.0, 4.75, -8.4 }, { 0.3, 3.6, 0.0 }, nil, { fixed = true, fov = 52 })
 		s.crash(0.15, 0.9)
 		s.sfx(0.1, "bonk")
 	end)
@@ -1189,24 +1236,23 @@ return function(K: any)
 		s.push(w, "MED", 5.4, { yaw = -25, h = 0.2 }) -- from his right side, the tossing hand nearest the lens
 	end)
 	shot("s31x", 134, 139, "Wyn holds the stone up high at the water's edge, young Gus amazed behind him, the huge lake behind them (low)", function(s)
-		-- was shot from the lake side: the beach stall roof filled 70% of the frame and a light-string pole cut through
-		-- both boys (F18 32.5-33.5 s). Now from the land side, low, the open lake filling the background.
-		-- F22 (face covered again, 60% sky): any arm raised over the head comes across the face from a low lens. Now the
-		-- stone is held OUT to his side at shoulder height (reach: right arm straight out, a touch above level), Wyn
-		-- big in the right of frame turned 20 deg to his right, the lens low on his LEFT: the arm runs away from his face
-		-- to screen left, the stone at x ~0.1-0.15 / y ~0.4. Gus a step back on the stone side (screen ~0.5), facing
-		-- us and the stone in front of him, amazed; the arm passes under his chin (checked with a 9:16 projection:
-		-- heads 0.29 / 0.43, Wyn knees-up, no head behind another). Sandcastle/towel/umbrella all out of frame.
+		-- round 5 (best-of: the sandcastle across the foreground; F24: the solver pulled the lens out x1.9 and round 60
+		-- deg, tiny figures behind a post): a fixed lens, nothing between it and the faces (sandcastle, umbrella, pebbles
+		-- all checked out of the frame/sightlines with a 9:16 projection), low from the land side with the lake behind.
+		-- Both on the dock planks the "beach" set really stands on (x -2.6..7.4). Wyn big on the right, facing us 3/4,
+		-- the stone held up beside his head on his right ("wave" arm: up and out at the side, so it never crosses his
+		-- face from a frontal lens); young Gus 3.3 behind on the left, under the raised stone, looking up at it. Projected:
+		-- Wyn face u 0.72 v 0.34 (knees-up), Gus face u 0.25 v 0.45, stone u ~0.14 v 0.27, 5.4-6 / 8-8.7 studs off.
 		s.set("beach", "flash")
-		local w = s.add("YWyn", { pos = { -0.4, 3.2 }, yaw = -20, pose = "reach", face = "grin", hold = "stone" })
-		local g = s.add("YGus", { pos = { 1.2, 0.6 }, yaw = -6, pose = "shock", face = "gasp" }) -- 3.2 studs off
+		local w = s.add("YWyn", { pos = { -1.4, 3.0 }, yaw = -15, pose = "wave", face = "grin", hold = "stone" })
+		local g = s.add("YGus", { pos = { 0.9, 0.5 }, yaw = -20, pose = "shock", face = "gasp" })
 		w.look(0.1, 0, 6) -- chin up, proud
 		w.jump(0.5, 0.4)
 		w.face(0.6, "determined")
-		g.look(0.15, -10, 6) -- at the stone held out in front of him
+		g.look(0.15, 20, 18) -- up at the stone (to his left, toward the lens)
 		g.face(0.5, "joy")
 		g.jump(0.7, 0.6)
-		s.glide({ -1.0, 2.2, 9.0 }, { -0.8, 2.2, 8.4 }, { 1.2, 3.8, 1.0 }, nil, { fov = 56 }) -- low: the hero up-angle
+		s.glide({ -1.2, 2.4, 8.8 }, { -1.15, 2.4, 8.1 }, { -0.4, 4.0, 0.5 }, { -0.4, 4.05, 0.5 }, { fixed = true, fov = 58 })
 	end)
 	shot("s31b", 140, 143, "young Gus and Wyn grin at each other", function(s)
 		s.set("beach", "flash")
