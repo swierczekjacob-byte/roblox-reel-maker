@@ -1258,19 +1258,20 @@ return function(K: any)
 	-- * the skip fx always leaves the dockout origin along +z (out over the lake): a lens that sees it must sit on the
 	--   shore side looking out (behind the thrower, or in front of people who stand with their backs to the lake)
 	-- * groups: rows at different depths, everyone turned ~30 deg off the lens toward someone off frame
-	-- round 2 (F21): the mayor was buried in StallC (its awning reaches ~6.5 studs toward the sand from its centre: every
-	-- actor stays >= 7.6 from it) and the solver swung the lens out over the water onto a dark hull and pole. Now a low
-	-- fixed 3/4 from the -x end of the beach: the mayor screen-left, waist-up, arms crossed; the sign beside him to the
-	-- right (never behind his head); a kid trudging past behind, inland of the waterline (z > -2)
+	-- round 3 (F22: the mayor cut by the left edge, the kid hidden behind the sign). Planned by projection (the 4.2-stud
+	-- board is half a 9:16 frame wide wherever it reads, so the three can't sit side by side at waist size): the lens
+	-- from the town side at eye height, the mayor knees-up and whole (crossed arms ~3 studs wide, turned 15 deg toward
+	-- the kid) in the middle, the board over his screen-left shoulder at head height (u 0.04-0.43), the kid trudging
+	-- off along the sand in the clear right third (u 0.81-0.97, nothing in front of him), inland of the reeds and chair
 	shot("s42", 177, 179, "So nobody did: the mayor smug under his NO SKIPPING sign, arms crossed, a kid trudging past behind", function(s)
 		s.set("beach")
-		local m = s.add("Mayor", { pos = { -8.6, 0.8 }, yaw = 20, pose = "cross", face = "smug" })
+		local m = s.add("Mayor", { pos = { -7.0, 3.5 }, yaw = 15, pose = "cross", face = "smug" })
 		m.look(0, -10, 8) -- chin up
 		m.nod(0.3)
-		-- the kid slumps out from behind the mayor's shoulder toward the sign post (fixed lens: no solver swing)
-		local k = s.add("Kid1", { pos = { -7.2, -1.2 }, pose = "slump", face = "sad" })
-		k.walk(0, s.dur, { -8.4, -1.5 })
-		s.glide({ -13.8, 1.8, 6.9 }, { -13.3, 1.8, 6.3 }, { -10.1, 3.4, 0.6 }, nil, { fixed = true, fov = 54 })
+		-- he crosses side-on, a little toward us (a walk straight down the beach turned his back to the lens)
+		local k = s.add("Kid1", { pos = { -12.0, 1.3 }, pose = "slump", face = "sad" })
+		k.walk(0, s.dur, { -12.15, 1.9 })
+		s.glide({ -2.0, 4.8, 10.2 }, { -2.3, 4.7, 9.6 }, { -7.8, 3.6, 2.0 }, { -7.9, 3.6, 1.9 }, { fixed = true, fov = 64 })
 		s.sfx(0.1, "thud")
 	end)
 	-- round 2: F21's lens stood behind a white shelf unit (the narrator faced the furniture, yaw 180). Facing the open
@@ -1282,48 +1283,48 @@ return function(K: any)
 		n.look(0.35, -12, 6)
 		s.push(n, "MED", 4.8, { yaw = -30, h = -0.6 })
 	end)
-	-- ACTION, round 2 (F21: the lens swung behind him and his own body hid the stone the whole shot). The lens hangs
-	-- low over the water just past the dock end, on his face for the wind-up (0-0.34 s), then whips round and tilts
-	-- down after the stone as it skims past and away: the stone in frame from ~0.4 s and in the UPPER half from ~0.6 s
-	-- to the cut (with the rings at z 9 and 16). Planned with a projection of the fx path (skip fx: x 0 from z 2).
-	shot("s44", 184, 189, "the narrator winds up and throws at night, the camera swings round as the glowing stone skims away past the lens", function(s)
+	-- ACTION, round 3 (F22: the stone passed ~3 studs from the lens at size 2.6: one blown-white frame, then a huge flat
+	-- yellow blob). F21's wind-up on his face was better: a long lens out on the water ~15 studs in front of him, low
+	-- (1.3 over the planks) and to his throwing side, so his face stays in frame through the wind-up and release (F21's
+	-- slower 1.25 throw, release at 0.44 s) and the stone, a quarter of F22's size, skims low over the water in the lower
+	-- half from his hand toward the lens and out at screen-right (~0.45-1.0 s), a ring where it touches. Projected.
+	shot("s44", 184, 189, "the narrator winds up and throws at night, the small glowing stone skims low over the water toward the lens", function(s)
 		s.set("dockout", "night")
-		local sp = 1.6 -- release at 0.34 s
-		s.fx("skip", { t = -0.55 / sp, glow = true, speed = 9, size = 2.6 })
+		local sp = 1.25 -- release at 0.44 s
+		s.fx("skip", { t = -0.55 / sp, glow = true, speed = 9, size = 1.0 })
 		local n = s.add("Narr", { pos = { -2.0, 0 }, face = "determined", hold = "stone" })
 		n.clip(0, "throw", { speed = sp })
 		n.hold(0.55 / sp, nil)
-		n.face(0.55 / sp + 0.08, "grin")
-		s.glide({ -3.0, 1.5, 4.0 }, { -2.7, 1.5, 3.6 }, { -2.0, 3.9, 0 }, { -1.0, -5.0, 10 }, { fixed = true, fov = 70 })
+		n.face(0.55 / sp + 0.1, "grin")
+		s.glide({ 4.5, 1.3, 13.0 }, { 4.3, 1.2, 12.4 }, { -1.7, 3.0, 0.3 }, { -0.9, 1.4, 3.6 }, { fixed = true, fov = 34 })
 		s.sfx(0.55 / sp, "whoosh")
 	end)
-	-- round 2: back to F18's closer framing (FULL on the mayor in front, low), everyone >= 3 studs apart (F21 CLIPs:
-	-- arms inside the neighbour), heads turned 3/4 toward the lake behind the lens, Finn's lit lantern held out at his
-	-- side away from the faces (F21: glow blew Bea and the mayor white)
-	shot("s45", 190, 194, "the town goes quiet in the dark plaza: staggered rows, the mayor in front, Bea, Finn with a lantern and a neighbour behind, all staring off toward the lake", function(s)
+	-- round 3 (F22: lens ~10 studs off, bottom 40% paving, C1's face covered, faces blown by Finn's lantern): half the
+	-- distance (mayor ~5.5 off) and a knee-height lens looking up. In a 9:16 frame a front figure that close is ~0.8 of
+	-- the width and a low lens sinks every back-row head behind his shoulders (projected), so two people: the mayor
+	-- big at screen-left, Bea a step behind at screen-right, both turned to screen-left toward the lake; no lantern
+	-- near their faces (Finn and C1 left out: they could only stand hidden behind the mayor)
+	shot("s45", 190, 194, "the town goes quiet in the dark plaza: the mayor big in front from a knee-high lens, Bea a step behind, both staring off toward the lake", function(s)
 		s.set("plaza", "night")
-		-- all turned ~25 deg to screen-left (+x), past the lens toward the lake; the lens on the set axis
-		local m = s.add("Mayor", { pos = { 0, 2.8 }, yaw = -25, pose = "recoil", face = "shock" })
-		local b = s.add("Bea", { pos = { -2.6, 0.6 }, yaw = -20, pose = "shock", face = "gasp" })
-		local f = s.add("Finn", { pos = { 2.6, 0.2 }, yaw = -30, pose = "lantern", face = "gasp", hold = "lantern" })
-		local c = s.add("C1", { pos = { -1.4, -2.0 }, yaw = -20, face = "shock" })
+		local m = s.add("Mayor", { pos = { 0.7, 2.8 }, yaw = -25, pose = "recoil", face = "shock" })
+		local b = s.add("Bea", { pos = { -2.4, 1.2 }, yaw = -20, pose = "shock", face = "gasp" })
 		m.look(0.15, -8, 5)
 		b.look(0.25, -10, 5)
-		f.nod(0.3)
-		c.jump(0.1, 0.6)
-		s.push(m, "FULL", 8.0, { yaw = 25, h = 0.3 })
+		b.jump(0.1, 0.5)
+		s.glide({ 0.4, 1.5, 7.8 }, { 0.35, 1.45, 7.3 }, { -0.4, 3.8, 0.6 }, nil, { fixed = true, fov = 66 })
 	end)
-	-- THE stone shot, round 2 (F21: over his shoulder the stone ran straight away down the lens axis and read as a
-	-- glow hanging by the barrel). Reverse angle from out on the lake, low, looking back at the dock end: the narrator
-	-- small top-left in his follow-through, 3/4 to us, and the glowing stone skimming ACROSS the upper half of the frame
-	-- from his hand toward screen-right for the whole shot, a ring at every touch (projection: 1.1 s in the upper half)
-	shot("s47", 195, 198, "It skipped ten times: reverse from the lake, the narrator at the dock end in his follow-through, the glowing stone skimming across the frame toward us, a splash ring at every skip", function(s)
+	-- THE stone shot, round 3 (F22: the narrator tiny, blown white and cut off top-left; the stone a flat yellow disc).
+	-- Reverse from ~22 studs out on the lake, low, nearly on the stone's lane: the narrator whole in the upper third
+	-- (hair v 0.10, feet v 0.38, centre-left) in his follow-through, the small stone (size 1) skimming down the lower
+	-- two thirds straight at us, a ring at z 9 and another at z 16 travelling toward the lens. Projected (water ~1.5
+	-- under the planks); the stone ends ~5.5 studs off the lens, low right, never a frame-filling glow
+	shot("s47", 195, 198, "It skipped ten times: reverse from the lake, the narrator whole in the upper third in his follow-through, the small glowing stone skimming toward us with a ring at every skip", function(s)
 		s.set("dockout", "night")
-		s.fx("skip", { t = 0, glow = true, speed = 9, size = 2.6 })
-		local n = s.add("Narr", { pos = { -1.2, 0 }, yaw = -15, pose = "release", face = "shock" })
-		n.look(0.15, -15, -12) -- following the stone out
+		s.fx("skip", { t = 0.2, glow = true, speed = 11, size = 1.0 })
+		local n = s.add("Narr", { pos = { -1.2, 0 }, yaw = -10, pose = "release", face = "shock" })
+		n.look(0.15, -5, -14) -- following the stone out toward us
 		n.face(0.6, "joy")
-		s.glide({ 12, 2.5, 17 }, { 11.6, 2.4, 16.7 }, { 0, -3, 7 }, nil, { fixed = true, fov = 56 })
+		s.glide({ 1.6, 1.0, 22.5 }, { 1.5, 0.9, 21.8 }, { -0.6, -1.0, 9 }, { -0.5, -1.1, 9.5 }, { fixed = true, fov = 48 })
 		s.sfx(0.2, "tick")
 	end)
 	-- counting reaction with the stone still in frame: two townsfolk on the dock, backs to the lake, the stone hopping
@@ -1354,7 +1355,7 @@ return function(K: any)
 		local n = s.add("Narr", { yaw = 180, pose = "think", face = "confused" })
 		n.look(0, -10, 4)
 		n.look(0.3, -25, 10)
-		s.push(n, "MED", 6.0)
+		s.push(n, 5.0, 4.4, { yaw = 20, h = 0.7 }) -- round 3: closer and a touch high (F22: top third black sky)
 	end)
 	shot("s51", 205, 209, "the narrator at the dock end looking back at us, the empty lake behind him", function(s)
 		s.set("dockout", "night")
@@ -1383,14 +1384,16 @@ return function(K: any)
 		g.look(0, 30, -6)
 		g.look(0.35, 0, 4)
 		g.face(0.35, "scared")
-		s.push(g, 4.2, 3.3, { side = -1, yaw = 20, h = 0.2 })
+		-- round 3 (F22: s52 and s54 the same framing): s52 is the low 3/4 from his other side, head and shoulders with
+		-- the lantern; s54 is the tight high CU (eyes and tear only)
+		s.push(g, 4.6, 4.0, { side = 1, yaw = 35, h = -0.5 })
 		s.sfx(0.3, "tick", nil, -3)
 	end)
 	shot("s53", 222, 225, "Gus stares out at the water with his lantern and whispers, the narrator a step behind watching him", function(s)
 		s.set("dockout", "night")
 		local g = s.add("Gus", { pos = { -0.6, 0.8 }, yaw = 15, pose = "lantern", face = "sad", hold = "lantern" })
 		g.talk(0.2, s.dur - 0.2)
-		local n = s.add("Narr", { pos = { 1.6, -0.8 }, yaw = "Gus", face = "worried" })
+		local n = s.add("Narr", { pos = { -2.2, -1.0 }, yaw = "Gus", face = "worried" }) -- round 3: a body-width off the lens line (F22: hidden behind Gus)
 		n.look(0.5, 0, -5)
 		s.push(g, "MED", 6.0, { yaw = -25, h = 0.3 })
 		s.sfx(s.dur - 0.27, "swell", { length = 1.6, hi = 2000, f0 = 70 }, -2) -- dark swell into the gap before "Wyn."
@@ -1398,18 +1401,22 @@ return function(K: any)
 	shot("s54", 226, 226, "PUNCH: Gus: Wyn. (lantern-lit)", function(s)
 		s.set("dock", "night")
 		local g = s.add("Gus", { pose = "lantern", face = "cry", hold = "lantern" })
-		s.push(g, "CU", 2.9, { side = -1, h = 0.3 })
-		s.crash(0.05, 0.8)
+		-- round 3: tighter than s52 and from the other side, a touch high: the frame (0.9 x 1.5 studs at 2.5) holds his
+		-- eyes and the tear only
+		s.glide({ 0.7, 4.9, 2.7 }, { 0.6, 4.85, 2.45 }, { 0.05, 4.45, 0 }, nil, { fixed = true, fov = 34 })
+		s.crash(0.05, 0.9)
 		s.sfx(0, "impact", { f0 = 36, hi = 1500 }, -1)
 	end)
 	shot("s55", 227, 229, "WIDE: morning on the beach, the narrator walking, a jogger passing", function(s)
 		s.set("beach", "morning")
-		-- round 2 (F21: the narrator tiny, no jogger): closer (half-frame tall), a jogger crossing diagonally in front
-		local n = s.add("Narr", { pos = { 0, 1 }, face = "neutral" })
-		n.walk(0, s.dur * 0.8, { 0, 3.5 })
-		local j = s.add("C3", { pos = { -5.0, 7.6 }, face = "happy" })
-		j.run(0, s.dur, { 4.2, 5.2 })
-		s.push(n, 11, 9.5, { yaw = 15 })
+		-- round 3 (F22: both small and bunched in a middle band over bare sand): a knee-high lens, the narrator walking
+		-- up big in the near right third (head v 0.37 -> 0.25, ~6 studs off at the end), the jogger crossing behind him
+		-- along the dry sand from screen-left toward the middle, never behind him (projected)
+		local n = s.add("Narr", { pos = { -1.0, 1.2 }, face = "neutral" })
+		n.walk(0, s.dur * 0.8, { -1.0, 3.2 })
+		local j = s.add("C3", { pos = { 3.6, -0.8 }, face = "happy" })
+		j.run(0, s.dur, { 0.4, -0.6 })
+		s.glide({ 0.6, 1.6, 8.0 }, { 0.55, 1.6, 7.7 }, { -0.4, 3.4, 0 }, { -0.5, 3.3, 0.6 }, { fixed = true, fov = 62 })
 	end)
 	shot("s56", 230, 236, "INS low: the bottle on the sand in the foreground, the narrator crouching to reach for it behind", function(s)
 		s.set("beach", "morning")
@@ -1422,7 +1429,7 @@ return function(K: any)
 		n.face(0.6, "lookup")
 		-- round 3 (F22: "the bottle lying at the waterline"): 0.4 further up the sand (still ~2.6 off the lens at the end)
 		s.prop("bottle", { pos = { -0.3, 2.6 }, y = 0, yaw = 20 })
-		s.glide({ 0.8, 1.5, 5.8 }, { 0.4, 1.3, 5.1 }, { -0.5, 1.8, 1.2 }, { -0.4, 1.6, 1.4 }, { fixed = true, fov = 62 })
+		s.glide({ 0.8, 1.5, 5.8 }, { 0.4, 1.3, 5.1 }, { -0.5, 2.2, 1.2 }, { -0.4, 1.95, 1.4 }, { fixed = true, fov = 62 }) -- round 3: ~5 deg up (F22: head cut)
 		s.sfx(0.1, "sparkle")
 	end)
 	shot("s57", 237, 240, "back in his room, the narrator holds the bottle up against the window, side-on", function(s)
@@ -1431,16 +1438,17 @@ return function(K: any)
 		n.clip(0.1, "examine")
 		s.push(n, "MED", 5.4, { side = -1, yaw = 40, h = 0.3 }) -- side-on: the raised arm crosses the frame, not the face
 	end)
-	-- PROP TO LENS, round 2 (F21: the note sat far and small at the side): the note (text side to the lens) in his
-	-- right hand ~3.3 studs off the lens filling the lower-left, his reading face upper-right. Planned by projection;
-	-- the hand of the give pose is at about (1.5, 2.86, 1.42) (the old y 3.05 / z 1.75 floated above it)
-	shot("s58", 241, 243, "PROP TO LENS: the narrator holds the note out at us, Keep throwing. - W.M. readable, his face beside it", function(s)
+	-- PROP TO LENS, round 3 (F22: the note beside him at his hand, level with his face). Held out in front of his chest
+	-- (the give pose's right hand, ~(1.5, 2.86, 1.42), at its edge), ~3.4 studs off a higher lens: the whole note big
+	-- in the lower-left (u 0.07-0.59, v 0.46-0.81), his face upper-right (u 0.75, v 0.29) clear of it. Projected
+	-- (calibrated on the F22 frame); the note turned square to the lens
+	shot("s58", 241, 243, "PROP TO LENS: the narrator holds the note out at us, Keep throwing. - W.M. big in the lower-left, his face upper-right", function(s)
 		s.set("bedroom", "morning")
 		local n = s.add("Narr", { pose = "give", face = "gasp" })
-		n.look(0.2, 15, -8) -- reading it
+		n.look(0.2, 15, -12) -- reading it
 		n.look(0.8, 0, 0)
-		s.prop("letter", { pos = { 1.5, 1.45 }, y = 3.15, yaw = 30, scale = 1.15 })
-		s.glide({ -0.4, 3.6, 4.8 }, { -0.3, 3.6, 4.5 }, { 1.2, 4.2, 0 }, nil, { fixed = true, fov = 70 })
+		s.prop("letter", { pos = { 0.8, 1.8 }, y = 2.8, yaw = 26, scale = 0.95 })
+		s.glide({ -0.62, 4.2, 4.85 }, { -0.6, 4.2, 4.62 }, { 0.8, 3.2, 0.4 }, nil, { fixed = true, fov = 68 })
 		s.sfx(0.1, "sparkle")
 		s.sfx(s.dur - 0.5, "riser", { length = 1.4 }, 2) -- builds into the gap before the W.M. hit
 	end)
@@ -1453,52 +1461,56 @@ return function(K: any)
 	end)
 	shot("s61", 245, 249, "the ink was still wet: the note in his hand, he looks down at it then up, scared", function(s)
 		s.set("bedroom", "morning")
-		-- round 2 (F21: the held letter showed its blank back): a free note at his hand (hold pose hand ~(1.5, 2.3, 1.0)),
-		-- text side turned to the lens, lower-left; his face upper-right looks down at it, then up at us
+		-- round 3 (F22: the note's left edge off frame and his hand over "W.M."): the note moved in toward his middle and
+		-- half a stud in FRONT of the hold pose's hand (~(1.5, 2.3, 1.0), now behind its lower corner), smaller, the whole
+		-- note in frame (u 0.03-0.58, v 0.40-0.78) with the signature clear; his face upper-right. A slow pull back
 		local n = s.add("Narr", { pose = "hold", face = "worried" })
-		s.prop("letter", { pos = { 1.5, 0.95 }, y = 2.75, yaw = 22, scale = 1.15 })
+		s.prop("letter", { pos = { 1.0, 1.45 }, y = 2.9, yaw = 22, scale = 0.95 })
 		n.look(0, 10, -22)
 		n.look(0.5, 0, 4)
 		n.face(0.5, "scared")
-		s.glide({ 0, 3.4, 4.6 }, { 0.05, 3.4, 4.3 }, { 0.9, 3.2, 0 }, nil, { fixed = true, fov = 70 })
+		s.glide({ -0.25, 3.7, 4.5 }, { -0.32, 3.75, 4.8 }, { 0.8, 3.2, 0.4 }, nil, { fixed = true, fov = 68 })
 	end)
 	-- F19: a straight front-facing line (and Finn's face covered): three depths, interleaved so every head has its own
 	-- gap, everyone turned 30 deg toward the narrator off frame, the lens square to the set so the bodies read 3/4
 	shot("s61b", 250, 254, "the whole town in the plaza, staggered rows turned 3/4 toward the narrator off frame: the mayor jabbing in front, Finn tsking, a kid pointing, a neighbour behind", function(s)
 		s.set("plaza", "morning")
-		-- round 2 (F21: the group sat small in the top half over bare paving; arms inside neighbours): >= 3 studs apart,
-		-- the kid a step to screen-left, all turned to screen-right, the lens down at chest height and closer
-		local m = s.add("Mayor", { pos = { 0.8, 2.4 }, yaw = 30, face = "angry" })
-		local f = s.add("Finn", { pos = { -1.9, 0.8 }, yaw = 30, pose = "cross", face = "suspicious" })
-		local k = s.add("Kid1", { pos = { 2.9, -0.4 }, yaw = 30, face = "lookup" })
-		local c = s.add("C2", { pos = { -0.2, -1.6 }, yaw = 25, face = "confused" })
+		-- round 3 (F22: a flat row in the top third over paving, the mayor's face turned away, C2 hidden): a low lens
+		-- (3.2) close in; the mayor big at screen-right, 3/4 to the lens (56 deg) and turned to screen-left toward the
+		-- narrator off frame, so his jabbing right arm is the far one (never over his face) and crosses the frame at
+		-- chin height of the back row; Finn and the kid at two depths in the left half, heads above that line
+		-- (projected: mayor head u 0.72 v 0.32, Finn u 0.38 v 0.43, kid u 0.10 v 0.46). C2 left out (only hidden spots)
+		local m = s.add("Mayor", { pos = { -0.5, 3.9 }, yaw = -55, face = "angry" })
+		local f = s.add("Finn", { pos = { 1.4, 0.5 }, yaw = -30, pose = "cross", face = "suspicious" })
+		local k = s.add("Kid1", { pos = { 3.6, -1.0 }, yaw = -30, face = "lookup" })
 		m.clip(0.1, "jab")
 		m.talk(0.2, s.dur - 0.2)
 		f.clip(0.3, "tsk")
 		k.emote(0.1, "point")
-		c.nod(0.4)
-		s.push({ 0.4, 2.4, 0.4 }, "FULL", 7.2, { yaw = -6, h = 0.2 })
+		s.glide({ -0.6, 3.2, 8.2 }, { -0.55, 3.1, 7.8 }, { 0.8, 3.9, 0 }, { 0.8, 3.85, 0.2 }, { fixed = true, fov = 62 })
 	end)
 	-- F19: the scratch clip put his arm over his face and the mayor out of frame: arms down, head-only lookaround,
 	-- the mayor and Bea close behind him at two depths, both facing him
 	shot("s61c", 255, 260, "the narrator unsure, glancing from face to face, the mayor and Bea staring at him from behind", function(s)
 		s.set("plaza", "morning")
-		-- round 2 (F21: Bea inside the well, the mayor inside Bea's arm): both kept inside z -2.4 (the well's stones) and
-		-- 3.7 apart, one over each shoulder; waist-close on him
+		-- round 3 (F22: the solver pulled out to x1.9 and up: three heads in a flat row in the top third over paving):
+		-- a fixed chest-high lens 5.4 off; the narrator waist-up filling the lower frame, the mayor and Bea a clear step
+		-- behind (1.9) at each shoulder, their heads beside his and just above his shoulder line (projected: narrator
+		-- head u 0.51 v 0.39, mayor u 0.2, Bea u 0.82, both v 0.44). Both stay inside z -2.4 (the well's stones). The
+		-- mayor's jab would reach the narrator's arm from here (CLIP), so he scowls arms crossed and talks; the jab is s61b's
 		local n = s.add("Narr", { yaw = -15, face = "worried" })
 		n.clip(0.15, "lookaround", { speed = 1.1 })
-		s.add("Mayor", { pos = { 1.5, -2.6 }, yaw = "Narr", pose = "cross", face = "angry" })
-		-- fix round (F21 CLIP Bea in the town Well's stone at {-1.6, -3.6}; the well is ~8 behind the plaza origin): she
-		-- stands 6.6 from the well's middle, 3 from the narrator and 4 from the Mayor (was 3.4: his arm clipped her)
-		local b = s.add("Bea", { pos = { -2.4, -1.8 }, yaw = "Narr", face = "suspicious" })
+		local m = s.add("Mayor", { pos = { 1.6, -1.9 }, yaw = "Narr", pose = "cross", face = "angry" })
+		m.talk(0.2, s.dur - 0.3)
+		local b = s.add("Bea", { pos = { -1.5, -1.9 }, yaw = "Narr", face = "suspicious" })
 		b.clip(0.3, "tsk")
-		s.push(n, "MED", 5.0, { yaw = 20, h = 0.3 })
+		s.glide({ 0.1, 3.3, 5.4 }, { 0.1, 3.3, 5.0 }, { 0.05, 3.8, 0 }, nil, { fixed = true, fov = 62 })
 	end)
 	-- END (sets up the "Throw again? YES / NO" card drawn later in the TOP THIRD): sunset, the lake behind him, he
 	-- tosses the stone up and catches it twice, then holds it out to us with a sly look. Nothing above ~5.4 studs
 	-- (his hair) sits in the top third: the lens aims below his head and the toss peaks under it
 	shot("s62", 261, nil, "END: at sunset on the dock the narrator tosses the stone and catches it, then holds it out to us with a sly look (top third kept clear for the end card)", function(s)
-		s.set("dock", "sunset") -- fix round: "gold" (clock 17.0) read as daylight in F21; world.lua LOOKS.sunset
+		s.set("dock", "gold") -- round 3: back to F21's "gold" (Fable picked its exposure; F22's sunset turned his skin orange)
 		local n = s.add("Narr", { pose = "give", face = "determined" })
 		-- round 2 (F21: the stone floated beside his arm): the give pose's right hand is at about (1.5, 2.86, 1.42),
 		-- so the stone rests on it (centre 3.0 = y 2.7 + the prop's 0.3) and every toss starts and lands there
