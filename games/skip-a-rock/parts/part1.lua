@@ -241,30 +241,28 @@ return function(K: any)
 	-- second shot widens to the place/people. Every frame has 2 depth layers; nobody stands still or in a row.
 	shot("s01", 0, 3, "HOOK: the forbidden rule: the mayor at night slaps the NO SKIPPING sign, yelling over his shoulder at us (crash zoom)", function(s)
 		s.set("beach", "night")
-		-- Round 2 (F21 scored worst: Kid1 in front of the Mayor's face, sign cut to "PPING", a sandcastle filling the
-		-- lens, CLIPs in StallC). Worked out on paper against the beach dressing (sign board x -10.6..-6.4 at z -3.65,
-		-- 3.3..5.5 up, text lines 4.75..5.45 / 4.05..4.75 / 3.35..4.05; sandcastle -2.2,3.4; chair under the board):
-		-- the Mayor stands inland of the sign (z 1.25: clear of the stall's box and the water), body side-on to the
-		-- lens facing the sign (screen-right), head turned back to us 3/4, his arm laid across the frame onto the
-		-- board's lower edge and slapping it twice. Lens 4.3 up, just under his eyes: the near arm then projects
-		-- BELOW the far "NO SKIPPING" line (a lower lens put the arm over the words). Face in the upper third
-		-- (0.40 of the half-height, 0.45 after the crash), the whole board inside the 9:16 frame before and after
-		-- the crash, sandcastle out of frame. The kid "6 studs behind" cannot be staged with the sign at the
-		-- waterline (everything deeper than the Mayor is lake, and the board + Mayor fill the narrow frame), so he
-		-- is left out of this shot (asked the set dresser for a sign further inland).
-		local m = s.add("Mayor", { pos = { -4.25, 1.25 }, yaw = 90, pose = "point", face = "yell" })
-		m.look(0, -50, 4) -- over his shoulder at us
+		-- Round 3 (F22 review: "mayor cut in half by the left edge, static, a black torso block in the centre"): the block
+		-- was his NEAR arm laid across the lens 4 studs away. Planned with a projection of the 9:16 frame against the
+		-- beach dressing (board x -10.6..-6.4 at z -3.75, 3.3..5.5 up): the Mayor stands inland at 3/4 (body 68 deg off
+		-- the lens, head turned back 55 so the face is ~13 deg off), his FAR (left) arm out onto the board's left edge,
+		-- under "NO SKIPPING"; the near arm hangs at his side. Start: whole body in frame (head at 0.35 of the
+		-- half-height, knees at -0.35), the whole board right of his face (x 0.10..0.83, y 0.08..0.33). The arm drops and
+		-- slaps back up onto the board twice (on the ticks); the lens pushes in and crash-zooms on the first slap, ending
+		-- chest-up with his face at -0.65 and NO SKIPPING still in frame (0.23..0.97).
+		local m = s.add("Mayor", { pos = { -3.0, 1.0 }, yaw = 60, pose = "point_l", face = "yell" })
+		m.look(0, -55, 4) -- over his shoulder at us
 		m.talk(0, s.dur)
-		m.act(0, "reach", 0.1) -- slap (lands on the impact)
-		m.act(0.6, "reach", 0.12) -- and again
+		m.act(0.1, "rest", 0.1) -- arm swings down ...
+		m.act(0.52, "rest", 0.1) -- ... and slaps back up onto the board (lands ~0.38 and ~0.8)
 		-- s01b opened on one frame of white hair and the stock smile (F21): the narrator's hair and faces load on his
 		-- first appearance. He stands here behind the lens (never in frame) wearing both s01b faces, so they are in
 		-- before the cut.
-		local warm = s.add("Narr", { pos = { -4.0, 9.6 }, yaw = 180, face = "gasp" })
+		local warm = s.add("Narr", { pos = { -4.0, 9.8 }, yaw = 180, face = "gasp" })
 		warm.face(0.45, "shock")
-		s.glide({ -4.0, 4.3, 6.5 }, { -4.0, 4.3, 6.2 }, { -6.2, 2.6, -1.5 }, nil, { fixed = true, fov = 68 })
-		s.crash(0.02, 0.9)
-		s.shake(0.05, 0.02, 0.22)
+		s.glide({ -2.0, 3.0, 8.2 }, { -2.1, 3.05, 7.7 }, { -5.0, 2.7, -1.0 }, { -5.0, 3.2, -1.0 }, { fixed = true, fov = 70 })
+		s.crash(0.36, 0.8)
+		s.shake(0.05, 0.02, 0.18)
+		s.shake(0.05, 0.37, 0.5)
 		s.sfx(0, "impact")
 		s.sfx(0.3, "tick")
 		s.sfx(0.75, "tick")
@@ -273,7 +271,7 @@ return function(K: any)
 		s.set("dockout", "night")
 		s.fx("skip", { t = 0.6, glow = true, speed = 8, size = 3 })
 		local n = s.add("Narr", { pos = { -1.8, -1 }, yaw = 180, face = "gasp" })
-		n.act(0.2, "recoil", 0.45)
+		n.act(0.2, "shock", 0.45) -- round 3 (F22: the recoil forearms were two big blocks over his chest): arms flung out
 		n.look(0.22, 40, 8) -- whips round to look over his shoulder at it
 		n.face(0.25, "shock")
 		s.push(n, "MCU", 4.2, { yaw = 0, h = 0.9, roll = -5 })
@@ -285,14 +283,20 @@ return function(K: any)
 	shot("s03", 7, 10, "the narrator and a kid at the dock end at night, the glowing stone skipping out behind them: he points after it, she grabs his arm", function(s)
 		s.set("dockout", "night")
 		s.fx("skip", { t = 1.2, glow = true, speed = 14, size = 2 })
-		-- a V, not a line: narrator front-left, kid behind-right, both turned half back toward the lake
-		local n = s.add("Narr", { pos = { -1.3, -0.4 }, yaw = 140, face = "shock" })
-		n.look(0, 45, 5)
-		n.emote(0.05, "point") -- "look!": turned 40 deg so the arm crosses the frame
+		-- Round 3 (F22: "folded arms hide the acting, top 40% black sky"): planned with a 9:16 projection. Lens low (2.5)
+		-- on the planks looking out, waist-up. The narrator turned side-on to screen-left, head back to us (~40 deg off
+		-- the lens), his FAR arm pointing straight out over the water (hand at x -0.84, in frame); the kid in front of
+		-- him to the right grabs his near arm with both fists (her hands ON his arm in 3D, not just on screen). The
+		-- stone skims out in the gap between their waists, under her arms (x 0.05, y -0.35); the dock-end barrel, box
+		-- and lamp fill the background between them. Heads at y 0.36 / 0.51: the sky is only the top ~15%.
+		local n = s.add("Narr", { pos = { -0.5, 0.3 }, yaw = 92, pose = "point", face = "shock" })
+		n.look(0, 55, 5)
 		n.face(s.dur * 0.5, "grin")
-		local k = s.add("Kid2", { pos = { 1.3, -2.2 }, yaw = 215, pose = "recoil", face = "gasp" })
-		k.look(0.2, -40, 5)
-		s.track(n, k, nil, { h = 0.3, roll = 5 })
+		local k = s.add("Kid2", { pos = { 0.85, -1.08 }, yaw = 95, pose = "fists", face = "gasp" })
+		k.look(0, 55, 0)
+		k.jump(0.1, 0.3)
+		k.face(s.dur * 0.55, "scared")
+		s.glide({ 0.5, 2.5, -5.9 }, { 0.45, 2.5, -5.5 }, { 0.1, 3.4, 4.5 }, nil, { fixed = true, fov = 64 })
 		s.sfx(0.3, "tick")
 	end)
 	shot("s03b", 11, 13, "for forty years: old Gus sitting alone on the dock edge at night, the glowing stone skimming right past him", function(s)
@@ -307,7 +311,7 @@ return function(K: any)
 		g.look(0.55, 10, 12) -- follows it out over the water
 		g.face(0.5, "lookup")
 		s.prop("lantern", { pos = { -2.9, -0.8 }, y = 0.2 })
-		s.push(g, "MED", 5.4, { yaw = 30, h = -0.7 })
+		s.push(g, 4.6, 4.3, { yaw = 30, h = -0.5 }) -- round 3 (F22: "small and low, upper half black sky"): chest-up
 	end)
 	shot("s05", 14, 19, "every night: the narrator jolted awake in his room by the tick, looking round in the dark", function(s)
 		s.set("bedroom", "night")
@@ -326,11 +330,11 @@ return function(K: any)
 	-- Tick. Tick. Tick: three words, three places, growing each time (one kid, two townsfolk, the whole plaza)
 	shot("s06b", 20, 20, "Tick: a kid on the dock at night flinches, the glowing stone skipping behind her", function(s)
 		s.set("dockout", "night")
-		s.fx("skip", { t = 2.2, glow = true })
+		s.fx("skip", { t = 0.6, glow = true, speed = 10, size = 1.5 }) -- close behind her shoulder (was 48 studs out)
 		local k = s.add("Kid2", { pos = { -1.4, 0 }, yaw = 165, face = "scared" })
 		k.jump(0.02, 0.4)
-		k.act(0.02, "recoil", 0.4)
-		k.look(0.1, 45, 0)
+		k.act(0.02, "shock", 0.4) -- round 3 (F22: crossed forearms covered her whole torso): arms flung out, head down
+		k.look(0.1, 45, -8)
 		s.push(k, "MCU", 4.4, { yaw = 15, roll = 6 })
 		s.crash(0.02, 0.85)
 		s.sfx(0, "tock", nil, -1)
@@ -341,57 +345,62 @@ return function(K: any)
 		c.jump(0.02, 0.45)
 		c.act(0.02, "shock", 0.4)
 		c.clip(0.1, "lookaround", { speed = 2.4 })
-		local d = s.add("C2", { pos = { 2.0, -2.4 }, yaw = -25, face = "worried" })
+		-- round 3 (F22: "small in the middle band, lower 45% paving"): waist-up on the jumper, the other one closer in
+		-- behind her shoulder
+		local d = s.add("C2", { pos = { 1.4, -2.6 }, yaw = -25, face = "worried" })
 		d.look(0.05, 30, 15)
-		s.push(c, "MED", 5.2, { yaw = -25, roll = -6, h = -0.3 })
+		s.push(c, 4.8, 4.4, { yaw = -20, roll = -6, h = -0.4 })
 		s.sfx(0, "tock", { f0 = 760 })
 	end)
 	shot("s06d", 22, 22, "Tick: the whole plaza at night glares out at the lake: fists, folded arms, a head shake (V group, not a line)", function(s)
 		s.set("plaza", "night")
-		-- round 2 (F21: "one man instead of the whole plaza", SOLVE Bea face covered): the front man's wide fists hid the
-		-- two behind him. Now he folds his arms (narrow), and the two glaring behind his shoulders stand in a wide V
-		-- (+-2.5, 3.2 behind; lamp posts at x -4.2 / 3.4 stay clear of their shoulders)
-		local a = s.add("C1", { pos = { 0, 0.8 }, pose = "cross", face = "angry" })
-		local b = s.add("C4", { pos = { -2.5, -2.4 }, yaw = -15, pose = "fists", face = "angry" })
+		-- Round 3 (F22: "skin blown white by the lanterns, group small, lower half paving"): lens at knee height (1.5) and
+		-- ~6 studs off the front man (was ~10), so a symmetric V hid the back two behind his shoulders (a low lens drops
+		-- far heads to the front man's shoulder line). Planned with a 9:16 projection: a staggered diagonal instead, the
+		-- arms-folded man big at front-left (head x -0.6, y 0.31), the fists man mid-depth centre (head x 0.16), Bea
+		-- glaring and shaking her head further back at the right (x 0.76); heads clear of every nearer body, the bunting
+		-- and lamps over them, nobody within 1.8 of a lamp post.
+		local a = s.add("C1", { pos = { 2.0, 1.4 }, yaw = 35, pose = "cross", face = "angry" })
+		local b = s.add("C4", { pos = { -1.4, -2.5 }, yaw = -30, pose = "fists", face = "angry" })
 		b.jump(0.02, 0.3) -- jolted by the tick, fists up
-		local c = s.add("Bea", { pos = { 2.5, -2.4 }, yaw = 15, pose = "cross", face = "suspicious" })
+		local c = s.add("Bea", { pos = { -3.3, -0.8 }, yaw = -20, pose = "cross", face = "suspicious" })
 		c.shakeHead(0.1)
-		a.look(0.1, 0, 8)
+		a.look(0.1, -10, 8)
 		a.nod(0.25)
-		s.push(a, "FULL", 7.6, { yaw = 0, h = -0.4 })
-		s.crash(0.02, 0.88)
+		s.glide({ 2.0, 1.5, 7.6 }, { 1.9, 1.5, 7.2 }, { -0.3, 3.7, -1.0 }, nil, { fixed = true, fov = 70 })
+		s.crash(0.02, 0.9)
 		s.sfx(0, "tock", { f0 = 700 }, 2)
 	end)
 	-- RULE: WIDE place -> INS rule object -> enforcer -> reaction
 	shot("s07", 23, 27, "the beach by day: kids doing anything but throwing, at three depths: one sits in the sand, one scrolls a phone, one walks past kicking pebbles", function(s)
 		s.set("beach")
-		-- beach z < -2 is water. Round 2 (F21: only two kids, Kid1 inside Kid2's arm, Finn inside StallC behind them):
-		-- three depths, >= 3 studs apart, nobody behind z 0 (the stall's box reaches the waterline): the sitter scrolls
-		-- a phone, the stander sulks with folded arms, and Finn walks past in the front third, through the pebbles,
-		-- angled to the lens so his face reads
-		local k1 = s.add("Kid1", { pos = { -4.0, 2.2 }, yaw = 25, pose = "phone", face = "bored", hold = "phone" })
-		k1.anim(-1, "sit", { drop = 2 })
+		-- Round 3 (F22: "three kids bunched at one depth, small, bottom half bare sand"): planned with a 9:16 projection.
+		-- Lens at the sitting kid's eye level (2.5). Near: Kid2 sits large on the towel in the lower left (head x -0.3,
+		-- y -0.1, body to the bottom edge). Mid: Kid1 scrolls a phone at the right (x 0.52, 8 studs). Far: Finn kicks
+		-- through the pebble heap at the left toward the lens (11.8 -> 9.2 studs), never behind the other two. Dressing
+		-- kept 1.6+ studs off (sandcastle, umbrella, log, barrel); everyone on dry sand (z > -0.8).
+		local k2 = s.add("Kid2", { pos = { 1.35, 5.8 }, yaw = -35, face = "bored" })
+		k2.anim(-1, "sit", { drop = 2 })
+		k2.look(0, 15, -18) -- staring at the sand
+		k2.clip(0.5, "scratch", { speed = 0.8 })
+		k2.face(0.6, "sleepy")
+		local k1 = s.add("Kid1", { pos = { -1.35, 3.3 }, yaw = -48, pose = "phone", face = "bored", hold = "phone" })
 		k1.look(0, 0, -22)
 		k1.face(0.7, "sleepy")
-		local k2 = s.add("Kid2", { pos = { -1.0, 0.6 }, yaw = -15, pose = "cross", face = "bored" })
-		k2.clip(0.1, "tsk")
-		local f = s.add("Finn", { pos = { 2.6, 2.2 }, face = "bored" })
-		f.walk(0, s.dur, { 0.4, 4.6 }) -- kicks out of the pebbles toward the lens, left of the stander (never over her face)
+		local f = s.add("Finn", { pos = { 3.6, -0.6 }, face = "bored" })
+		f.walk(0, s.dur, { 3.3, 1.9 }) -- out of the pebbles toward the lens, kicking
 		f.look(0, 0, -15)
-		s.push({ -1.2, 2.6, 1.8 }, "FULL", 8.2, { yaw = 0, h = 1.6 })
+		s.glide({ 1.2, 2.5, 11.3 }, { 1.1, 2.5, 10.8 }, { 0.1, 3.3, 0 }, nil, { fixed = true, fov = 70 })
 		s.sfx(s.dur - 0.07, "swell", { length = 1.2 }, -2) -- sucks in to the gap before "Nobody."
 	end)
 	shot("s09", 28, 28, "PUNCH: the mayor: Nobody. (low hero angle, the sign behind, his jab across the frame, not at the lens)", function(s)
 		s.set("beach")
-		-- Round 2 (F21: "sign cropped at frame bottom, half readable"): the s01 staging by day, a wider lens and a
-		-- dutch tilt, his arm across the frame under the words; NO SKIPPING (top line) fully in frame before and after
-		-- the crash, the arm 0.12 of the half-height below it
-		local m = s.add("Mayor", { pos = { -4.4, 0.7 }, yaw = 80, pose = "point", face = "yell" })
-		m.look(0, -45, 6)
-		m.talk(0, s.dur * 0.6)
-		m.act(0.05, "reach", 0.12)
-		s.glide({ -3.5, 4.2, 6.55 }, { -3.5, 4.2, 6.3 }, { -6.0, 2.6, -1.5 }, nil, { fixed = true, fov = 74, roll = 6 })
-		s.crash(0.05)
+		-- Round 3: the F21 take back (review: F21 13 vs F22 7), its one fault fixed ("sign cut off at the bottom edge"):
+		-- the lens up 0.4 (tilts down a touch) and a softer crash, so NO SKIPPING reads beside his hip
+		local m = s.add("Mayor", { pos = { -5.6, -2.0 }, yaw = 30, face = "yell" })
+		m.clip(0, "jab", { speed = 1.3 })
+		s.push(m, "MED", 5.4, { side = -1, yaw = 20, roll = 8, h = -0.4 })
+		s.crash(0.05, 0.74)
 		s.shake(0.04, 0.05, 0.25)
 		s.sfx(0, "impact", { f0 = 40 }, 3)
 	end)
