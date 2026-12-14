@@ -18,7 +18,7 @@ for i, s in enumerate(shots):
     n = int(dur * a.fps + 0.999) + 4          # a little margin to trim the settle-in at the start
     n = max(17, min(81, n)); n = (n - 1 + 3) // 4 * 4 + 1   # Wan wants 4n+1 frames
     line = mot.get(s["id"]) or s.get("note", "").split(":", 1)[-1].strip()
-    jobs.append({"id": s["id"], "start": s["s"], "dur": round(dur, 3), "still": os.path.abspath(f"{a.stills}/{s['id']}.png"),
+    jobs.append({"id": s["id"], "start": s["s"], "dur": round(dur, 3), "still": (a.stills if ":" in a.stills[:3] else os.path.abspath(a.stills)) + "/" + s["id"] + ".png",
                  "frames": n, "fps": a.fps, "seed": a.seed + i, "w": a.w, "h": a.h, "prompt": STYLE + line, "neg": NEG})
 json.dump({"jobs": jobs}, open(a.out, "w"), indent=1)
 print(f"[v3 plan] {len(jobs)} jobs, {sum(j['frames'] for j in jobs)} frames total, motion lines {sum(1 for s in shots if s['id'] in mot)}/{len(shots)} -> {a.out}")
