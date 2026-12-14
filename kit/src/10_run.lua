@@ -256,6 +256,40 @@ local function autoH(s: any, d: number): number
 	end
 	return hForElev(d, ELEV[g])
 end
+-- lens reach (flat, from the anchor) and height over the anchor for push / orbit (camera pass 2, after F27: "bolder came
+-- out WIDER, smaller faces"). Auto heights put a low or high lens on the same sphere round the face as eye level (the
+-- F27 high lens at +24 deg sat ~9% further off: smaller faces); a guard distance (_armK, in to a close-up) keeps the
+-- elevation a written o.h gives, so a low hero lens stays low when it moves in.
+-- a guard move in (_armK < 1) on a point / body-part target zooms round the nearest face, not round the chest point:
+-- the aim is pulled toward that head by the same factor, so the face keeps its place in the frame (upper third)
+local function aimIn(s: any, x: any, aim: Vector3, lt: number): Vector3
+	local k = s._armK or 1
+	if k >= 1 or (type(x) == "table" and x.faces) then
+		return aim
+	end
+	local hd, best = nil, math.huge
+	for _, A in ipairs(s.actors) do
+		if not A.away then
+			local h = actorPoint(s, A, "head", lt)
+			local dd = (h - aim).Magnitude
+			if dd < best then
+				hd, best = h, dd
+			end
+		end
+	end
+	return hd and hd + (aim - hd) * k or aim
+end
+local function lensPlace(s: any, d: number, R: number, oh: number?): (number, number)
+	local k = s._armK or 1
+	if oh ~= nil then
+		return R, anchorDrop(d) + (oh - anchorDrop(d)) * k
+	end
+	if d > 8 then
+		return R, autoH(s, d)
+	end
+	local e = math.rad(ELEV[s._gramH or "eye"])
+	return R * math.cos(e), anchorDrop(d) + R * math.sin(e)
+end
 -- shot size by the framed height at the subject (pure: written numbers only, the same in Studio and the cloud)
 local function shotSize(s: any): string
 	local c = s.camMove
@@ -356,6 +390,26 @@ do
 	if #repeats > 0 then
 		log("gate VARIETY", "same size + height as the shot before:", table.concat(repeats, ", "))
 	end
+	-- dutch (camera pass 2, after F27: the +-8 tilts slid faces out of frame on s01b and s19): at most +-4 deg, written
+	-- rolls too; never on two shots in a row; never on a shot that opens a scene (new set) or a wide/full (the
+	-- establishing shots), written or not. Auto: every other low or high angle, never a glide (Part 1: 4 of 65).
+	local prevRoll, prevSet = 0, nil
+	for i, s in ipairs(SHOTS) do
+		local c = s.camMove
+		local roll = c and c.o and c.o.roll
+		if roll == nil then
+			roll = 0
+			if c and c.kind ~= "glide" and s._height ~= "eye" and i % 2 == 0 then
+				roll = (i // 2) % 2 == 0 and 4 or -4
+			end
+		end
+		roll = math.clamp(roll, -4, 4)
+		if prevRoll ~= 0 or s.setName ~= prevSet or s._size == "WIDE" or s._size == "FULL" then
+			roll = 0
+		end
+		s._roll = roll
+		prevRoll, prevSet = roll, s.setName
+	end
 end
 local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, number)
 	local c = s.camMove
@@ -373,10 +427,11 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 		end
 		local d = lerpN(d0, d1, u)
 		local aim, front, anchor = resolveTarget(s, c.target, lt, d)
+		aim = aimIn(s, c.target, aim, lt)
 		local yaw = math.rad((o.yaw or 25) * side + yawFix)
 		local dir = CFrame.Angles(0, yaw, 0) * front
-		local reach = pushReach(d) * (s._distFix or 1) * (s._armK or 1)
-		return (anchor or aim) + dir * reach + UP * (o.h or autoH(s, d)), aim, o.fov or fovFor(d)
+		local reach, h = lensPlace(s, d, pushReach(d) * (s._distFix or 1) * (s._armK or 1), o.h)
+		return (anchor or aim) + dir * reach + UP * h, aim, o.fov or fovFor(d)
 	elseif c.kind == "ots" then
 		-- over the near actor's shoulder onto the far actor's face: the lens sits behind the near head, out to one side
 		-- far enough that the line to the far face passes clear of the near hair (lateral ~1.5 at head height)
@@ -395,8 +450,10 @@ local function camRaw(s: any, lt: number, yawFix: number): (Vector3, Vector3, nu
 	elseif c.kind == "orbit" then
 		local d = o.dist or 6.5
 		local aim, front, anchor = resolveTarget(s, c.target, lt, d)
+		aim = aimIn(s, c.target, aim, lt)
 		local yaw = math.rad(lerpN(o.yaw0 or -30, o.yaw1 or 30, u) + yawFix)
-		return (anchor or aim) + (CFrame.Angles(0, yaw, 0) * front) * (d * lensK(d) * (s._distFix or 1) * (s._armK or 1)) + UP * (o.h or autoH(s, d)), aim, o.fov or fovFor(d)
+		local reach, h = lensPlace(s, d, d * lensK(d) * (s._distFix or 1) * (s._armK or 1), o.h)
+		return (anchor or aim) + (CFrame.Angles(0, yaw, 0) * front) * reach + UP * h, aim, o.fov or fovFor(d)
 	elseif c.kind == "drone" then
 		local d = o.dist or 16
 		local aim, front = resolveTarget(s, c.target, lt, d)
@@ -455,17 +512,8 @@ local function camAt(s: any, lt: number): (CFrame, number, number)
 	if s._fovK then -- arm-span guard on a written lens path: open the lens instead of moving it (never into a wall)
 		fov = math.min(fov * s._fovK, math.max(fov, 76))
 	end
-	-- dutch (engine pass Dec 14): the refs tilt hard on ~1 shot in 6, always on a low or high angle, never a slight
-	-- tilt on everything (the old +-5 on two shots in three read as wobble). o.roll overrides; glides stay level.
-	local roll = s.camMove and s.camMove.o and s.camMove.o.roll
-	if roll == nil then
-		local k = s.camMove and s.camMove.kind
-		local i = s.i or 0
-		roll = 0
-		if k ~= "glide" and k ~= nil and s._height ~= "eye" and i % 3 == 0 then
-			roll = (i // 3) % 2 == 0 and 8 or -8
-		end
-	end
+	-- dutch: worked out once for the whole part (grammar pass above: +-4 cap, never twice in a row, never on an opener)
+	local roll = s._roll or 0
 	for _, a in ipairs(s.accents) do
 		if a.kind == "crash" and lt >= a.t then
 			fov *= lerpN(1, a.v, smooth((lt - a.t) / 0.1))
@@ -1257,14 +1305,14 @@ local function lensBad(s: any, lt: number, yawFix: number): string?
 	-- lens inside or touching anything solid, our own actors and dressing included (a shirt filling the frame)
 	lensO.FilterDescendantsInstances = lensIgnore()
 	for _, p in ipairs(workspace:GetPartBoundsInRadius(pos, 0.7, lensO)) do
-		if p.Transparency < 0.5 and p.LocalTransparencyModifier < 0.5 and not p:IsA("Terrain") then
+		if not seeThru(p) and not p:IsA("Terrain") then
 			return "inside " .. p:GetFullName()
 		end
 	end
 	-- anything solid right in front of the lens, actors included (a coat or a hat brim filling the frame)
 	lineP.FilterDescendantsInstances = lensIgnore()
 	local near = workspace:Raycast(pos, (aim - pos).Unit * math.min(1.8, (aim - pos).Magnitude - 0.8), lineP)
-	if near and near.Instance:IsA("BasePart") and near.Instance.Transparency < 0.5 and near.Instance.LocalTransparencyModifier < 0.5 then
+	if near and near.Instance:IsA("BasePart") and not seeThru(near.Instance) then
 		return "close to " .. near.Instance:GetFullName()
 	end
 	-- line to the subject: walls, houses, hills and our dressing/props block it (actors are the HIDDEN gate's job)
@@ -1276,7 +1324,7 @@ local function lensBad(s: any, lt: number, yawFix: number): string?
 	local r = workspace:Raycast(aim, pos - aim, lineP)
 	if r then
 		local h = r.Instance
-		local soft = h:IsA("BasePart") and (h.Transparency > 0.5 or h.LocalTransparencyModifier > 0.5 or h.Material == Enum.Material.Glass or h.Material == Enum.Material.Grass or h.Material == Enum.Material.LeafyGrass)
+		local soft = h:IsA("BasePart") and (seeThru(h) or h.Material == Enum.Material.Glass or h.Material == Enum.Material.Grass or h.Material == Enum.Material.LeafyGrass)
 		if h:IsA("Terrain") or not soft then
 			return "blocked by " .. h:GetFullName()
 		end
@@ -1422,9 +1470,14 @@ local function headsIn(s: any, lt: number): boolean
 	end
 	return true
 end
-local ARM_K = { 1.08, 0.92, 1.16, 0.85, 1.25, 0.78, 1.35, 1.5, 1.65 }
-local ARM_WIDE = { 1.08, 1.16, 1.25, 1.35, 1.5 }
-local ARM_FOV = { 1.06, 1.12, 1.18, 1.25, 1.32 }
+-- camera pass 2 (after F27: the guard pulled s15 s28c s31c s52 s60 s62 wide and every face shrank): the guard goes IN
+-- first, to a close-up (torso fills the width, arms off the sides and below the frame), while every head stays in with
+-- hat room and the lens stays 2.6+ studs off every face; it pulls back (or opens a written lens) only on a declared wide
+-- (written size FULL / WIDE, or o.wide = true). Anything else keeps its written size when going in can't fix it.
+-- A written close (ECU..MCU) may go in to x0.44, a MED only to x0.72 (its body acting stays), a fixed lens to x0.8.
+local ARM_IN = { 0.9, 0.8, 0.72, 0.64, 0.56, 0.5, 0.44 }
+local ARM_OUT = { 1.08, 1.16, 1.25, 1.35, 1.5 }
+local ARM_FOV_IN = { 0.9, 0.8, 0.72, 0.64, 0.56 }
 local function armFix(s: any, times: { number })
 	s._armK, s._fovK = nil, nil
 	local c = s.camMove
@@ -1445,42 +1498,94 @@ local function armFix(s: any, times: { number })
 	if w0 <= 1 then
 		return
 	end
-	local path = c.kind == "glide" or c.kind == "drone" -- a written path: only ever wider
-	local useFov = path and c.o and c.o.fixed -- fixed: the lens stays put, the lens opens
-	local best, bestW = nil, w0
-	local wideW, tightW = worstAt("wide"), worstAt("tight") -- progress so far each way (a partial fix still helps)
-	local span0 = wideW * ARM_LIM
-	for _, k in ipairs(useFov and ARM_FOV or (path and ARM_WIDE or ARM_K)) do
+	local path = c.kind == "glide" or c.kind == "drone"
+	local useFov = path and c.o and c.o.fixed -- fixed: the lens stays put, the lens narrows (or opens on a wide)
+	-- declared wide: a written wide / full on a moving lens, or o.wide; a fixed lens path is staged exact and never opens
+	-- (its face size stays the written one)
+	local wide = not useFov and (s._size == "WIDE" or s._size == "FULL" or (c.o and c.o.wide == true))
+	local function set(k: number?)
 		if useFov then
 			s._fovK = k
 		else
 			s._armK = k
 		end
-		local w = worstAt()
-		local prog = worstAt(k > 1 and "wide" or "tight")
-		local ref = k > 1 and wideW or tightW
-		if k < 1 then -- tighter only while every head stays in with hat room (heads come first)
-			for _, tm in ipairs(times) do
-				if not headsIn(s, tm) then
-					w = math.huge
-					break
+	end
+	local function closeOk(): boolean -- every head in with hat room, in the top half, the lens not in anyone's face
+		for _, tm in ipairs(times) do
+			if not headsIn(s, tm) then
+				return false
+			end
+			local cf, fov = camAt(s, tm)
+			for _, A in ipairs(s.actors) do
+				if not A.away and CAST[A.key] then
+					local hd = actorPoint(s, A, "head", tm)
+					local _, y = cropXY(cf, fov, hd)
+					if (hd - cf.Position).Magnitude < 2.6 or y > 0.45 then
+						return false
+					end
 				end
 			end
 		end
+		return true
+	end
+	local span0 = worstAt("wide") * ARM_LIM
+	local best, bestW, how = nil, w0, "in"
+	-- a fixed lens with an effect staged in front of it (stone, rings) is never narrowed: the effect is the point (F27 s34)
+	local staged = useFov and s.fxName ~= nil and s.fxName ~= "none"
+	-- how far in: a written close shot (ECU..MCU) may become a real close-up; a MED keeps its body acting and moves in
+	-- at most to ~3/4 (else its size is kept)
+	local closeSize = s._size == "ECU" or s._size == "CU" or s._size == "MCU"
+	local minK = useFov and 0.8 or (closeSize and 0.44 or 0.72) -- a fixed lens path keeps its set: at most x0.8
+	for _, k in ipairs((wide or staged) and {} or (useFov and ARM_FOV_IN or ARM_IN)) do
+		if k < minK - 1e-6 then
+			break
+		end
+		set(k)
+		if not closeOk() then
+			break -- further in only cuts more
+		end
+		local w = worstAt()
 		if w <= 1 then
 			best, bestW = k, w
 			break
 		end
-		if k > 1 and prog < ref - 0.02 then -- partial: keep the widest that still helps (never a partial close-up)
-			best, bestW, wideW = k, w, prog
+	end
+	if not best and wide then
+		how = "out"
+		set(nil)
+		local wideW = worstAt("wide")
+		for _, k in ipairs(ARM_OUT) do
+			set(k)
+			local w = worstAt()
+			if w <= 1 then
+				best, bestW = k, w
+				break
+			end
+			local prog = worstAt("wide")
+			if prog < wideW - 0.02 then -- partial: keep the widest that still helps
+				best, bestW, wideW = k, w, prog
+			end
 		end
 	end
-	if useFov then
-		s._fovK = best
-	else
-		s._armK = best
+	set(best)
+	log("gate ARMS", s.id, who0 or "?", string.format("arms %.0f%% of the width", span0 * 100), best and string.format("-> %s %s x%.2f%s", how, useFov and "lens" or "distance", best, bestW > 1 and " (partly)" or "") or (wide and "-> no fix found" or "-> size kept (not a declared wide, no clean close-up)"))
+end
+-- the face rays skip the actor's own body but NOT the own arms (camera pass 2, F27 s03 s16 s20 s26 s30: R6 arms
+-- raised in front of the face at MED passed the cover check because the whole own rig was skipped)
+local ownIgnoreCache: { [Model]: { Instance } } = {}
+local function ownIgnore(rig: Model): { Instance }
+	local l = ownIgnoreCache[rig]
+	if l then
+		return l
 	end
-	log("gate ARMS", s.id, who0 or "?", string.format("arms %.0f%% of the width", span0 * 100), best and string.format("-> %s x%.2f%s", useFov and "lens" or "distance", best, bestW > 1 and " (partly)" or "") or "-> no fix found")
+	l = { char }
+	for _, d in ipairs(rig:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name ~= "Left Arm" and d.Name ~= "Right Arm" and d.Name ~= "LeftUpperArm" and d.Name ~= "RightUpperArm" and d.Name ~= "LeftLowerArm" and d.Name ~= "RightLowerArm" and d.Name ~= "LeftHand" and d.Name ~= "RightHand" then
+			table.insert(l, d)
+		end
+	end
+	ownIgnoreCache[rig] = l
+	return l
 end
 -- the faces and heads the solver must keep, at the current frame
 local function subjectsNow(s: any, lt: number): { any }
@@ -1501,6 +1606,7 @@ local function subjectsNow(s: any, lt: number): { any }
 			table.insert(out, {
 				key = A.key,
 				rig = c.rig,
+				ownIgnore = ownIgnore(c.rig),
 				w = string.match(A.key, "^C%d") and 0.5 or 1,
 				look = actorCF(s, A, lt).LookVector,
 				pos = hc,
@@ -1535,7 +1641,7 @@ local function nearCover(cf: CFrame, fov: number, subDist: number): number
 			n += 1
 			local r = workspace:Raycast(cf.Position, dir * reach, nearP)
 			local h = r and r.Instance
-			if h and h:IsA("BasePart") and not h:IsA("Terrain") and h.Transparency < 0.5 and h.LocalTransparencyModifier < 0.5 and r.Normal.Y < 0.7 then
+			if h and h:IsA("BasePart") and not h:IsA("Terrain") and not seeThru(h) and r.Normal.Y < 0.7 then
 				hit += 1
 			end
 		end
@@ -1557,7 +1663,9 @@ local function solveScore(s: any, lt: number, subs: { any }, close: boolean): (n
 			why = why or string.format("near block %d%%", math.floor(cover * 100 + 0.5))
 		end
 	end
-	if s._armsOn and armsBar(s, lt) > 1 then
+	-- arms only count against a pulled-back candidate (camera pass 2: x1.6-1.9 pull-backs "for the arms" shrank s01b
+	-- s06b s31c s60): the guard fixes arms by going in; the solver never trades face size for them
+	if s._armsOn and (s._distFix or 1) > 1 and armsBar(s, lt) > 1 then
 		pen += 3
 		why = why or "arms bar the frame"
 	end
@@ -1570,7 +1678,7 @@ local function solveScore(s: any, lt: number, subs: { any }, close: boolean): (n
 			why = why or (sb.key .. " faces away")
 		end
 		local inside, clear = 0, 0
-		faceRay.FilterDescendantsInstances = { char, sb.rig }
+		faceRay.FilterDescendantsInstances = sb.ownIgnore
 		for _, q in ipairs(sb.face) do
 			local x, y, front = cropXY(cf, fov, q)
 			if front and x > 0.04 and x < 0.96 and y > 0.04 and y < 0.9 then
@@ -1578,7 +1686,7 @@ local function solveScore(s: any, lt: number, subs: { any }, close: boolean): (n
 			end
 			local r = workspace:Raycast(camP, q - camP, faceRay)
 			local h = r and r.Instance
-			if not h or (h:IsA("BasePart") and (h.Transparency > 0.5 or h.LocalTransparencyModifier > 0.5)) then
+			if not h or seeThru(h) then
 				clear += 1
 			end
 		end
@@ -1608,11 +1716,9 @@ local function checkShot(s: any)
 	setupShot(s)
 	local kind = s.camMove and s.camMove.kind
 	local endT = math.max(s.dur - 0.02, 0)
-	local times = { math.min(0.05, endT), s.dur * 0.5, endT }
-	local close = false
-	if s.camMove and (kind == "push" or kind == "orbit") then
-		close = math.min(distOf(s.camMove.d0 or 6.5), distOf(s.camMove.d1 or s.camMove.d0 or 6.5)) <= 4.2
-	end
+	-- camera pass 2 (F27 s05 s19 s43 broken first frames): the very first frame (0) and the opening fifth are checked too,
+	-- so the frame a cut lands on is already a solved, clean lens
+	local times = { 0, math.min(s.dur * 0.2, endT), s.dur * 0.5, endT }
 	-- poses and subjects per time do not depend on the camera: pose once per time, try every candidate there
 	local subsAt = {}
 	for i, tm in ipairs(times) do
@@ -1625,15 +1731,21 @@ local function checkShot(s: any)
 	-- arm-span guard first (pure maths, no lens move for glides), then the solver keeps it (arms count 3 in its score)
 	s._yawFix, s._distFix, s._hFix = 0, 1, 0
 	do -- the guard skips the opening frame of a crash zoom (a wide first frame that snaps in is meant)
-		local gt = { times[2], times[3] }
+		local gt = { times[3], times[4] }
 		local early = false
 		for _, a in ipairs(s.accents) do
 			early = early or (a.kind == "crash" and a.t < 0.25)
 		end
 		if not early then
+			table.insert(gt, 1, times[2])
 			table.insert(gt, 1, times[1])
 		end
 		armFix(s, gt)
+	end
+	-- a close-up (written, or the guard's way in) may lose the hat, never the head
+	local close = (s._armK or 1) < 1 or (s._fovK or 1) < 1
+	if s.camMove and (kind == "push" or kind == "orbit") then
+		close = close or math.min(distOf(s.camMove.d0 or 6.5), distOf(s.camMove.d1 or s.camMove.d0 or 6.5)) <= 4.2
 	end
 	s._armsOn = not fixed and s.camMove ~= nil and not (s.camMove.o and s.camMove.o.arms == false) and s.camMove.kind ~= "ots"
 	local function solve(): (any, number, string?, string?)
@@ -1714,7 +1826,7 @@ local function checkShot(s: any)
 					for _, hit in ipairs(workspace:GetPartsInPart(bp, overlapP)) do
 						local hm = hit:FindFirstAncestorOfClass("Model")
 						local isBody = hm ~= nil and hm:FindFirstChildOfClass("Humanoid") ~= nil
-						if hit.Transparency < 0.5 and hit.LocalTransparencyModifier < 0.5 and not hit:IsA("Terrain") and (hit.CanCollide or isBody) then
+						if not seeThru(hit) and not hit:IsA("Terrain") and (hit.CanCollide or isBody) then
 							log("gate CLIP", s.id, A.key, pn, "in", hit:GetFullName())
 							break
 						end
@@ -1788,15 +1900,17 @@ if MODE == "stills" then -- each shot held STILL_HOLD s at its middle (the cloud
 	return
 end
 local start = os.clock()
-local conn: RBXScriptConnection
 local done = false
-conn = RunService.RenderStepped:Connect(function()
+-- camera pass 2 (F27 s43: the first frame of a room shot showed the dark outdoors): the take runs bound to the render
+-- step BEFORE ReelCam (Last + 50) and the game's room show/hide pass (Last + 60), so those see this frame's lens and the
+-- frame a cut lands on is drawn with its own set (a RenderStepped connection has no order against bound steps)
+RunService:BindToRenderStep("ReelFrame", Enum.RenderPriority.Last.Value + 40, function()
 	local t = t0 + (os.clock() - start)
 	if t >= t1 then
 		if not done then
 			done = true
 			black.Visible = true
-			conn:Disconnect()
+			RunService:UnbindFromRenderStep("ReelFrame")
 			LIGHT.restore()
 			task.delay(1, function()
 				log("CUT", "segment", SEGMENT, string.format("%.2f s", t1 - t0))
