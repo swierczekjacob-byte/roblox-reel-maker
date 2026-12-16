@@ -15,7 +15,8 @@ permissions:
 
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    # Dell self-hosted runner when repo variable CI_RUNNER is set (JSON label list); GitHub-hosted otherwise.
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
