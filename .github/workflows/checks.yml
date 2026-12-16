@@ -23,8 +23,12 @@ jobs:
 
       - name: Install Lune 0.11.2
         run: |
-          curl -fsSL --retry 3 -o lune.zip https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip
-          unzip -qo lune.zip lune && chmod +x lune && ./lune --version
+          # The Dell runner image has it baked in at /opt/tools (infra repo, ci-runner/Dockerfile): no download there.
+          if [ -x /opt/tools/lune-0.11.2 ]; then cp /opt/tools/lune-0.11.2 lune; else
+            curl -fsSL --retry 3 -o lune.zip https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip
+            unzip -qo lune.zip lune && chmod +x lune
+          fi
+          ./lune --version
 
       - name: Every part exports with 0 warnings
         run: |
